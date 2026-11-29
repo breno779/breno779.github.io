@@ -929,7 +929,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="v40/v40.css?b=202611291727">
+<link rel="stylesheet" href="v40/v40.css?b=202611291948">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -2011,7 +2011,7 @@ function enforceTrioAnchor() {
   // 🛋 reorganização de 29/11/2026 (maratona até 12/12 + folga semanal): recalcula 1x por aparelho,
   // e sempre que sobrar algo pendente marcado num dia de pausa/folga. Antes, guarda uma cópia.
   let reorg = false;
-  try { reorg = localStorage.getItem('ucm-reorg-1129-v1') === '1'; } catch(e) {}
+  try { reorg = localStorage.getItem('ucm-reorg-1129-v2') === '1'; } catch(e) {}
   {
     const m172 = items.find(i => i.key === 'k172');
     if (m172 && m172.text.includes('16/12/2026')) m172.text = m172.text.replace('16/12/2026', '12/12/2026');
@@ -2026,14 +2026,14 @@ function enforceTrioAnchor() {
       const t = new Date(); t.setHours(12, 0, 0, 0);
       const startIso = fmtDateISO(t) > REST_FROM ? fmtDateISO(t) : '2026-12-13';
       recomputeSchedule(pend[0].id, startIso);
-      try { localStorage.setItem('ucm-reorg-1129-v1', '1'); } catch(e) {}
+      try { localStorage.setItem('ucm-reorg-1129-v2', '1'); } catch(e) {}
       return true;
     }
   }
   const needRate = !reorg || onPause || videoNow || strayNow || !pauseDec || !rate3 || !pause1031 || stale1031 || !gotgSplit || splitNow || skipNow || !skipFlag || trioStale;
   if (usm && !usm.done && (removed || corrected || needRate || usm.watchStart !== '2026-09-21')) {
     recomputeSchedule(usm.id, '2026-09-21');
-    try { localStorage.setItem('ucm-rate3-v1', '1'); localStorage.setItem('ucm-pause-1031-v1', '1'); localStorage.setItem('ucm-gotg-removed-v1', '1'); localStorage.setItem('ucm-skip-aa-t2e19-v1', '1'); localStorage.setItem('ucm-pause-dec-v1', '1'); localStorage.setItem('ucm-reorg-1129-v1', '1'); } catch(e) {}
+    try { localStorage.setItem('ucm-rate3-v1', '1'); localStorage.setItem('ucm-pause-1031-v1', '1'); localStorage.setItem('ucm-gotg-removed-v1', '1'); localStorage.setItem('ucm-skip-aa-t2e19-v1', '1'); localStorage.setItem('ucm-pause-dec-v1', '1'); localStorage.setItem('ucm-reorg-1129-v2', '1'); } catch(e) {}
     return true;
   }
   return removed || corrected || rated || cleaned;
@@ -4333,7 +4333,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.18';
+const APP_VERSION = 'v40.8.19';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4826,6 +4826,15 @@ function extractEpsCount(text) {
   const m = text.match(/(\d+)\s*eps/);
   return m ? parseInt(m[1], 10) : null;
 }
+function unitType(it) {
+  if (!it || !it.text) return null;
+  if (isShortItem(it.text)) return it.text.includes('One-Shot') ? 'OS' : 'WI';
+  if (scheduleKind(it) === 'filme' && !it.noSchedule) return 'F';
+  return null;
+}
+function canPairSameDay(a, b) {
+  return ['OS+OS', 'OS+WI', 'WI+OS', 'WI+WI', 'F+OS', 'OS+F'].includes(a + '+' + b);
+}
 function isShortItem(text) {
   if (text.includes('One-Shot')) return true;
   if (text.includes('What If') && !text.includes('T3')) return true;
@@ -4843,8 +4852,15 @@ const PAUSE_WINDOWS = [
 // 🛋 folga semanal (pedido em 29/11/2026): sem as séries que saíram, a lista acabava ~2 meses antes
 // da estreia de Guerras Secretas (17/12/2027) — então, a partir de 24/01/2027, 1 dia por
 // semana é folga e o fim da lista encosta na estreia.
-const REST_FROM = '2027-01-24', REST_WEEKDAY = 0; // domingos, a partir da volta das férias de janeiro (fim da lista ≈ 15/12/2027)
-function isRestDay(d) { return fmtDateISO(d) >= REST_FROM && d.getDay() === REST_WEEKDAY; }
+const REST_FROM = '2027-01-24', REST_WEEKDAY = 0; // domingo, a partir da volta das férias de janeiro
+const REST_EVERY_WEEKS = 5; // 1 = todo domingo, 2 = domingo sim, domingo não… (0 = sem folga)
+function isRestDay(d) {
+  if (!REST_EVERY_WEEKS) return false;
+  const iso = fmtDateISO(d);
+  if (iso < REST_FROM || d.getDay() !== REST_WEEKDAY) return false;
+  const weeks = Math.round((new Date(iso + 'T12:00:00') - new Date(REST_FROM + 'T12:00:00')) / (7 * 864e5));
+  return weeks % REST_EVERY_WEEKS === 0;
+}
 function isPauseDay(d) {
   if (isRestDay(d)) return true;
   // períodos de "férias" de verdade: nada avança nesses dias, ritmo normal no resto.
@@ -5168,15 +5184,21 @@ function recomputeSchedule(anchorItemId, forceStartDate) {
     }
 
     const kind = scheduleKind(it);
-    if (isShortItem(it.text)) {
-      let dShort = new Date(current);
-      while (isPauseDay(dShort)) dShort.setDate(dShort.getDate() + 1);
-      const iso = fmtDateISO(dShort);
+    // 📅 regra de 29/11/2026 pra itens curtos/filmes em sequência — no máximo 2 por dia:
+    //   One-Shot + One-Shot · One-Shot + What If · What If + What If · Filme + One-Shot.
+    //   Filme + What If NÃO. Curta ao lado de série/jogo fica no dia dele (sem episódio a mais).
+    const ut = unitType(it);
+    if (ut) {
+      let d0 = new Date(current);
+      while (isPauseDay(d0)) d0.setDate(d0.getDate() + 1);
+      const iso = fmtDateISO(d0);
       it.watchStart = iso; it.watchEnd = iso; it.watchKind = kind;
-      if (isSlowDay(dShort)) {
-        // maratona lenta: o curta não gruda mais no mesmo dia de outro item, ocupa o dia dele
-        current = new Date(dShort); current.setDate(current.getDate() + 1);
+      const nx = pending[idx + 1];
+      if (nx && !isSlowDay(d0) && !FIXED_DATES[nx.key] && !nx.noSchedule && SKIP_REST_FROM[nx.key] == null && canPairSameDay(ut, unitType(nx))) {
+        nx.watchStart = iso; nx.watchEnd = iso; nx.watchKind = scheduleKind(nx); delete nx.epDates;
+        nx._skip = true;
       }
+      current = new Date(d0); current.setDate(current.getDate() + 1);
       continue;
     }
     if (kind === 'jogo') {
@@ -5294,21 +5316,21 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="v40/v40-catalog.js?b=202611291727"></script>
-<script src="v40/v40-core.js?b=202611291727"></script>
-<script src="v40/v40-futcast.js?b=202611291727"></script>
-<script src="v40/v40-futebol.js?b=202611291727"></script>
-<script src="v40/v40-liga.js?b=202611291727"></script>
-<script src="v40/v40-stats.js?b=202611291727"></script>
-<script src="v40/v40-fun.js?b=202611291727"></script>
-<script src="v40/v40-data.js?b=202611291727"></script>
-<script src="v40/v40-content.js?b=202611291727"></script>
-<script src="v40/v40-sync.js?b=202611291727"></script>
-<script src="v40/v40-pedidos.js?b=202611291727"></script>
-<script src="v40/v40-eps.js?b=202611291727"></script>
-<script src="v40/v40-mundial.js?b=202611291727"></script>
-<script src="v40/v40-guard.js?b=202611291727"></script>
-<script src="v40/v40-extra.js?b=202611291727"></script>
-<script src="v40/v40-system.js?b=202611291727"></script>
+<script src="v40/v40-catalog.js?b=202611291948"></script>
+<script src="v40/v40-core.js?b=202611291948"></script>
+<script src="v40/v40-futcast.js?b=202611291948"></script>
+<script src="v40/v40-futebol.js?b=202611291948"></script>
+<script src="v40/v40-liga.js?b=202611291948"></script>
+<script src="v40/v40-stats.js?b=202611291948"></script>
+<script src="v40/v40-fun.js?b=202611291948"></script>
+<script src="v40/v40-data.js?b=202611291948"></script>
+<script src="v40/v40-content.js?b=202611291948"></script>
+<script src="v40/v40-sync.js?b=202611291948"></script>
+<script src="v40/v40-pedidos.js?b=202611291948"></script>
+<script src="v40/v40-eps.js?b=202611291948"></script>
+<script src="v40/v40-mundial.js?b=202611291948"></script>
+<script src="v40/v40-guard.js?b=202611291948"></script>
+<script src="v40/v40-extra.js?b=202611291948"></script>
+<script src="v40/v40-system.js?b=202611291948"></script>
 </body>
 </html>
