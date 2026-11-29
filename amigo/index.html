@@ -919,7 +919,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="../v40/v40.css?b=202611291724">
+<link rel="stylesheet" href="../v40/v40.css?b=202611291727">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -4322,7 +4322,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.17';
+const APP_VERSION = 'v40.8.18';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4953,12 +4953,20 @@ function findTrioConfig(pending, idx) {
 // 🎮 Ultimate Homem-Aranha "livre" (pedido em 19/11/2026, semana do GTA VI): a partir de hoje os
 // episódios que faltam não são obrigatórios em nenhum dia — o prazo é o último dia antes da
 // Maratona Doomsday. Assistir antes é lucro; não assistir não muda nada no resto da lista.
-const TRIO_FLEX = { key: 'k52', from: '2026-11-19', until: '2026-11-30' };
+const TRIO_FLEX = { key: 'k52', from: '2026-11-19', until: '2026-12-01' };
+// 29/11/2026: os últimos episódios ficaram divididos — 2 em 01/12 (junto com Guerra Infinita),
+// 2 em 30/11 e o resto (normalmente 2) em 29/11. Conta a partir do FIM, então assistir na ordem não
+// muda as datas dos que faltam.
+const TRIO_FLEX_TAIL = ['2026-12-01', '2026-12-01', '2026-11-30', '2026-11-30'];
+const TRIO_FLEX_REST = '2026-11-29';
 function applyTrioFlex(cfg, shows, epDatesPerShow) {
   const si = cfg.keys.indexOf(TRIO_FLEX.key);
   if (si < 0 || !shows[si]) return;
   const done = shows[si].epDone || [];
-  epDatesPerShow[si] = epDatesPerShow[si].map((d, e) => (!done[e] && d < TRIO_FLEX.until) ? TRIO_FLEX.until : d);
+  const pend = epDatesPerShow[si].map((d, e) => e).filter(e => !done[e] && epDatesPerShow[si][e] < TRIO_FLEX.until);
+  const out = epDatesPerShow[si].slice();
+  pend.slice().reverse().forEach((e, k) => { out[e] = k < TRIO_FLEX_TAIL.length ? TRIO_FLEX_TAIL[k] : TRIO_FLEX_REST; });
+  epDatesPerShow[si] = out;
 }
 function isTrioFlexEp(it, e) {
   return !!(it && it.key === TRIO_FLEX.key && !(it.epDone || [])[e] && Array.isArray(it.epDates) && it.epDates[e] === TRIO_FLEX.until && fmtDateISO(new Date()) < TRIO_FLEX.until);
@@ -5280,21 +5288,21 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="../v40/v40-catalog.js?b=202611291724"></script>
-<script src="../v40/v40-core.js?b=202611291724"></script>
-<script src="../v40/v40-futcast.js?b=202611291724"></script>
-<script src="../v40/v40-futebol.js?b=202611291724"></script>
-<script src="../v40/v40-liga.js?b=202611291724"></script>
-<script src="../v40/v40-stats.js?b=202611291724"></script>
-<script src="../v40/v40-fun.js?b=202611291724"></script>
-<script src="../v40/v40-data.js?b=202611291724"></script>
-<script src="../v40/v40-content.js?b=202611291724"></script>
-<script src="../v40/v40-sync.js?b=202611291724"></script>
-<script src="../v40/v40-pedidos.js?b=202611291724"></script>
-<script src="../v40/v40-eps.js?b=202611291724"></script>
-<script src="../v40/v40-mundial.js?b=202611291724"></script>
-<script src="../v40/v40-guard.js?b=202611291724"></script>
-<script src="../v40/v40-extra.js?b=202611291724"></script>
-<script src="../v40/v40-system.js?b=202611291724"></script>
+<script src="../v40/v40-catalog.js?b=202611291727"></script>
+<script src="../v40/v40-core.js?b=202611291727"></script>
+<script src="../v40/v40-futcast.js?b=202611291727"></script>
+<script src="../v40/v40-futebol.js?b=202611291727"></script>
+<script src="../v40/v40-liga.js?b=202611291727"></script>
+<script src="../v40/v40-stats.js?b=202611291727"></script>
+<script src="../v40/v40-fun.js?b=202611291727"></script>
+<script src="../v40/v40-data.js?b=202611291727"></script>
+<script src="../v40/v40-content.js?b=202611291727"></script>
+<script src="../v40/v40-sync.js?b=202611291727"></script>
+<script src="../v40/v40-pedidos.js?b=202611291727"></script>
+<script src="../v40/v40-eps.js?b=202611291727"></script>
+<script src="../v40/v40-mundial.js?b=202611291727"></script>
+<script src="../v40/v40-guard.js?b=202611291727"></script>
+<script src="../v40/v40-extra.js?b=202611291727"></script>
+<script src="../v40/v40-system.js?b=202611291727"></script>
 </body>
 </html>
