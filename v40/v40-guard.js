@@ -26,7 +26,7 @@
     // limpa as antigas do mesmo tipo
     const all = await listSnaps();
     const same = all.filter(s => s.kind === snap.kind);
-    const keep = snap.kind === 'perda' ? KEEP_LOSS : KEEP_AUTO;
+    const keep = snap.kind === 'perda' ? KEEP_LOSS : snap.kind === 'marco' ? 20 : KEEP_AUTO;
     const del = same.slice(keep);
     if (del.length) await new Promise(res => { const t = db.transaction(ST, 'readwrite'); del.forEach(s => t.objectStore(ST).delete(s.id)); t.oncomplete = res; t.onerror = res; });
   }
@@ -96,16 +96,28 @@
     return r;
   };
 
+  // 📌 cópia marcada antes de uma mudança grande (ex.: reorganização do cronograma) — 1 por rótulo
+  V40.guardSnap = function (label) {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const flag = 'v40guard-marco-' + LIST + '-' + label;
+      if (localStorage.getItem(flag)) return;
+      localStorage.setItem(flag, '1');
+      put({ id: 'm' + Date.now(), list: LIST, kind: 'marco', at: new Date().toISOString(), raw, c: counts(JSON.parse(raw).items), src: label, label }).catch(() => {});
+    } catch (e) {}
+  };
   // ---------- tela (dentro do 🕰 Histórico de versões) ----------
   const fmt = iso => { const d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
   V40.guardHtml = async function () {
     let snaps = [];
     try { snaps = await listSnaps(); } catch (e) {}
-    const loss = snaps.filter(s => s.kind === 'perda'), auto = snaps.filter(s => s.kind === 'auto');
+    const loss = snaps.filter(s => s.kind === 'perda'), auto = snaps.filter(s => s.kind === 'auto'), marco = snaps.filter(s => s.kind === 'marco');
     const row = s => `<div class="v40-row"><span style="flex:1">${fmt(s.at)}<br><small class="v40-muted">${s.c.eps} episódios · ${s.c.rates} notas${s.lost ? ` · <b style="color:#e57373">antes de perder ${s.lost.eps > 0 ? s.lost.eps + ' ep.' : ''}${s.lost.eps > 0 && s.lost.rates > 0 ? ' e ' : ''}${s.lost.rates > 0 ? s.lost.rates + ' nota(s)' : ''}</b>` : ''}</small></span><button data-gsnap="${s.id}">Voltar pra essa</button></div>`;
     let log = [];
     try { log = JSON.parse(localStorage.getItem(LOGK) || '[]'); } catch (e) {}
-    return `<h4 style="margin:14px 0 4px;">🛟 Cópias de segurança (antes de perder algo)</h4>
+    return `${marco.length ? `<h4 style="margin:14px 0 4px;">📌 Cópias antes de mudanças grandes</h4>${marco.map(s => row(s).replace('<span style="flex:1">', `<span style="flex:1"><b>${V40.esc(s.label || '')}</b><br>`)).join('')}` : ''}
+      <h4 style="margin:14px 0 4px;">🛟 Cópias de segurança (antes de perder algo)</h4>
       ${loss.length ? loss.map(row).join('') : '<p class="v40-muted">Nenhuma perda detectada até agora.</p>'}
       <details class="v40-help"><summary>⏱ Cópias automáticas (a cada ${AUTO_MIN} min de uso) · ${auto.length}</summary>${auto.map(row).join('') || '<p class="v40-muted">Ainda sem.</p>'}</details>
       <details class="v40-help"><summary>📜 Diário de mudanças (últimas ${Math.min(log.length, 60)})</summary><div style="font-size:.72rem;font-family:'JetBrains Mono',monospace;">${log.slice(-60).reverse().map(e => `<div>${fmt(e.t)} · ${e.eps} eps · ${e.rates} notas · ${V40.esc(String(e.src || ''))}</div>`).join('') || 'vazio'}</div></details>`;
@@ -136,6 +148,8 @@
       });
     }));
   };
+  // cópia de antes da reorganização de 29/11 (guardada pela lista antes de recalcular) vira 📌 no histórico
+  setTimeout(() => { try { const pre = localStorage.getItem(STORAGE_KEY + '-snap-before-reorg-1129'); const flag = 'v40guard-marco-' + LIST + '-reorg1129'; if (pre && !localStorage.getItem(flag)) { const d = JSON.parse(pre); localStorage.setItem(flag, '1'); put({ id: 'm' + Date.now(), list: LIST, kind: 'marco', at: d.at || new Date().toISOString(), raw: JSON.stringify({ items: d.items, trash: d.trash || [] }), c: counts(d.items), src: 'reorganização 29/11', label: 'Antes da reorganização de 29/11 (maratona até 12/12 + folga aos domingos)' }).catch(() => {}); } } catch (e) {} }, 1500);
   // primeira cópia automática logo ao abrir
   setTimeout(() => { try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) { lastAuto = Date.now(); put({ id: 'a' + Date.now(), list: LIST, kind: 'auto', at: new Date().toISOString(), raw, c: counts(items), src: 'abriu o app' }).catch(() => {}); } } catch (e) {} }, 3000);
 })();

@@ -929,7 +929,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="v40/v40.css?b=202611291715">
+<link rel="stylesheet" href="v40/v40.css?b=202611291724">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -1181,7 +1181,7 @@ const TRIOS = [
 // k166 = estreia real de Guerras Secretas; k172 = marcador "Iniciar Maratona Doomsday".
 const FIXED_DATES = {
   k166: ['2027-12-17', '2027-12-17'],
-  k172: ['2026-12-01', '2026-12-16'],
+  k172: ['2026-12-01', '2026-12-12'], // maratona na lista Doomsday termina 12/12 (pedido em 29/11/2026)
   k174: ['2026-11-03', '2026-11-03'], // vídeo-resumo de Vingadores Unidos (no lugar do resto da série)
 };
 // itens que o usuário tirou da lista de vez (somem de qualquer aparelho/sincronização).
@@ -2008,10 +2008,32 @@ function enforceTrioAnchor() {
   } catch(e) {}
   let pauseDec = false;
   try { pauseDec = localStorage.getItem('ucm-pause-dec-v1') === '1'; } catch(e) {}
-  const needRate = videoNow || strayNow || !pauseDec || !rate3 || !pause1031 || stale1031 || !gotgSplit || splitNow || skipNow || !skipFlag || trioStale;
+  // 🛋 reorganização de 29/11/2026 (maratona até 12/12 + folga semanal): recalcula 1x por aparelho,
+  // e sempre que sobrar algo pendente marcado num dia de pausa/folga. Antes, guarda uma cópia.
+  let reorg = false;
+  try { reorg = localStorage.getItem('ucm-reorg-1129-v1') === '1'; } catch(e) {}
+  {
+    const m172 = items.find(i => i.key === 'k172');
+    if (m172 && m172.text.includes('16/12/2026')) m172.text = m172.text.replace('16/12/2026', '12/12/2026');
+  }
+  const onPause = items.some(i => !i.done && !FIXED_DATES[i.key] && ((i.watchStart && !Array.isArray(i.epDates) && isPauseDay(new Date(i.watchStart + 'T12:00:00'))) || (Array.isArray(i.epDates) && i.epDates.some((d, e) => !(i.epDone || [])[e] && !isSkippedEp(i.key, e) && d >= REST_FROM && isPauseDay(new Date(d + 'T12:00:00'))))));
+  if (!reorg || onPause) {
+    try { if (!localStorage.getItem(STORAGE_KEY + '-snap-before-reorg-1129')) localStorage.setItem(STORAGE_KEY + '-snap-before-reorg-1129', JSON.stringify({ at: new Date().toISOString(), items, trash })); } catch(e) {}
+  }
+  if ((!reorg || onPause) && !(usm && !usm.done)) {
+    const pend = sortItems(items.filter(i => !i.done && !FIXED_DATES[i.key]));
+    if (pend.length) {
+      const t = new Date(); t.setHours(12, 0, 0, 0);
+      const startIso = fmtDateISO(t) > REST_FROM ? fmtDateISO(t) : '2026-12-13';
+      recomputeSchedule(pend[0].id, startIso);
+      try { localStorage.setItem('ucm-reorg-1129-v1', '1'); } catch(e) {}
+      return true;
+    }
+  }
+  const needRate = !reorg || onPause || videoNow || strayNow || !pauseDec || !rate3 || !pause1031 || stale1031 || !gotgSplit || splitNow || skipNow || !skipFlag || trioStale;
   if (usm && !usm.done && (removed || corrected || needRate || usm.watchStart !== '2026-09-21')) {
     recomputeSchedule(usm.id, '2026-09-21');
-    try { localStorage.setItem('ucm-rate3-v1', '1'); localStorage.setItem('ucm-pause-1031-v1', '1'); localStorage.setItem('ucm-gotg-removed-v1', '1'); localStorage.setItem('ucm-skip-aa-t2e19-v1', '1'); localStorage.setItem('ucm-pause-dec-v1', '1'); } catch(e) {}
+    try { localStorage.setItem('ucm-rate3-v1', '1'); localStorage.setItem('ucm-pause-1031-v1', '1'); localStorage.setItem('ucm-gotg-removed-v1', '1'); localStorage.setItem('ucm-skip-aa-t2e19-v1', '1'); localStorage.setItem('ucm-pause-dec-v1', '1'); localStorage.setItem('ucm-reorg-1129-v1', '1'); } catch(e) {}
     return true;
   }
   return removed || corrected || rated || cleaned;
@@ -4311,7 +4333,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.16';
+const APP_VERSION = 'v40.8.17';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4815,10 +4837,16 @@ const PAUSE_WINDOWS = [
   ['2026-11-05', '2026-11-05'], // adiado 1 dia (pedido em 05/11): só o T3E17 atrasado hoje; o resto anda 1 dia
   ['2026-11-07', '2026-11-08'], // pausa pro Enem (pedido em 05/11 e 07/11)
   ['2026-11-14', '2026-11-15'], // pausa pro Enem (pedido em 05/11 e 07/11)
-  ['2026-12-01', '2026-12-16'], // Maratona Doomsday (pedido em 02/11): a lista para e volta em 17/12, dia da estreia
+  ['2026-12-01', '2026-12-12'], // Maratona Doomsday (pedido em 02/11; encurtada em 29/11): pausa total aqui e volta em 13/12
   ['2027-01-16', '2027-01-23'],
 ];
+// 🛋 folga semanal (pedido em 29/11/2026): sem as séries que saíram, a lista acabava ~2 meses antes
+// da estreia de Guerras Secretas (17/12/2027) — então, a partir de 24/01/2027, 1 dia por
+// semana é folga e o fim da lista encosta na estreia.
+const REST_FROM = '2027-01-24', REST_WEEKDAY = 0; // domingos, a partir da volta das férias de janeiro (fim da lista ≈ 15/12/2027)
+function isRestDay(d) { return fmtDateISO(d) >= REST_FROM && d.getDay() === REST_WEEKDAY; }
 function isPauseDay(d) {
+  if (isRestDay(d)) return true;
   // períodos de "férias" de verdade: nada avança nesses dias, ritmo normal no resto.
   const iso = fmtDateISO(d);
   if (window.v40IsExtraPause && v40IsExtraPause(iso)) return true;
@@ -5258,21 +5286,21 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="v40/v40-catalog.js?b=202611291715"></script>
-<script src="v40/v40-core.js?b=202611291715"></script>
-<script src="v40/v40-futcast.js?b=202611291715"></script>
-<script src="v40/v40-futebol.js?b=202611291715"></script>
-<script src="v40/v40-liga.js?b=202611291715"></script>
-<script src="v40/v40-stats.js?b=202611291715"></script>
-<script src="v40/v40-fun.js?b=202611291715"></script>
-<script src="v40/v40-data.js?b=202611291715"></script>
-<script src="v40/v40-content.js?b=202611291715"></script>
-<script src="v40/v40-sync.js?b=202611291715"></script>
-<script src="v40/v40-pedidos.js?b=202611291715"></script>
-<script src="v40/v40-eps.js?b=202611291715"></script>
-<script src="v40/v40-mundial.js?b=202611291715"></script>
-<script src="v40/v40-guard.js?b=202611291715"></script>
-<script src="v40/v40-extra.js?b=202611291715"></script>
-<script src="v40/v40-system.js?b=202611291715"></script>
+<script src="v40/v40-catalog.js?b=202611291724"></script>
+<script src="v40/v40-core.js?b=202611291724"></script>
+<script src="v40/v40-futcast.js?b=202611291724"></script>
+<script src="v40/v40-futebol.js?b=202611291724"></script>
+<script src="v40/v40-liga.js?b=202611291724"></script>
+<script src="v40/v40-stats.js?b=202611291724"></script>
+<script src="v40/v40-fun.js?b=202611291724"></script>
+<script src="v40/v40-data.js?b=202611291724"></script>
+<script src="v40/v40-content.js?b=202611291724"></script>
+<script src="v40/v40-sync.js?b=202611291724"></script>
+<script src="v40/v40-pedidos.js?b=202611291724"></script>
+<script src="v40/v40-eps.js?b=202611291724"></script>
+<script src="v40/v40-mundial.js?b=202611291724"></script>
+<script src="v40/v40-guard.js?b=202611291724"></script>
+<script src="v40/v40-extra.js?b=202611291724"></script>
+<script src="v40/v40-system.js?b=202611291724"></script>
 </body>
 </html>
