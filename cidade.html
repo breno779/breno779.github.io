@@ -35,6 +35,8 @@
   #prompt b{color:var(--gold);}
   #mission{position:absolute;top:calc(env(safe-area-inset-top,0) + 70px);left:12px;background:rgba(21,20,27,.75);border:1px solid var(--gold);border-radius:12px;padding:7px 12px;font-weight:700;font-size:.78rem;max-width:62%;display:none;backdrop-filter:blur(4px);}
   #mission b{color:var(--gold);}
+  #wanted{position:absolute;top:calc(env(safe-area-inset-top,0) + 14px);left:50%;transform:translateX(-50%);background:rgba(40,12,12,.85);border:1px solid var(--crimson);border-radius:12px;padding:6px 14px;font-weight:800;font-size:1rem;display:none;letter-spacing:.06em;animation:wflash 1s infinite;}
+  @keyframes wflash{0%,100%{box-shadow:0 0 0 rgba(182,51,44,0)}50%{box-shadow:0 0 14px rgba(182,51,44,.8)}}
   #mapc{width:100%;max-width:300px;display:block;margin:6px auto 2px;border-radius:12px;border:1px solid var(--line);background:#20242b;}
 
   /* ===== Controles mobile ===== */
@@ -119,6 +121,7 @@
   </div>
   <div id="prompt"></div>
   <div id="mission"></div>
+  <div id="wanted"></div>
 
   <div id="joy"><div id="joyBase"><div id="joyKnob" style="left:32px;top:32px"></div></div></div>
   <div id="look"></div>
@@ -126,7 +129,7 @@
     <button class="cbtn" id="btnRun"><span class="i">🏃</span>CORRER</button>
     <button class="cbtn act" id="btnAct"><span class="i">✋</span>AÇÃO</button>
   </div>
-  <div class="hint" id="hint">PC: WASD mover • mouse arrastar olhar • E interagir • Shift correr</div>
+  <div class="hint" id="hint">WASD mover • mouse olhar • E interagir/roubar • Shift correr • 🚨 cuidado com a polícia!</div>
 </div>
 
 <!-- ===== Modal genérico ===== -->
@@ -177,6 +180,10 @@ const UP = new THREE.Vector3(0,1,0);
 
 const input = { fwd:0, strafe:0, run:false };
 let yaw = Math.PI, pitch = 0.35; // câmera
+
+/* polícia / procurado */
+let wanted=0, heat=0, police=[], bustTimer=0;
+const SPEED_LIMIT=26;
 
 /* missão ativa e ciclo dia/noite */
 let mission=null;              // {type,x,z,pay,label,emo,marker,ring}
@@ -354,7 +361,7 @@ function makePedestrian(x,z){
   const hair=new THREE.Mesh(new THREE.BoxGeometry(1.02,0.32,1.02),mat(hairc)); hair.position.y=3.85; g.add(hair);
   g.position.set(x,0,z); scene.add(g);
   const d=pick(PED_DIRS);
-  return {g, dx:d[0], dz:d[1], speed:2+Math.random()*2.2, timer:1.5+Math.random()*3, bob:Math.random()*6};
+  return {g, dx:d[0], dz:d[1], speed:2+Math.random()*2.2, timer:1.5+Math.random()*3, bob:Math.random()*6, state:'walk', stateT:0};
 }
 function spawnNPCs(n){
   let placed=0, tries=0;
@@ -368,16 +375,43 @@ function spawnNPCs(n){
 }
 function updateNPCs(dt){
   for(const n of npcs){
-    n.timer-=dt; n.bob+=dt*7;
-    const nx=n.g.position.x+n.dx*n.speed*dt;
-    const nz=n.g.position.z+n.dz*n.speed*dt;
+    // --- atropelado: deitado no chão ---
+    if(n.state==='down'){
+      n.stateT-=dt;
+      n.g.rotation.x=Math.PI/2; n.g.position.y=0.6;
+      if(n.stateT<=0){ n.state='flee'; n.stateT=3; n.g.rotation.x=0; } // levanta e sai correndo
+      continue;
+    }
+    n.bob+=dt*(n.state==='flee'?14:7);
+    let dirx=n.dx, dirz=n.dz, spd=n.speed;
+    // --- fugindo: corre pra longe do jogador ---
+    if(n.state==='flee'){
+      n.stateT-=dt;
+      const ax=n.g.position.x-player.pos.x, az=n.g.position.z-player.pos.z;
+      const m=Math.hypot(ax,az)||1; dirx=ax/m; dirz=az/m; spd=7.5;
+      if(n.stateT<=0) n.state='walk';
+    } else {
+      n.timer-=dt;
+    }
+    const nx=n.g.position.x+dirx*spd*dt;
+    const nz=n.g.position.z+dirz*spd*dt;
     let moved=false;
     if(!blocked(nx,nz,1.3)){ n.g.position.x=nx; n.g.position.z=nz; moved=true; }
-    if(!moved || n.timer<=0){
+    if(n.state==='walk' && (!moved || n.timer<=0)){
       const d=pick(PED_DIRS); n.dx=d[0]; n.dz=d[1]; n.timer=1.5+Math.random()*3.5;
+    } else if(n.state==='flee' && !moved){
+      // bateu em algo fugindo: escolhe outra saída
+      const d=pick(PED_DIRS); dirx=d[0]; dirz=d[1];
     }
-    n.g.rotation.y=Math.atan2(n.dx,n.dz);
-    n.g.position.y=Math.abs(Math.sin(n.bob))*0.13; // "passinho"
+    n.g.rotation.y=Math.atan2(dirx,dirz);
+    n.g.position.y=Math.abs(Math.sin(n.bob))*0.13;
+  }
+}
+// espalha pânico: NPCs por perto saem correndo
+function scarePeople(x,z,radius){
+  for(const n of npcs){
+    if(n.state==='down') continue;
+    if(Math.hypot(n.g.position.x-x, n.g.position.z-z)<radius){ n.state='flee'; n.stateT=2.5+Math.random()*2; }
   }
 }
 
@@ -416,6 +450,138 @@ function updateTraffic(dt){
     t.mesh.position.set(x,0,z);
     t.mesh.rotation.y=heading;
   }
+}
+
+/* ============================ SEMÁFOROS ============================ */
+let lights=[];
+function spawnLights(){
+  // semáforos nos cruzamentos centrais
+  const idx=[2,3,4];
+  for(const i of idx) for(const j of idx){
+    if(Math.random()<0.45) continue; // nem todo cruzamento tem
+    const x=roadCoord(i), z=roadCoord(j);
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,7,6),mat(0x222222)); pole.position.set(x+6,3.5,z+6); scene.add(pole);
+    const boxL=new THREE.Mesh(new THREE.BoxGeometry(1.1,2.6,1.1),mat(0x111111)); boxL.position.set(x+6,7.5,z+6); scene.add(boxL);
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.42,8,6),new THREE.MeshBasicMaterial({color:0x33ff55})); bulb.position.set(x+6,7.9,z+6.6); scene.add(bulb);
+    lights.push({x,z,bulb,state:'verde',timer:3+Math.random()*4,cooldown:0});
+  }
+}
+function updateLights(dt){
+  for(const L of lights){
+    L.timer-=dt; if(L.cooldown>0) L.cooldown-=dt;
+    if(L.timer<=0){
+      L.state = L.state==='verde'?'vermelho':'verde';
+      L.timer = L.state==='verde' ? 6+Math.random()*3 : 4+Math.random()*2;
+      L.bulb.material.color.setHex(L.state==='verde'?0x33ff55:0xff3333);
+    }
+    // furar o sinal: passar em alta no vermelho
+    if(inCar && L.state==='vermelho' && L.cooldown<=0){
+      const d=Math.hypot(player.pos.x-L.x, player.pos.z-L.z);
+      if(d<8 && Math.abs(carState.speed)>10){
+        L.cooldown=6; addHeat(1.3,'🚦 Você furou o sinal vermelho!');
+      }
+    }
+  }
+}
+
+/* ============================ POLÍCIA / PROCURADO ============================ */
+function makePoliceCar(){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(3.4,1.2,6.8),mat(0x1a2340)); body.position.y=0.95; g.add(body);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(3.0,1.0,3.2),mat(0xecf0f1)); top.position.set(0,1.9,-0.2); g.add(top);
+  const wg=new THREE.CylinderGeometry(0.65,0.65,0.5,8);
+  [[-1.6,2.1],[1.6,2.1],[-1.6,-2.1],[1.6,-2.1]].forEach(([wx,wz])=>{const w=new THREE.Mesh(wg,mat(0x111111));w.rotation.z=Math.PI/2;w.position.set(wx,0.65,wz);g.add(w);});
+  const lr=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.4,0.9),new THREE.MeshBasicMaterial({color:0xff2222})); lr.position.set(-0.7,2.6,-0.2); g.add(lr);
+  const lb=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.4,0.9),new THREE.MeshBasicMaterial({color:0x2244ff})); lb.position.set(0.7,2.6,-0.2); g.add(lb);
+  g.userData.lights=[lr,lb];
+  scene.add(g); return g;
+}
+function spawnPolice(n){
+  for(let k=0;k<n;k++){
+    const ang=Math.random()*Math.PI*2, dist=42+Math.random()*22;
+    let x=clamp(player.pos.x+Math.cos(ang)*dist,-HALF,HALF);
+    let z=clamp(player.pos.z+Math.sin(ang)*dist,-HALF,HALF);
+    police.push({mesh:makePoliceCar(), x, z, heading:0, blink:0});
+  }
+}
+function addHeat(amount, msg){
+  heat=clamp(heat+amount,0,10);
+  if(msg) toast(msg);
+}
+function updatePolice(dt){
+  // acúmulo por excesso de velocidade
+  if(inCar && Math.abs(carState.speed)>SPEED_LIMIT) heat=clamp(heat+dt*(Math.abs(carState.speed)-SPEED_LIMIT)*0.08,0,10);
+  else heat=clamp(heat-dt*0.45,0,10);
+
+  const nw=Math.min(5,Math.floor(heat/1.6));
+  if(nw>wanted){ spawnPolice(Math.max(1,nw-wanted)); toast('🚨 Procurado: '+'⭐'.repeat(nw)); }
+  wanted=nw;
+  if(wanted===0 && police.length){ police.forEach(p=>scene.remove(p.mesh)); police=[]; bustTimer=0; }
+  updateWantedHUD();
+
+  if(!police.length) return;
+  let nearest=1e9;
+  const PROBE=[0,0.5,-0.5,1.0,-1.0,1.6,-1.6,2.4,-2.4,Math.PI]; // contorna prédios
+  for(const p of police){
+    const dx=player.pos.x-p.x, dz=player.pos.z-p.z, d=Math.hypot(dx,dz);
+    nearest=Math.min(nearest,d);
+    const dirTo=Math.atan2(dx,dz);
+    const spd=Math.min(37,20+wanted*3.5);
+    // tenta a direção do alvo; se bloqueada, tenta ângulos ao redor pra desviar
+    for(const off of PROBE){
+      const h=dirTo+off;
+      const nx=p.x+Math.sin(h)*spd*dt, nz=p.z+Math.cos(h)*spd*dt;
+      if(!blocked(nx,nz,2.3)){ p.x=nx; p.z=nz; p.heading=h; break; }
+    }
+    p.mesh.position.set(p.x,0,p.z); p.mesh.rotation.y=p.heading;
+    p.blink+=dt*9; const on=Math.sin(p.blink)>0;
+    if(p.mesh.userData.lights){ p.mesh.userData.lights[0].visible=on; p.mesh.userData.lights[1].visible=!on; }
+  }
+  // prisão: viatura encostou
+  if(nearest<7){ bustTimer+=dt; if(bustTimer>1.2) busted(); }
+  else bustTimer=Math.max(0,bustTimer-dt*0.6);
+}
+function busted(){
+  const fine=Math.min(game.money, 500+wanted*1800);
+  game.money=Math.max(0,game.money-fine);
+  if(inCar) exitCar(); carState.speed=0;
+  police.forEach(p=>scene.remove(p.mesh)); police=[];
+  wanted=0; heat=0; bustTimer=0;
+  updateWantedHUD(); updateHUD(); save();
+  toast('🚔 Pego pela polícia! Multa de '+BRL(fine));
+}
+function updateWantedHUD(){
+  const el=document.getElementById('wanted'); if(!el) return;
+  if(wanted<=0){ el.style.display='none'; return; }
+  el.style.display='block'; el.textContent='🚨 '+'⭐'.repeat(wanted);
+}
+// atropelamento (chamado ao dirigir)
+function checkRunOver(){
+  if(!inCar || Math.abs(carState.speed)<6) return;
+  for(const n of npcs){
+    if(n.state==='down') continue;
+    if(Math.hypot(n.g.position.x-carState.x, n.g.position.z-carState.z)<3.0){
+      n.state='down'; n.stateT=4+Math.random()*2;
+      scarePeople(n.g.position.x,n.g.position.z,16);
+      addHeat(2.6,'💥 Você atropelou alguém!');
+      carState.speed*=0.6;
+    }
+  }
+}
+// roubo a pé
+function robNearNPC(){
+  let best=null,bd=4;
+  for(const n of npcs){ if(n.state==='down')continue; const d=Math.hypot(n.g.position.x-player.pos.x,n.g.position.z-player.pos.z); if(d<bd){bd=d;best=n;} }
+  if(!best) return false;
+  const g=50+rnd(380); game.money+=g;
+  best.state='flee'; best.stateT=4; scarePeople(best.g.position.x,best.g.position.z,14);
+  addHeat(2.0,'🤑 Você roubou '+BRL(g)+'! A polícia foi avisada.');
+  updateHUD(); save();
+  return true;
+}
+function nearStandingNPC(){
+  for(const n of npcs){ if(n.state==='down')continue; if(Math.hypot(n.g.position.x-player.pos.x,n.g.position.z-player.pos.z)<4) return n; }
+  return null;
 }
 
 function makeLabelSprite(txt){
@@ -573,7 +739,9 @@ function doAction(){
     const dc=Math.hypot(player.pos.x-carState.x, player.pos.z-carState.z);
     if(dc<5){ enterCar(); return; }
   }
-  if(nearZone) openShop(nearZone.type);
+  if(nearZone){ openShop(nearZone.type); return; }
+  // a pé e perto de alguém, sem loja por perto: roubar
+  if(robNearNPC()) return;
 }
 
 function enterCar(){ inCar=true; playerGroup.visible=false; setPrompt(''); updateHUD(); toast('🚗 Dirigindo — AÇÃO/E pra sair'); }
@@ -785,9 +953,11 @@ function animate(){
   const dt=Math.min(clock.getDelta(),0.05);
   if(workCooldown>0) workCooldown-=dt;
 
-  if(inCar) updateCar(dt); else updatePlayer(dt);
+  if(inCar){ updateCar(dt); checkRunOver(); } else updatePlayer(dt);
   updateNPCs(dt);
   updateTraffic(dt);
+  updateLights(dt);
+  updatePolice(dt);
   updateDayNight(dt);
   updateMission(dt);
   updateCamera(dt);
@@ -910,7 +1080,8 @@ function updateZones(){
     const dc=Math.hypot(px-carState.x,pz-carState.z);
     if(dc<5){ setPrompt('<b>AÇÃO / E</b> — entrar no carro 🚗'); return; }
   }
-  if(nearZone) setPrompt(nearZone.emo+' '+nearZone.label+' — <b>AÇÃO / E</b> pra entrar');
+  if(nearZone){ setPrompt(nearZone.emo+' '+nearZone.label+' — <b>AÇÃO / E</b> pra entrar'); return; }
+  if(nearStandingNPC()) setPrompt('🤑 <b>AÇÃO / E</b> — roubar (chama a polícia!)');
   else setPrompt('');
 }
 
@@ -925,8 +1096,18 @@ function startGame(fresh){
   buildPlayer();
   spawnNPCs(18);
   spawnTraffic(14);
-  window.cityInfo={npcs:npcs.length, traffic:traffic.length};
+  spawnLights();
+  window.cityInfo={npcs:npcs.length, traffic:traffic.length, lights:lights.length};
   window.setTime=t=>{ dayClock=((t%1)+1)%1; }; // ajuste de horário (0=meia-noite, .5=meio-dia)
+  window.dbg={
+    setHeat:v=>{heat=clamp(v,0,10);},
+    wanted:()=>wanted, nPolice:()=>police.length,
+    nDown:()=>npcs.filter(n=>n.state==='down').length,
+    nFlee:()=>npcs.filter(n=>n.state==='flee').length,
+    money:()=>game.money,
+    rob:()=>{ if(npcs[0]){ npcs[0].g.position.set(player.pos.x+2,0,player.pos.z); npcs[0].state='walk'; } return robNearNPC(); },
+    runover:()=>{ inCar=true; if(npcs[1]){ carState.x=npcs[1].g.position.x; carState.z=npcs[1].g.position.z; } carState.speed=20; checkRunOver(); inCar=false; },
+  };
   if(game.car){ carState.color=game.car.color; carState.x=player.pos.x+6; carState.z=player.pos.z; buildCar(); }
   if(game.phone) document.getElementById('btnPhone').style.display='block';
   player.pos.set(game.px,0,game.pz);
