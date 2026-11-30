@@ -217,6 +217,7 @@
 
   // ---------- 89 ⏳ contagem regressiva + 33 🏁 previsão ----------
   const PREMIERES = [['2026-12-17', '🎬 Vingadores: Doomsday'], ['2027-12-17', '⚔️ Vingadores: Guerras Secretas']];
+  const skipCache = {};
   V40.countdownHtml = function () {
     const t = V40.today();
     const rows = PREMIERES.filter(([d]) => V40.daysBetween(t, d) >= -1).map(([d, n]) => {
@@ -224,10 +225,12 @@
       return `<span class="v40-cd"><b>${k > 0 ? k : (k === 0 ? 'HOJE' : 'estreou')}</b>${k > 0 ? ` dia${k === 1 ? '' : 's'}` : ''} · ${n} <small class="v40-muted">${V40.fmtBR(d, true)}</small></span>`;
     });
     const end = V40.endDate();
-    let skip = null;
-    try { skip = end ? V40.simulate({ extraPauses: [[t, t]] }) : null; } catch (e) {}
+    // ⚡ v40.8.35: o "se pular hoje" (recalcula a lista inteira) fica guardado e é feito depois de abrir a tela
+    const sk = t + '|' + end + '|' + items.filter(i => i.done).length;
+    let skip = skipCache[sk];
+    if (skip === undefined && end) setTimeout(() => { if (skipCache[sk] !== undefined) return; try { skipCache[sk] = V40.simulate({ extraPauses: [[t, t]] }); } catch (e) { skipCache[sk] = null; } const el = document.getElementById('v40CdSkip'); if (el && skipCache[sk] && skipCache[sk] !== end) el.textContent = `(se pular hoje: ${V40.fmtBR(skipCache[sk], true)})`; }, 1200);
     return `<div class="v40-cd-card">${rows.join('')}
-      ${end ? `<span class="v40-cd"><b>🏁 ${V40.fmtBR(end, true)}</b> · fim desta lista${skip && skip !== end ? ` <small class="v40-muted">(se pular hoje: ${V40.fmtBR(skip, true)})</small>` : ''}</span>` : ''}</div>`;
+      ${end ? `<span class="v40-cd"><b>🏁 ${V40.fmtBR(end, true)}</b> · fim desta lista<small class="v40-muted" id="v40CdSkip">${skip && skip !== end ? `(se pular hoje: ${V40.fmtBR(skip, true)})` : ''}</small></span>` : ''}</div>`;
   };
 
   // ---------- encaixe na tela inicial e no item ----------

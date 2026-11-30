@@ -18,7 +18,7 @@
   function allGames() { const g = []; (V40.artSources || []).forEach(fn => { try { (fn() || []).forEach(c => { if (c.started) g.push(...c.games); }); } catch (e) {} }); return g; }
   let statsCache = null, statsAt = 0;
   const allStats = () => { if (!statsCache || Date.now() - statsAt > 5000) { statsCache = V40.futPlayerStats(allGames()).filter(p => !/^Figurante \d+$/.test(p.n)); statsAt = Date.now(); } return statsCache; };
-  const sims = () => { try { return Object.values(JSON.parse(localStorage.getItem('v40fut-sims-' + (window.V40_LIST || 'oficial')) || '{}')); } catch (e) { return []; } };
+  const sims = () => Object.values(V40.futSimsAll ? V40.futSimsAll() : {});
 
   // ---------- 98 🪙 moedas (ganhas = calculadas do que você fez; gastas = guardadas) ----------
   let coinCache = null, coinAt = 0;
@@ -289,10 +289,12 @@
     try {
       const box = document.getElementById('v40Home');
       if (!box || box.querySelector('.v40-fun-card')) return r;
-      const pod = V40.personOfDay();
+      // ⚡ v40.8.35: as partes pesadas (moedas, personagem do dia) entram depois que a tela abriu
+      const pod = statsCache ? V40.personOfDay() : null;
       const wc = V40.weekChallenge();
       const q = V40.get('quiz', {})[V40.today()];
-      const coins = V40.coins();
+      const coins = coinCache ? V40.coins() : { have: '…' };
+      if (!statsCache || !coinCache) setTimeout(() => { try { V40.personOfDay(); V40.coins(); const c = document.querySelector('.v40-fun-card'); if (c) { c.remove(); V40.renderHomeExtra(); } } catch (e) {} }, 1500);
       const html = `<div class="v40-fun-card stat-card">
         <h4 style="margin:0 0 6px;">🎮 Diversão <small class="v40-muted" style="float:right;">${coins.have} 🪙</small></h4>
         ${pod ? `<button class="v40-row v40-pod" data-player="${esc(pod.t.pid)}¦${esc(pod.n)}" style="width:100%;text-align:left;">🌟 <span style="flex:1"><b>Personagem do dia: ${esc(pod.n)}</b><br><small class="v40-muted">${pod.t.icon || ''} ${esc(pod.t.name)} · ${pod.g}⚽ ${pod.a}🅰️ em ${pod.j} jogos</small></span></button>` : ''}

@@ -340,7 +340,7 @@
       const act = () => (V40.activityByDay ? V40.activityByDay() : {});
       const films = d => items.filter(it => it.done && it.completedAt === d && kindOf(it) === 'filme' && !/One-Shot|What If/.test(it.text)).length;
       const anyDay = f => Object.keys(act()).some(f);
-      const sims = () => { try { return Object.values(JSON.parse(localStorage.getItem('v40fut-sims-' + (window.V40_LIST || 'oficial')) || '{}')); } catch (e) { return []; } };
+      const sims = () => Object.values(V40.futSimsAll ? V40.futSimsAll() : {});
       const allStats = () => { const g = []; (V40.artSources || []).forEach(fn => { try { (fn() || []).forEach(c => { if (c.started) g.push(...c.games); }); } catch (e) {} }); return V40.futPlayerStats(g); };
       const C = '🌟 Novas (v40.8)';
       const add = (id, icon, name, hint, test) => ACH.push({ cat: C, id: 'v408-' + id, icon, name, hint, test });

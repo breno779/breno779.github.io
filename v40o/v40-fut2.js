@@ -33,11 +33,19 @@
 
   // ---------- 65 moral (forma) ----------
   const SIMK = 'v40fut-sims-' + LIST;
+  // ⚡ v40.8.35: forma calculada 1x pra todos os times (antes relia o arquivo de jogos a cada time)
+  let formIdx = null, formVer = -1, formAt = 0;
+  function formIndex() {
+    if (formIdx && formVer === V40.futSimsVer && Date.now() - formAt < 5000) return formIdx;
+    const all = V40.futSimsAll ? V40.futSimsAll() : {};
+    formIdx = {};
+    Object.values(all).forEach(g => { if (!g || !g.s) return; [g.a, g.b].forEach(p => { if (p) (formIdx[p] = formIdx[p] || []).push(g); }); });
+    formVer = V40.futSimsVer; formAt = Date.now();
+    return formIdx;
+  }
   V40.futForm = function (pid) {
     if (!pid) return { adj: 0, last: [] };
-    let all = {};
-    try { all = JSON.parse(localStorage.getItem(SIMK) || '{}'); } catch (e) {}
-    const games = Object.values(all).filter(g => g && g.s && (g.a === pid || g.b === pid)).sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 5);
+    const games = (formIndex()[pid] || []).slice().sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 5);
     const last = games.map(g => { const me = g.a === pid ? 'a' : 'b'; return g.s.w === 'd' ? 'E' : (g.s.w === me ? 'V' : 'D'); });
     if (!last.length) return { adj: 0, last };
     const pts = last.reduce((s, x) => s + (x === 'V' ? 3 : x === 'E' ? 1 : 0), 0) / last.length;

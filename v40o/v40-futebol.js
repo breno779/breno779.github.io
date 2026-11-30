@@ -371,12 +371,14 @@
     }));
   };
   // elenco sem rede (pra rever jogos antigos/decididos na mão): elenco fixo dos filmes ou o que já foi buscado
+  let castC = null, castAt = 0;
+  const castAll = () => { if (!castC || Date.now() - castAt > 5000) { try { castC = JSON.parse(localStorage.getItem('v40fut-cast') || '{}') || {}; } catch (e) { castC = {}; } castAt = Date.now(); } return castC; };
   V40.futCastSync = function (t) {
     try {
       const d = t && (t.ep ? null : V40.teamCastDesc && t.units ? V40.teamCastDesc(t) : null);
       const it = d ? d.it : (t && t.items && t.items[0]);
       const key = it ? it.key : (t && /^E:/.test(t.pid || '') ? String(t.pid).split(':')[1] : (t && /^T:i?/.test(t.pid || '') ? null : null));
-      const cache = JSON.parse(localStorage.getItem('v40fut-cast') || '{}') || {};
+      const cache = castAll();
       if (d) { const id = [d.type, d.it.key, d.season || '', ''].join('|'); if (cache[id] && cache[id].v && cache[id].v.length) return cache[id].v; }
       if (key && V40.FILM_CAST && V40.FILM_CAST[key]) return V40.FILM_CAST[key];
       if (key) { const hit = Object.keys(cache).find(k => k.split('|')[1] === key && cache[k].v && cache[k].v.length); if (hit) return cache[hit].v; }
@@ -385,14 +387,25 @@
   };
   // 🎞 guarda os jogos simulados (só neste aparelho, os 600 mais recentes) pra rever qualquer um
   const SIMK = 'v40fut-sims-' + (window.V40_LIST || 'oficial');
-  function simsGet() { try { return JSON.parse(localStorage.getItem(SIMK) || '{}') || {}; } catch (e) { return {}; } }
+  // ⚡ v40.8.35: guarda a leitura (o arquivo de jogos é grande; antes era relido a cada jogo e travava)
+  let simC = null, simAt = 0;
+  V40.futSimsVer = 0;
+  function simsGet() {
+    if (simC && Date.now() - simAt < 3000) return simC;
+    try { simC = JSON.parse(localStorage.getItem(SIMK) || '{}') || {}; } catch (e) { simC = {}; }
+    simAt = Date.now();
+    return simC;
+  }
+  function simsSet(all) { simsSet(all); simC = all; simAt = Date.now(); V40.futSimsVer++; statsMemo.clear(); }
+  V40.futSimsAll = simsGet;
+  const statsMemo = new Map();
   V40.futStore = function (id, s, a, b) {
     try {
       const all = simsGet();
       all[id] = { s: Object.assign({ ga: s.ga, gb: s.gb, ev: s.ev, la: s.la, lb: s.lb, ra: s.ra, rb: s.rb, et: s.et, pen: s.pen, w: s.w }, V40.futPackEx(s)), a, b, at: Date.now() };
       const ks = Object.keys(all);
       if (ks.length > 2000) ks.sort((x, y) => all[x].at - all[y].at).slice(0, ks.length - 2000).forEach(k => delete all[k]);
-      localStorage.setItem(SIMK, JSON.stringify(all));
+      simsSet(all);
     } catch (e) {}
   };
   // extras da partida (v40.8.27) num formato enxuto pra caber no aparelho e na nuvem
@@ -447,6 +460,14 @@
   // 🥇 números de cada personagem em TODOS os jogos que já teve: games = [{ id, A, B, sc, r }]
   // → [{ n, t, j (jogos), g (gols), a (assistências) }]
   V40.futPlayerStats = function (games) {
+    const mk = V40.futSimsVer + '|' + (games || []).map(g => g ? g.id + (g.r || '') + (g.sc ? g.sc.join('-') : '') : '').join(',');
+    if (statsMemo.has(mk)) return statsMemo.get(mk);
+    const out = statsCalc(games);
+    if (statsMemo.size > 40) statsMemo.clear();
+    statsMemo.set(mk, out);
+    return out;
+  };
+  function statsCalc(games) {
     const tally = {};
     const get = (T, n) => { const k = T.pid + '¦' + n; return tally[k] = tally[k] || { n, t: T, j: 0, g: 0, a: 0, og: 0, pg: 0, ht: 0, y: 0, r: 0, rs: 0, rn: 0, motm: 0, cs: 0, gc: 0, gk: 0, sv: 0, best: null }; };
     (games || []).forEach(gm => {
@@ -472,7 +493,7 @@
       if (s.motm) { const T = s.motm[0] === 'a' ? gm.A : gm.B; get(T, s.motm[1]).motm++; }
     });
     return Object.values(tally);
-  };
+  }
   V40.futScorers = games => V40.futPlayerStats(games).filter(p => p.g > 0).sort((x, y) => y.g - x.g || x.j - y.j || x.n.localeCompare(y.n));
   // tabela (gols ou assistências) — o nome abre a ficha do personagem
   // classificação dos times dentro de um campeonato (pelos jogos dele): pontos ▸ saldo ▸ gols pró
@@ -519,7 +540,7 @@
       Object.keys(remote).forEach(id => { const r = remote[id], l = local[id]; if (r && r.s && (!l || (r.at || 0) > (l.at || 0))) { local[id] = r; got++; } });
       const dirty = new Set();
       Object.keys(local).forEach(id => { const r = remote[id], l = local[id]; if (!r || (l.at || 0) > (r.at || 0)) dirty.add(shardOf(id)); });
-      if (got) { try { localStorage.setItem(SIMK, JSON.stringify(local)); changed = true; } catch (e) {} }
+      if (got) { try { simsSet(local); changed = true; } catch (e) {} }
       for (const i of dirty) {
         const part = {};
         Object.keys(local).forEach(id => { if (shardOf(id) === i) part[id] = local[id]; });
@@ -528,7 +549,7 @@
       if (changed && document.getElementById('tabLiga') && V40.renderLiga) { try { V40.renderLiga(); } catch (e) {} }
     } catch (e) {} finally { futSyncing = false; }
   };
-  V40.futForget = function (id) { try { const all = simsGet(); delete all[id]; localStorage.setItem(SIMK, JSON.stringify(all)); } catch (e) {} };
+  V40.futForget = function (id) { try { const all = simsGet(); delete all[id]; simsSet(all); } catch (e) {} };
   // botão 📺 pra qualquer jogo: o simulado é revisto igualzinho; o decidido na mão (ou antigo)
   // vira um jogo com o placar que ficou (gols em minutos sorteados)
   V40.futReplayBtn = function (id, A, B, score, r) {

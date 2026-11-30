@@ -42,7 +42,7 @@
     const rated = done.map(it => ({ it, r: V40.effRating(it) })).filter(x => x.r > 0).sort((x, y) => y.r - x.r);
     const mins = done.reduce((m, it) => { const k = kindOf(it); if (k === 'serie') { try { return m + (extractEpsCount(it.text) || 1) * perEpisodeMinutes(it); } catch (e) { return m; } } return m + (k === 'jogo' ? 0 : 130); }, 0);
     let games = 0;
-    try { const all = JSON.parse(localStorage.getItem('v40fut-sims-' + (window.V40_LIST || 'oficial')) || '{}'); const t0 = Date.parse(a + 'T00:00:00'), t1 = Date.parse(b + 'T23:59:59'); Object.values(all).forEach(s => { if (s.at >= t0 && s.at <= t1) games++; }); } catch (e) {}
+    try { const all = V40.futSimsAll ? V40.futSimsAll() : {}; const t0 = Date.parse(a + 'T00:00:00'), t1 = Date.parse(b + 'T23:59:59'); Object.values(all).forEach(s => { if (s.at >= t0 && s.at <= t1) games++; }); } catch (e) {}
     return { eps, titles, days, done, rated, mins, games, avg: rated.length ? rated.reduce((s, x) => s + x.r, 0) / rated.length : 0 };
   };
   V40.openPeriodRecap = function (preset) {
