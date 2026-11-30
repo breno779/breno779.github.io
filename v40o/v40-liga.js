@@ -1102,7 +1102,16 @@
     el.innerHTML = `
       <h2 class="v40-page-title">🥇 Liga do Multiverso</h2>
       <p class="v40-muted" style="margin-top:-6px;">Rodada <b>${prog.rodada}</b> · ${prog.n} times · ${prog.played}/${prog.total} jogos · vitória 3, empate 1, derrota 0</p>
-      <div class="v40-subtabs">${tabs.map(([k, l]) => `<button data-liga="${k}" class="${V40.ligaTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${(() => {
+        // v40.8.36: abas compactadas em 5 grupos; o grupo aberto mostra as dele embaixo
+        const GROUPS = [['liga', '🏅 Liga', ['titulos', 'jogos']], ['copas', '🏆 Copas', ['mata', 'mundial', 'copas']], ['eps', '📺 Episódios', ['eps']], ['nums', '📊 Números', ['artilharia', 'numeros', 'historico']], ['mais', '➕ Mais', ['herois', 'fases', 'duelo']]];
+        const lab = Object.fromEntries(tabs);
+        const cur = GROUPS.find(g => g[2].includes(V40.ligaTab)) || GROUPS[0];
+        V40.set('liga-last-' + cur[0], V40.ligaTab);   // cada grupo lembra a última aba aberta
+        const last = g => { const t = V40.get('liga-last-' + g[0], null); return g[2].includes(t) ? t : g[2][0]; };
+        return `<div class="v40-subtabs v40-tabgroups">${GROUPS.map(g => `<button data-liga="${last(g)}" data-grp="${g[0]}" class="${g === cur ? 'on' : ''}">${g[1]}</button>`).join('')}</div>
+          ${cur[2].length > 1 ? `<div class="v40-subtabs v40-tabsub">${cur[2].map(k => `<button data-liga="${k}" class="${V40.ligaTab === k ? 'on' : ''}">${lab[k] || k}</button>`).join('')}</div>` : ''}`;
+      })()}
       <div id="v40LigaBody">${body}</div>`;
     el.querySelectorAll('[data-liga]').forEach(b => b.addEventListener('click', () => {
       V40.ligaTab = b.dataset.liga; V40.set('liga-tab', V40.ligaTab); V40.renderLiga();
