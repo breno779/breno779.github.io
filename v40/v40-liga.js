@@ -1085,7 +1085,7 @@
     const heroRows = V40.heroLeague();
     const hist = recordHistory(V40.leagueTable(all), heroRows);
     const hist4 = recordL4History(table, prog.rodada);
-    const tabs = [['titulos', '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Copa do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico'], ['artilharia', '⚽ Artilharia']];
+    const tabs = [['titulos', '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Copa do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico'], ['artilharia', '⚽ Artilharia'], ['copas', '🏟 Copas extras']];
     let body = '';
     if (V40.ligaTab === 'titulos') body = l4TableHtml(table, prog, hist4);
     else if (V40.ligaTab === 'jogos') body = l4GamesHtml(teams, prog);
@@ -1097,6 +1097,7 @@
     else if (V40.ligaTab === 'fases') body = phasesHtml(all);
     else if (V40.ligaTab === 'duelo') body = duelHtml(all);
     else if (V40.ligaTab === 'artilharia') body = V40.artHtml ? V40.artHtml() : '';
+    else if (V40.ligaTab === 'copas') body = V40.copasHtml ? V40.copasHtml() : '';
     else body = historyHtml(heroRows, hist);
     el.innerHTML = `
       <h2 class="v40-page-title">🥇 Liga do Multiverso</h2>
@@ -1111,6 +1112,7 @@
     if (V40.ligaTab === 'eps' && V40.wireEps) V40.wireEps(el);
     if (V40.ligaTab === 'mundial' && V40.wireMundial) V40.wireMundial(el);
     if (V40.ligaTab === 'artilharia' && V40.wireArt) V40.wireArt(el);
+    if (V40.ligaTab === 'copas' && V40.wireCopas) { V40.wireCopas(el); V40.wireArt && V40.wireArt(el); }
     ensureTabReloadBtn('tabLiga');
   };
 

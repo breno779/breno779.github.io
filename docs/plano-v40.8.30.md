@@ -59,11 +59,11 @@ A v40.8.30 é a versão final com tudo. Até lá, uma fase por versão. Tudo val
 - [x] 21 Transferências
 
 ## v40.8.29 — campeonatos e conquistas
-- [ ] 1 Copa dos Vilões · 2 Liga dos Heróis · 4 Animada × Live-action · 6 Supercopa · 7 Desafio do Rei · 8 Copa Retrô
-- [ ] 51 Copa das Franquias · 52 Anti-heróis · 53 Netflix × Disney+ · 55 Pilotos · 56 Finais de temporada
-- [ ] 57 Duplas · 59 Spider-Verse · 60 Desafio Eterno · 107 Copa Surpresa do Mês
-- [ ] 77 Sorteio animado · 78 repescagem · 109 gol fora · 110 chave dirigida (semifinal)
-- [ ] 42 Conquistas novas
+- [x] 1 Copa dos Vilões · 2 Liga dos Heróis · 4 Animada × Live-action · 6 Supercopa · 7 Desafio do Rei · 8 Copa Retrô
+- [x] 51 Copa das Franquias · 52 Anti-heróis · 53 Netflix × Disney+ · 55 Pilotos · 56 Finais de temporada
+- [x] 57 Duplas · 59 Spider-Verse · 60 Desafio Eterno · 107 Copa Surpresa do Mês
+- [x] 77 Sorteio animado · 78 repescagem · 109 gol fora · 110 chave dirigida (semifinal)
+- [x] 42 Conquistas novas
 
 ## v40.8.30 — extras e final
 - [ ] 46 Bolão · 47 modo técnico · 48 pergunta do dia · 49 card estilo FIFA · 50 Hall da Fama
