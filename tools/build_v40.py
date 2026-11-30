@@ -5,7 +5,7 @@
   beta/index.html    -> beta: gaveta própria ('v40b:'), sem nuvem do app, faixa amarela.
   amigo/index.html   -> lista do amigo: começa do zero, gaveta própria ('amigo:').
 
-Os scripts e o CSS da v40 ficam em /v40/ e são os mesmos pras 3; cada página diz o modo dela
+Os scripts e o CSS da v40 ficam em /v40/ (beta) e numa cópia congelada em /v40o/ (oficial e amigo); cada página diz o modo dela
 em window.V40_MODE ('oficial' | 'beta' | 'amigo').
 
 Uso: python3 tools/build_v40.py      (da raiz do repositório)
@@ -264,7 +264,7 @@ try {
 
 
 def build_oficial(base):
-    s = common(base, 'oficial', 'v40/')
+    s = common(base, 'oficial', OFFICIAL_DIR + '/')
     s = sub_once(s, "window.V40_MODE = 'oficial';\n", "window.V40_MODE = 'oficial';\n", 'mode check')
     s = sub_once(s, '</script>\n', '</script>\n' + OFICIAL_MIGRATE, 'migrate shim')
     s = sub_once(s, 'function pushToCloudNow() {\n', 'function pushToCloudNow() {\n  if (window.__v40BlockPush) return; // aparelho novo: ainda não escolheu de onde vem o progresso\n', 'block push')
@@ -301,7 +301,7 @@ def build_beta(base):
 
 def build_amigo(base):
     flags = sorted(set(re.findall(r"getItem\('(ucm-[a-z0-9-]+)'\) === '1'", base)))
-    s = common(base, 'amigo', '../v40/')
+    s = common(base, 'amigo', '../' + OFFICIAL_DIR + '/')
     s = sub_once(s, '<title>Cronologia UCM — Watchlist</title>', '<title>Cronologia UCM — Minha lista</title>', 'title')
     s = sub_once(s, '<link rel="manifest" href="manifest.json">', '<link rel="manifest" href="manifest.json">\n' + AMIGO_SHIM.replace('__FLAGS__', json.dumps(flags)), 'amigo shim')
     s = s.replace("navigator.serviceWorker.register('sw.js')", "navigator.serviceWorker.register('../sw.js')")
@@ -362,16 +362,30 @@ window.V40_LIST = '__LIST__';
 
 
 def build_lista(base, list_id, tag):
-    s = common(base, 'oficial', 'v40/')
+    s = common(base, 'oficial', OFFICIAL_DIR + '/')
     s = sub_once(s, '<head>\n<meta charset="UTF-8">\n', '<head>\n<meta charset="UTF-8">\n' + LIST_SHIM.replace('__LIST__', list_id).replace('__TAG__', tag), 'list shim')
     s = re.sub(r"const APP_VERSION = '[^']+';", f"const APP_VERSION = '{VERSION}';", s, count=1)
     return s
 
 
+# 🛡 app oficial protegido (30/11/2026): o oficial usa uma CÓPIA congelada dos módulos (v40o/) e só
+# muda quando você aprova ("python3 tools/build_v40.py --promote"). O dia a dia mexe em v40/ e
+# tools/base*.html e só reconstrói a BETA (beta/index.html), que lê v40/.
+OFFICIAL_DIR = 'v40o'
+
+
 def main():
     base = SRC.read_text(encoding='utf-8')
-    (ROOT / 'principal.html').write_text(build_oficial(base), encoding='utf-8')
     (ROOT / 'beta' / 'index.html').write_text(build_beta(base), encoding='utf-8')
+    if '--promote' not in sys.argv:
+        print(f'ok: só a beta (beta/index.html) — build {BUILD}. O oficial fica intacto; pra lançar: --promote')
+        return
+    import shutil
+    dst = ROOT / OFFICIAL_DIR
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(ROOT / 'v40', dst)
+    (ROOT / 'principal.html').write_text(build_oficial(base), encoding='utf-8')
     amigo, nflags = build_amigo(base)
     (ROOT / 'amigo' / 'index.html').write_text(amigo, encoding='utf-8')
     for src, out, lid, tag in [('base-doomsday.html', 'doomsday.html', 'doomsday', 'dd'), ('base-essenciais.html', 'doomsday-essenciais.html', 'essenciais', 'es')]:
