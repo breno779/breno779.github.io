@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'tools' / 'base.html'
 BUILD = time.strftime('%Y%m%d%H%M')
-VERSION = 'v40.8.36'
+VERSION = 'v40.8.37'
 
 V40_SCRIPTS = ['v40-catalog.js', 'v40-core.js', 'v40-futcast.js', 'v40-futebol.js', 'v40-fut2.js', 'v40-liga.js', 'v40-stats.js', 'v40-fun.js', 'v40-data.js',
                'v40-content.js', 'v40-sync.js', 'v40-pedidos.js', 'v40-eps.js', 'v40-mundial.js', 'v40-artilharia.js', 'v40-numeros.js', 'v40-copas.js', 'v40-diversao.js', 'v40-cron.js', 'v40-lista.js', 'v40-telas.js', 'v40-guard.js', 'v40-extra.js', 'v40-system.js', 'v40-faxina.js', 'v40-ponte.js']
@@ -377,14 +377,16 @@ OFFICIAL_DIR = 'v40o'
 def main():
     base = SRC.read_text(encoding='utf-8')
     (ROOT / 'beta' / 'index.html').write_text(build_beta(base), encoding='utf-8')
-    if '--promote' not in sys.argv:
+    if '--promote' not in sys.argv and '--hotfix' not in sys.argv:
         print(f'ok: só a beta (beta/index.html) — build {BUILD}. O oficial fica intacto; pra lançar: --promote')
         return
-    import shutil
-    dst = ROOT / OFFICIAL_DIR
-    if dst.exists():
-        shutil.rmtree(dst)
-    shutil.copytree(ROOT / 'v40', dst)
+    if '--promote' in sys.argv:
+        import shutil
+        dst = ROOT / OFFICIAL_DIR
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(ROOT / 'v40', dst)
+    # --hotfix: refaz as páginas do oficial com o v40o/ como está (correção aplicada nos dois lados)
     (ROOT / 'principal.html').write_text(build_oficial(base), encoding='utf-8')
     amigo, nflags = build_amigo(base)
     (ROOT / 'amigo' / 'index.html').write_text(amigo, encoding='utf-8')

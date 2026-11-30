@@ -288,6 +288,8 @@
     const r = home0.apply(this, arguments);
     try {
       const box = document.getElementById('v40Home');
+      // v40.8.37: limpa as fileiras repetidas (a linha de botões era "puxada" pra fora do cartão a cada vez)
+      document.querySelectorAll('.v40-old-actions').forEach(x => { if (x.querySelector('#v40FunQ, [id^="v40Fun"]')) x.remove(); });
       if (!box || box.querySelector('.v40-fun-card')) return r;
       // ⚡ v40.8.35: as partes pesadas (moedas, personagem do dia) entram depois que a tela abriu
       const pod = statsCache ? V40.personOfDay() : null;
@@ -299,7 +301,7 @@
         <h4 style="margin:0 0 6px;">🎮 Diversão <small class="v40-muted" style="float:right;">${coins.have} 🪙</small></h4>
         ${pod ? `<button class="v40-row v40-pod" data-player="${esc(pod.t.pid)}¦${esc(pod.n)}" style="width:100%;text-align:left;">🌟 <span style="flex:1"><b>Personagem do dia: ${esc(pod.n)}</b><br><small class="v40-muted">${pod.t.icon || ''} ${esc(pod.t.name)} · ${pod.g}⚽ ${pod.a}🅰️ em ${pod.j} jogos</small></span></button>` : ''}
         <div class="v40-row"><span style="flex:1">🎯 Desafio da semana: <b>${esc(wc.c.txt)}</b></span><small>${wc.done ? '✅' : `${wc.p}/${wc.c.n}`}</small></div>
-        <div class="dash-actions" style="margin-top:6px;"><button id="v40FunQ">❓ Pergunta do dia${q ? (q.ok ? ' ✅' : ' ❌') : ''}</button><button id="v40FunShop">🪙 Loja</button><button id="v40FunAlbum">📒 Álbum</button><button id="v40FunHof">🏛 Hall da Fama</button><button id="v40FunWhatIf">🔀 E se…?</button></div></div>`;
+        <div class="dash-actions v40-actions v40-fun-actions" style="margin-top:6px;"><button id="v40FunQ">❓ Pergunta do dia${q ? (q.ok ? ' ✅' : ' ❌') : ''}</button><button id="v40FunShop">🪙 Loja</button><button id="v40FunAlbum">📒 Álbum</button><button id="v40FunHof">🏛 Hall da Fama</button><button id="v40FunWhatIf">🔀 E se…?</button></div></div>`;
       const anchor = box.querySelector('.v40-lista-card') || box.querySelector('.v40-cd-card');
       if (anchor) anchor.insertAdjacentHTML('afterend', html); else box.insertAdjacentHTML('beforeend', html);
       const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener('click', fn); };

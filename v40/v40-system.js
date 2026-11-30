@@ -12,7 +12,7 @@
   V40.BUILD = BUILD;
   const MODE = window.V40_MODE || 'beta';
   V40.MODE = MODE;
-  V40.VERSION_LABEL = MODE === 'beta' ? 'v40.8.36 beta' : 'v40.8.36';
+  V40.VERSION_LABEL = MODE === 'beta' ? 'v40.8.37 beta' : 'v40.8.37';
 
   // =================== APARÊNCIA ===================
   let mql = null;
