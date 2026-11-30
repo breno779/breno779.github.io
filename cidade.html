@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>CIDADE 3D — Mundo Aberto</title>
+<meta name="theme-color" content="#15141b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#15141b; --panel:#1f1d28; --panel2:#272533; --paper:#efe4c8;
+    --gold:#d9a441; --crimson:#b6332c; --green:#4caf6a; --blue:#4a90d9; --line:rgba(255,255,255,.12);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;}
+  html,body{margin:0;padding:0;height:100%;background:#8fc7e8;overflow:hidden;font-family:'Baloo 2',system-ui,sans-serif;color:var(--paper);}
+  @supports (height:100dvh){html,body{height:100dvh;}}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+
+  /* ===== HUD ===== */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10;}
+  .top{position:absolute;top:calc(env(safe-area-inset-top,0) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+  .badge{background:rgba(21,20,27,.72);border:1px solid var(--line);border-radius:12px;padding:7px 12px;backdrop-filter:blur(4px);}
+  #money{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--gold);font-size:1.05rem;}
+  #pname{font-size:.72rem;color:var(--paper);font-weight:700;}
+  #pname small{color:#9a927e;font-weight:600;}
+  .rbtns{display:flex;flex-direction:column;gap:6px;pointer-events:auto;}
+  .rbtn{background:rgba(21,20,27,.72);border:1px solid var(--line);border-radius:12px;color:var(--paper);font-family:inherit;font-weight:700;font-size:.8rem;padding:9px 12px;backdrop-filter:blur(4px);cursor:pointer;}
+
+  /* ===== Prompt de interação ===== */
+  #prompt{position:absolute;left:50%;bottom:160px;transform:translateX(-50%);background:rgba(21,20,27,.85);border:1px solid var(--gold);border-radius:14px;padding:10px 18px;font-weight:700;font-size:.92rem;display:none;text-align:center;pointer-events:none;max-width:85%;}
+  #prompt b{color:var(--gold);}
+
+  /* ===== Controles mobile ===== */
+  #joy{position:absolute;left:0;bottom:0;width:45%;height:46%;pointer-events:auto;}
+  #joyBase{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.18);display:none;}
+  #joyKnob{position:absolute;width:56px;height:56px;border-radius:50%;background:rgba(239,228,200,.85);border:2px solid rgba(0,0,0,.25);}
+  #actbtns{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom,0) + 28px);display:flex;flex-direction:column;gap:12px;align-items:center;pointer-events:auto;}
+  .cbtn{width:70px;height:70px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(21,20,27,.7);color:var(--paper);font-family:inherit;font-weight:800;font-size:.72rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;backdrop-filter:blur(4px);cursor:pointer;}
+  .cbtn .i{font-size:1.5rem;line-height:1;}
+  .cbtn:active{background:var(--gold);color:#000;}
+  .cbtn.act{border-color:var(--gold);}
+  #look{position:absolute;right:0;top:0;width:55%;height:62%;pointer-events:auto;}
+
+  /* ===== Modais ===== */
+  .ov{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:16px;backdrop-filter:blur(3px);pointer-events:auto;}
+  .ov.show{display:flex;}
+  .sheet{background:var(--panel);width:100%;max-width:440px;border-radius:18px;border:2px solid var(--gold);max-height:88vh;overflow-y:auto;padding:18px;}
+  .sheet h2{margin:0 0 4px;font-size:1.25rem;}
+  .sheet .desc{color:#9a927e;font-size:.86rem;margin-bottom:14px;line-height:1.4;}
+  .shopitem{display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:9px;}
+  .shopitem .emo{font-size:1.8rem;width:40px;text-align:center;}
+  .shopitem .info{flex:1;min-width:0;}
+  .shopitem .nm{font-weight:700;font-size:.95rem;}
+  .shopitem .pr{color:var(--gold);font-family:'JetBrains Mono',monospace;font-size:.82rem;font-weight:700;}
+  .shopitem .sw{width:26px;height:26px;border-radius:7px;border:2px solid rgba(255,255,255,.3);}
+  .buy{background:var(--green);border:none;color:#06240f;font-family:inherit;font-weight:800;font-size:.82rem;border-radius:10px;padding:9px 14px;cursor:pointer;white-space:nowrap;}
+  .buy.owned{background:var(--panel);color:var(--green);border:1px solid var(--green);}
+  .buy.cant{background:#3a2020;color:var(--crimson);}
+  .closeb{display:block;width:100%;text-align:center;margin-top:6px;background:transparent;border:none;color:#9a927e;font-family:inherit;font-weight:700;font-size:.92rem;padding:10px;cursor:pointer;}
+  .swatches{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px;}
+  .swatch{width:38px;height:38px;border-radius:10px;border:3px solid transparent;cursor:pointer;}
+  .swatch.sel{border-color:var(--gold);}
+
+  /* ===== Tela de criação ===== */
+  #create{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#1a2740,#15141b);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:24px;overflow-y:auto;}
+  #create h1{font-size:2.3rem;margin:0;color:var(--gold);letter-spacing:.06em;}
+  #create p{color:#9a927e;margin:2px 0 14px;text-align:center;max-width:340px;line-height:1.35;}
+  .field{width:100%;max-width:360px;margin-bottom:12px;}
+  .field label{display:block;font-weight:700;font-size:.82rem;margin-bottom:6px;}
+  #nameIn{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--paper);font-family:inherit;font-size:1rem;padding:11px 13px;-webkit-user-select:text;user-select:text;}
+  .bigbtn{background:var(--gold);color:#000;border:none;border-radius:12px;font-family:inherit;font-weight:800;font-size:1.05rem;padding:15px 34px;cursor:pointer;width:100%;max-width:360px;margin-top:8px;}
+  .bigbtn.sec{background:var(--panel2);color:var(--paper);border:1px solid var(--line);font-size:.92rem;padding:11px;}
+  .toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);background:#000;color:var(--paper);padding:10px 18px;border-radius:22px;font-size:.84rem;font-weight:700;z-index:70;opacity:0;pointer-events:none;transition:opacity .2s;border:1px solid var(--line);text-align:center;max-width:90%;}
+  .toast.show{opacity:1;}
+  #loading{position:fixed;inset:0;z-index:80;background:var(--ink);display:flex;align-items:center;justify-content:center;color:var(--gold);font-weight:800;font-size:1.1rem;}
+  .hint{position:absolute;bottom:calc(env(safe-area-inset-bottom,0) + 8px);left:50%;transform:translateX(-50%);color:rgba(255,255,255,.55);font-size:.68rem;font-weight:600;text-align:center;width:90%;pointer-events:none;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="loading">Carregando a cidade…</div>
+
+<!-- ===== Tela de criação de personagem ===== -->
+<div id="create">
+  <h1>CIDADE 3D</h1>
+  <p>Crie seu personagem e explore a cidade: compre carro, casa, celular, roupas e corte o cabelo. Mundo aberto, tudo em 3D.</p>
+  <div class="field">
+    <label>Seu nome</label>
+    <input id="nameIn" type="text" maxlength="16" placeholder="Digite seu nome" autocomplete="off">
+  </div>
+  <div class="field">
+    <label>Tom de pele</label>
+    <div class="swatches" id="skinSw"></div>
+  </div>
+  <div class="field">
+    <label>Cor da roupa</label>
+    <div class="swatches" id="shirtSw"></div>
+  </div>
+  <button class="bigbtn" id="btnStart">🚀 Entrar na cidade</button>
+  <button class="bigbtn sec" id="btnLoad" style="display:none">▶️ Continuar jogo salvo</button>
+</div>
+
+<!-- ===== HUD ===== -->
+<div id="hud" style="display:none">
+  <div class="top">
+    <div class="badge"><div id="money">R$ 0</div><div id="pname">—</div></div>
+    <div class="rbtns">
+      <button class="rbtn" id="btnMenu">⚙️ Menu</button>
+      <button class="rbtn" id="btnPhone" style="display:none">📱 Celular</button>
+    </div>
+  </div>
+  <div id="prompt"></div>
+
+  <div id="joy"><div id="joyBase"><div id="joyKnob" style="left:32px;top:32px"></div></div></div>
+  <div id="look"></div>
+  <div id="actbtns">
+    <button class="cbtn" id="btnRun"><span class="i">🏃</span>CORRER</button>
+    <button class="cbtn act" id="btnAct"><span class="i">✋</span>AÇÃO</button>
+  </div>
+  <div class="hint" id="hint">PC: WASD mover • mouse arrastar olhar • E interagir • Shift correr</div>
+</div>
+
+<!-- ===== Modal genérico ===== -->
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ==========================================================================
+   CIDADE 3D — mundo aberto no navegador (Three.js r128)
+   Personagem, cidade, carro dirigível, lojas (carro/casa/celular/roupa/cabelo).
+   Salva sozinho no localStorage.
+   ========================================================================== */
+const SAVE_KEY = 'cidade3d-save-v1';
+const BRL = n => (n<0?'-R$ ':'R$ ') + Math.abs(Math.round(n)).toLocaleString('pt-BR');
+const rnd = n => Math.floor(Math.random()*n);
+const pick = a => a[rnd(a.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- Paletas ---------- */
+const SKINS = [0xf1c9a5,0xe0ac69,0xc68642,0x8d5524,0x5a3415];
+const SHIRTS = [0x4a90d9,0xb6332c,0x4caf6a,0xd9a441,0xd9609a,0x9b59b6,0x2c3e50,0xecf0f1];
+
+/* ============================ ESTADO ============================ */
+let game = null;
+function defaultState(){
+  return {
+    nome:'Você', skin:SKINS[1], shirt:SHIRTS[0], pants:0x2c3e50, hair:0x2b1d14, hairStyle:'curto',
+    money:3000,
+    car:null,          // {name,color,price}  -> carro que o jogador possui
+    house:null,        // {name,price}
+    phone:null,        // {name,price,tier}
+    px:0, pz:6, py:0,  // posição salva
+    bought:{},         // ids comprados (roupas, etc.)
+  };
+}
+
+/* ============================ THREE SETUP ============================ */
+let scene, camera, renderer, clock;
+let world = { buildings:[], boxes:[] }; // boxes = AABBs de colisão {x0,x1,z0,z1}
+let player, playerGroup, hairMesh, shirtMesh, pantsMesh, blob;
+let carMesh = null, carState = { x:4, z:10, heading:0, speed:0, color:0xb6332c };
+let inCar = false;
+let zones = []; // {x,z,r,type,label,emo,mesh}
+const UP = new THREE.Vector3(0,1,0);
+
+const input = { fwd:0, strafe:0, run:false };
+let yaw = Math.PI, pitch = 0.35; // câmera
+
+function initThree(){
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9ec9e8);
+  scene.fog = new THREE.Fog(0x9ec9e8, 120, 320);
+
+  camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 600);
+
+  renderer = new THREE.WebGLRenderer({canvas:document.getElementById('c'), antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth, innerHeight);
+
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x556677, 0.95);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+  sun.position.set(60,100,40);
+  scene.add(sun);
+
+  clock = new THREE.Clock();
+  addEventListener('resize', onResize);
+}
+function onResize(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); }
+
+/* ============================ CIDADE ============================ */
+const BLOCK=42, ROAD=12, GRID=6; // GRID x GRID blocos
+const STEP = BLOCK+ROAD;
+const HALF = (GRID*STEP)/2;
+
+function mat(color){ return new THREE.MeshLambertMaterial({color}); }
+
+function buildCity(){
+  // Chão / asfalto
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(GRID*STEP+200, GRID*STEP+200), mat(0x3a3f46));
+  ground.rotation.x = -Math.PI/2; ground.position.y=0; scene.add(ground);
+
+  // Ruas (faixas claras) — desenhamos "quarteirões" verdes/cinza e deixamos ruas no asfalto
+  for(let gx=0; gx<GRID; gx++){
+    for(let gz=0; gz<GRID; gz++){
+      const cx = -HALF + ROAD/2 + gx*STEP + BLOCK/2;
+      const cz = -HALF + ROAD/2 + gz*STEP + BLOCK/2;
+      makeBlock(gx,gz,cx,cz);
+    }
+  }
+  // Faixas das ruas (linhas amarelas no meio dos eixos)
+  for(let i=0;i<=GRID;i++){
+    const p = -HALF + i*STEP + ROAD/2 - ROAD/2;
+    const lx = new THREE.Mesh(new THREE.PlaneGeometry(0.6, GRID*STEP), mat(0xd9a441));
+    lx.rotation.x=-Math.PI/2; lx.position.set(-HALF+i*STEP, 0.02, 0); scene.add(lx);
+    const lz = new THREE.Mesh(new THREE.PlaneGeometry(GRID*STEP, 0.6), mat(0xd9a441));
+    lz.rotation.x=-Math.PI/2; lz.position.set(0, 0.02, -HALF+i*STEP); scene.add(lz);
+  }
+}
+
+// blocos especiais = lojas; resto = prédios/parque
+const SHOP_BLOCKS = {
+  '2,2':{type:'concessionaria',emo:'🚗',label:'Concessionária',color:0xb6332c},
+  '3,2':{type:'imobiliaria',emo:'🏠',label:'Imobiliária',color:0x4caf6a},
+  '2,3':{type:'celular',emo:'📱',label:'Loja de Celular',color:0x4a90d9},
+  '3,3':{type:'roupa',emo:'👕',label:'Loja de Roupas',color:0xd9609a},
+  '2,4':{type:'barbearia',emo:'💈',label:'Barbearia',color:0xffffff},
+  '3,4':{type:'trabalho',emo:'💼',label:'Trabalho',color:0xd9a441},
+};
+
+function makeBlock(gx,gz,cx,cz){
+  const key = gx+','+gz;
+  // calçada
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(BLOCK, BLOCK), mat(0x8a8f96));
+  side.rotation.x=-Math.PI/2; side.position.set(cx,0.01,cz); scene.add(side);
+
+  if(SHOP_BLOCKS[key]){
+    const s = SHOP_BLOCKS[key];
+    makeShopBuilding(cx,cz,s);
+    return;
+  }
+  // parque aleatório
+  if(Math.random()<0.16){
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(BLOCK-6,BLOCK-6), mat(0x4a7c3a));
+    grass.rotation.x=-Math.PI/2; grass.position.set(cx,0.02,cz); scene.add(grass);
+    for(let t=0;t<4;t++) makeTree(cx+(Math.random()-.5)*(BLOCK-14), cz+(Math.random()-.5)*(BLOCK-14));
+    return;
+  }
+  // prédios: 1 a 3 caixas
+  const n = 1+rnd(3);
+  for(let i=0;i<n;i++){
+    const bw = 10+rnd(14), bd = 10+rnd(14);
+    const bh = 10+rnd(60);
+    const ox = (Math.random()-.5)*(BLOCK-bw-6);
+    const oz = (Math.random()-.5)*(BLOCK-bd-6);
+    const col = pick([0x6b7a8f,0x7d6b5a,0x8f6b6b,0x5a6b7d,0x9a8f7d,0x4a5568,0xb0a890]);
+    makeBuilding(cx+ox, cz+oz, bw, bh, bd, col);
+  }
+}
+
+function makeBuilding(cx,cz,w,h,d,color){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(color));
+  m.position.set(cx, h/2, cz); scene.add(m);
+  // janelas (textura fake: pequenos boxes? pulamos por perf — cor mais clara no topo)
+  world.boxes.push({x0:cx-w/2, x1:cx+w/2, z0:cz-d/2, z1:cz+d/2});
+  return m;
+}
+
+function makeShopBuilding(cx,cz,s){
+  const w=26,d=26,h=16;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(0x2a2833));
+  m.position.set(cx,h/2,cz); scene.add(m);
+  // placa colorida no topo
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(w*0.8,4,1), mat(s.color));
+  sign.position.set(cx, h+3, cz-d/2-0.2); scene.add(sign);
+  // marcador flutuante (emoji via sprite canvas)
+  const spr = makeLabelSprite(s.emo);
+  spr.position.set(cx, h+12, cz); spr.scale.set(10,10,1); scene.add(spr);
+  world.boxes.push({x0:cx-w/2, x1:cx+w/2, z0:cz-d/2, z1:cz+d/2});
+  // zona de interação na frente da loja (lado +z, virado pra rua)
+  zones.push({x:cx, z:cz+d/2+6, r:7, type:s.type, label:s.label, emo:s.emo});
+  // chão colorido da zona
+  const zc = new THREE.Mesh(new THREE.CircleGeometry(7,24), new THREE.MeshBasicMaterial({color:s.color,transparent:true,opacity:0.35}));
+  zc.rotation.x=-Math.PI/2; zc.position.set(cx,0.05,cz+d/2+6); scene.add(zc);
+}
+
+function makeTree(x,z){
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.7,4,6),mat(0x6b4a2f));
+  trunk.position.set(x,2,z); scene.add(trunk);
+  const leaf=new THREE.Mesh(new THREE.SphereGeometry(3,8,6),mat(0x3f7a33));
+  leaf.position.set(x,6,z); scene.add(leaf);
+  world.boxes.push({x0:x-1.2,x1:x+1.2,z0:z-1.2,z1:z+1.2});
+}
+
+function makeLabelSprite(txt){
+  const cv=document.createElement('canvas'); cv.width=128; cv.height=128;
+  const ctx=cv.getContext('2d'); ctx.font='96px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(txt,64,72);
+  const tex=new THREE.CanvasTexture(cv);
+  const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
+  return spr;
+}
+
+/* ============================ PERSONAGEM ============================ */
+function buildPlayer(){
+  playerGroup = new THREE.Group();
+  // sombra fake
+  blob = new THREE.Mesh(new THREE.CircleGeometry(1.4,20), new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.28}));
+  blob.rotation.x=-Math.PI/2; blob.position.y=0.03; playerGroup.add(blob);
+
+  // pernas
+  pantsMesh = new THREE.Mesh(new THREE.BoxGeometry(1.4,1.8,0.9), mat(game.pants));
+  pantsMesh.position.y=0.9; playerGroup.add(pantsMesh);
+  // tronco (camisa)
+  shirtMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7,1.9,1.0), mat(game.shirt));
+  shirtMesh.position.y=2.75; playerGroup.add(shirtMesh);
+  // braços
+  const armG = new THREE.BoxGeometry(0.5,1.7,0.5);
+  const armL = new THREE.Mesh(armG, mat(game.shirt)); armL.position.set(-1.1,2.75,0); playerGroup.add(armL);
+  const armR = new THREE.Mesh(armG, mat(game.shirt)); armR.position.set(1.1,2.75,0); playerGroup.add(armR);
+  // mãos (pele)
+  const handG = new THREE.BoxGeometry(0.5,0.5,0.5);
+  const hL=new THREE.Mesh(handG,mat(game.skin)); hL.position.set(-1.1,1.75,0); playerGroup.add(hL);
+  const hR=new THREE.Mesh(handG,mat(game.skin)); hR.position.set(1.1,1.75,0); playerGroup.add(hR);
+  // cabeça
+  const head=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.2,1.2),mat(game.skin));
+  head.position.y=4.3; playerGroup.add(head);
+  // cabelo
+  buildHair(playerGroup);
+
+  player = { pos:new THREE.Vector3(game.px,0,game.pz), vel:new THREE.Vector3(), facing:0, headMesh:head };
+  playerGroup.position.copy(player.pos);
+  scene.add(playerGroup);
+  refreshAppearance();
+}
+function buildHair(parent){
+  if(hairMesh){ playerGroup.remove(hairMesh); hairMesh=null; }
+  if(game.hairStyle==='careca') return;
+  let geo;
+  if(game.hairStyle==='curto') geo=new THREE.BoxGeometry(1.3,0.45,1.3);
+  else if(game.hairStyle==='moicano') geo=new THREE.BoxGeometry(0.35,0.9,1.3);
+  else geo=new THREE.BoxGeometry(1.35,0.8,1.35); // cabeludo
+  hairMesh=new THREE.Mesh(geo,mat(game.hair));
+  hairMesh.position.y = game.hairStyle==='moicano' ? 5.25 : 5.0;
+  parent.add(hairMesh);
+}
+function refreshAppearance(){
+  if(pantsMesh) pantsMesh.material.color.setHex(game.pants);
+  if(shirtMesh) shirtMesh.material.color.setHex(game.shirt);
+  playerGroup.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.type==='BoxGeometry'){} });
+  // atualiza braços (camisa) e cabelo
+  playerGroup.children.forEach(ch=>{
+    if(ch.geometry && ch.geometry.parameters && ch.geometry.parameters.height===1.7) ch.material.color.setHex(game.shirt);
+  });
+  buildHair(playerGroup);
+}
+
+/* ============================ CARRO ============================ */
+function buildCar(){
+  if(carMesh){ scene.remove(carMesh); carMesh=null; }
+  const g = new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(4.4,1.3,8.5), mat(carState.color));
+  body.position.y=1.1; g.add(body);
+  const cab=new THREE.Mesh(new THREE.BoxGeometry(3.8,1.3,4.2), mat(0x222233));
+  cab.position.set(0,2.2,-0.3); g.add(cab);
+  // rodas
+  const wg=new THREE.CylinderGeometry(0.9,0.9,0.7,12);
+  [[-2.1,2.8],[2.1,2.8],[-2.1,-2.8],[2.1,-2.8]].forEach(([x,z])=>{
+    const w=new THREE.Mesh(wg,mat(0x111111)); w.rotation.z=Math.PI/2; w.position.set(x,0.9,z); g.add(w);
+  });
+  // faróis
+  const hl=new THREE.Mesh(new THREE.BoxGeometry(3.6,0.4,0.2),new THREE.MeshBasicMaterial({color:0xfff2b0}));
+  hl.position.set(0,1.2,4.3); g.add(hl);
+  carMesh=g; scene.add(g);
+  updateCarMesh();
+}
+function updateCarMesh(){
+  if(!carMesh) return;
+  carMesh.position.set(carState.x,0,carState.z);
+  carMesh.rotation.y=carState.heading;
+}
+
+/* ============================ COLISÃO ============================ */
+function blocked(x,z,radius){
+  for(const b of world.boxes){
+    if(x > b.x0-radius && x < b.x1+radius && z > b.z0-radius && z < b.z1+radius) return true;
+  }
+  // bordas do mundo
+  if(Math.abs(x)>HALF+40 || Math.abs(z)>HALF+40) return true;
+  return false;
+}
+
+/* ============================ INPUT ============================ */
+const keys={};
+addEventListener('keydown',e=>{ keys[e.code]=true; if(e.code==='KeyE') doAction(); if(e.code==='ShiftLeft') input.run=true; });
+addEventListener('keyup',e=>{ keys[e.code]=false; if(e.code==='ShiftLeft') input.run=false; });
+
+// olhar: arrastar (mouse / touch no lado direito)
+let dragId=null, lastX=0, lastY=0;
+const lookEl=document.getElementById('look');
+function startLook(id,x,y){ dragId=id; lastX=x; lastY=y; }
+function moveLook(x,y){ const dx=x-lastX, dy=y-lastY; lastX=x; lastY=y; yaw -= dx*0.005; pitch=clamp(pitch - dy*0.004, -0.15, 1.1); }
+lookEl.addEventListener('pointerdown',e=>{ startLook(e.pointerId,e.clientX,e.clientY); lookEl.setPointerCapture(e.pointerId); });
+lookEl.addEventListener('pointermove',e=>{ if(dragId===e.pointerId) moveLook(e.clientX,e.clientY); });
+lookEl.addEventListener('pointerup',e=>{ if(dragId===e.pointerId) dragId=null; });
+// desktop: arrastar em qualquer lugar do canvas também olha
+const cv=document.getElementById('c');
+cv.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'){ startLook('m',e.clientX,e.clientY);} });
+cv.addEventListener('pointermove',e=>{ if(dragId==='m') moveLook(e.clientX,e.clientY); });
+addEventListener('pointerup',e=>{ if(dragId==='m') dragId=null; });
+
+// joystick
+const joy=document.getElementById('joy'), joyBase=document.getElementById('joyBase'), joyKnob=document.getElementById('joyKnob');
+let joyId=null, joyCx=0, joyCy=0;
+joy.addEventListener('pointerdown',e=>{
+  joyId=e.pointerId; joy.setPointerCapture(e.pointerId);
+  joyCx=e.clientX; joyCy=e.clientY;
+  joyBase.style.display='block';
+  joyBase.style.left=(joyCx-60)+'px'; joyBase.style.top=(joyCy-60)+'px';
+  setKnob(0,0);
+});
+joy.addEventListener('pointermove',e=>{
+  if(joyId!==e.pointerId) return;
+  let dx=e.clientX-joyCx, dy=e.clientY-joyCy;
+  const mag=Math.hypot(dx,dy), max=52;
+  if(mag>max){ dx=dx/mag*max; dy=dy/mag*max; }
+  setKnob(dx,dy);
+  input.strafe = dx/max; input.fwd = -dy/max;
+});
+function endJoy(e){ if(joyId===e.pointerId){ joyId=null; joyBase.style.display='none'; input.fwd=0; input.strafe=0; } }
+joy.addEventListener('pointerup',endJoy);
+joy.addEventListener('pointercancel',endJoy);
+function setKnob(dx,dy){ joyKnob.style.left=(32+dx)+'px'; joyKnob.style.top=(32+dy)+'px'; }
+
+// botões
+document.getElementById('btnAct').addEventListener('click',doAction);
+const runBtn=document.getElementById('btnRun');
+runBtn.addEventListener('click',()=>{ input.run=!input.run; runBtn.classList.toggle('act',input.run); });
+
+/* ============================ AÇÃO / INTERAÇÃO ============================ */
+let nearZone=null;
+function doAction(){
+  if(document.getElementById('ov').classList.contains('show')) return;
+  if(inCar){ exitCar(); return; }
+  // entrar no carro?
+  if(game.car && carMesh){
+    const dc=Math.hypot(player.pos.x-carState.x, player.pos.z-carState.z);
+    if(dc<5){ enterCar(); return; }
+  }
+  if(nearZone) openShop(nearZone.type);
+}
+
+function enterCar(){ inCar=true; playerGroup.visible=false; setPrompt(''); updateHUD(); toast('🚗 Dirigindo — AÇÃO/E pra sair'); }
+function exitCar(){
+  inCar=false; playerGroup.visible=true;
+  // põe jogador ao lado do carro
+  player.pos.set(carState.x + Math.cos(carState.heading)*4, 0, carState.z + Math.sin(carState.heading)*4);
+  carState.speed=0;
+  updateHUD();
+  toast('Você saiu do carro');
+}
+
+/* ============================ LOJAS ============================ */
+const CARS=[
+  {name:'Fusquinha',price:15000,color:0x4caf6a},
+  {name:'Hatch Popular',price:38000,color:0x4a90d9},
+  {name:'SUV',price:95000,color:0x2c3e50},
+  {name:'Esportivo',price:180000,color:0xb6332c},
+  {name:'Super Carro',price:650000,color:0xd9a441},
+];
+const HOUSES=[
+  {name:'Kitnet',price:60000},
+  {name:'Casa de Bairro',price:220000},
+  {name:'Cobertura',price:900000},
+  {name:'Mansão',price:3500000},
+];
+const PHONES=[
+  {name:'Celular Básico',price:800,tier:1},
+  {name:'Smartphone',price:3500,tier:2},
+  {name:'Top de Linha',price:9000,tier:3},
+];
+const OUTFITS=[
+  {id:'o1',name:'Camisa Azul',price:150,shirt:0x4a90d9},
+  {id:'o2',name:'Camisa Vermelha',price:150,shirt:0xb6332c},
+  {id:'o3',name:'Camisa Verde',price:150,shirt:0x4caf6a},
+  {id:'o4',name:'Terno Preto',price:1200,shirt:0x1a1a22,pants:0x111118},
+  {id:'o5',name:'Look Dourado',price:5000,shirt:0xd9a441,pants:0x8a6a1f},
+  {id:'o6',name:'Moletom Roxo',price:400,shirt:0x9b59b6,pants:0x4a3060},
+];
+const HAIRS=[
+  {id:'h_curto',name:'Curto',price:50,style:'curto',color:0x2b1d14},
+  {id:'h_cabeludo',name:'Cabeludo',price:60,style:'cabeludo',color:0x2b1d14},
+  {id:'h_moicano',name:'Moicano',price:120,style:'moicano',color:0xb6332c},
+  {id:'h_loiro',name:'Loiro Curto',price:150,style:'curto',color:0xe3c565},
+  {id:'h_careca',name:'Careca',price:40,style:'careca',color:0},
+];
+
+const ov=document.getElementById('ov'), sheet=document.getElementById('sheet');
+function openSheetHTML(html){ sheet.innerHTML=html+`<button class="closeb" onclick="closeSheet()">Fechar</button>`; ov.classList.add('show'); }
+function closeSheet(){ ov.classList.remove('show'); }
+window.closeSheet=closeSheet;
+ov.addEventListener('click',e=>{ if(e.target===ov) closeSheet(); });
+
+function priceBtn(owned,afford,onclick,price){
+  if(owned) return `<button class="buy owned" disabled>✓ Seu</button>`;
+  if(!afford) return `<button class="buy cant" disabled>Sem $</button>`;
+  return `<button class="buy" onclick="${onclick}">Comprar</button>`;
+}
+
+function openShop(type){
+  if(type==='trabalho') return doWork();
+  let h='';
+  if(type==='concessionaria'){
+    h=`<h2>🚗 Concessionária</h2><div class="desc">Compre seu carro e dirija pela cidade. Chegue perto dele e aperte AÇÃO pra entrar.</div>`;
+    CARS.forEach((c,i)=>{
+      const owned=game.car&&game.car.name===c.name, afford=game.money>=c.price;
+      h+=`<div class="shopitem"><div class="emo">🚗</div><div class="info"><div class="nm">${c.name}</div><div class="pr">${BRL(c.price)}</div></div>
+        <div class="sw" style="background:#${c.color.toString(16).padStart(6,'0')}"></div>
+        ${priceBtn(owned,afford,`buyCar(${i})`,c.price)}</div>`;
+    });
+  } else if(type==='imobiliaria'){
+    h=`<h2>🏠 Imobiliária</h2><div class="desc">Compre sua casa. Ela aparece como seu lar na cidade.${game.house?' Atual: <b>'+game.house.name+'</b>':''}</div>`;
+    HOUSES.forEach((c,i)=>{
+      const owned=game.house&&game.house.name===c.name, afford=game.money>=c.price;
+      h+=`<div class="shopitem"><div class="emo">🏠</div><div class="info"><div class="nm">${c.name}</div><div class="pr">${BRL(c.price)}</div></div>
+        ${priceBtn(owned,afford,`buyHouse(${i})`,c.price)}</div>`;
+    });
+  } else if(type==='celular'){
+    h=`<h2>📱 Loja de Celular</h2><div class="desc">Com um celular você destrava o mapa e a tela do telefone.</div>`;
+    PHONES.forEach((c,i)=>{
+      const owned=game.phone&&game.phone.name===c.name, afford=game.money>=c.price;
+      h+=`<div class="shopitem"><div class="emo">📱</div><div class="info"><div class="nm">${c.name}</div><div class="pr">${BRL(c.price)}</div></div>
+        ${priceBtn(owned,afford,`buyPhone(${i})`,c.price)}</div>`;
+    });
+  } else if(type==='roupa'){
+    h=`<h2>👕 Loja de Roupas</h2><div class="desc">Compre e vista roupas novas. Troca na hora.</div>`;
+    OUTFITS.forEach((c,i)=>{
+      const owned=!!game.bought[c.id], afford=game.money>=c.price;
+      const btn = owned ? `<button class="buy" onclick="wearOutfit(${i})">Vestir</button>` : priceBtn(false,afford,`buyOutfit(${i})`,c.price);
+      h+=`<div class="shopitem"><div class="emo">👕</div><div class="info"><div class="nm">${c.name}</div><div class="pr">${owned?'Comprado':BRL(c.price)}</div></div>
+        <div class="sw" style="background:#${c.shirt.toString(16).padStart(6,'0')}"></div>${btn}</div>`;
+    });
+  } else if(type==='barbearia'){
+    h=`<h2>💈 Barbearia</h2><div class="desc">Mude seu corte de cabelo.</div>`;
+    HAIRS.forEach((c,i)=>{
+      const afford=game.money>=c.price;
+      h+=`<div class="shopitem"><div class="emo">💈</div><div class="info"><div class="nm">${c.name}</div><div class="pr">${BRL(c.price)}</div></div>
+        ${c.color?`<div class="sw" style="background:#${c.color.toString(16).padStart(6,'0')}"></div>`:''}
+        ${afford?`<button class="buy" onclick="buyHair(${i})">Cortar</button>`:`<button class="buy cant" disabled>Sem $</button>`}</div>`;
+    });
+  }
+  openSheetHTML(h);
+}
+window.openShop=openShop;
+
+function spend(v){ if(game.money<v){ toast('Dinheiro insuficiente!'); return false;} game.money-=v; updateHUD(); save(); return true; }
+
+window.buyCar=i=>{ const c=CARS[i]; if(game.car&&game.car.name===c.name)return; if(!spend(c.price))return; game.car={...c}; carState.color=c.color; carState.x=player.pos.x+ (inCar?0:5); carState.z=player.pos.z; carState.heading=0; buildCar(); toast('🚗 '+c.name+' comprado! Ele está perto de você.'); save(); openShop('concessionaria'); };
+window.buyHouse=i=>{ const c=HOUSES[i]; if(game.house&&game.house.name===c.name)return; if(!spend(c.price))return; game.house={...c}; toast('🏠 '+c.name+' é sua agora!'); save(); openShop('imobiliaria'); };
+window.buyPhone=i=>{ const c=PHONES[i]; if(game.phone&&game.phone.name===c.name)return; if(!spend(c.price))return; game.phone={...c}; document.getElementById('btnPhone').style.display='block'; toast('📱 '+c.name+' comprado!'); save(); openShop('celular'); };
+window.buyOutfit=i=>{ const c=OUTFITS[i]; if(!spend(c.price))return; game.bought[c.id]=true; wearOutfit(i); save(); openShop('roupa'); };
+window.wearOutfit=i=>{ const c=OUTFITS[i]; game.shirt=c.shirt; if(c.pants)game.pants=c.pants; refreshAppearance(); toast('👕 Vestiu: '+c.name); save(); if(ov.classList.contains('show'))openShop('roupa'); };
+window.buyHair=i=>{ const c=HAIRS[i]; if(!spend(c.price))return; game.hairStyle=c.style; if(c.color)game.hair=c.color; buildHair(playerGroup); toast('💈 Novo corte: '+c.name); save(); openShop('barbearia'); };
+
+let workCooldown=0;
+function doWork(){
+  if(workCooldown>0){ toast('Descanse um pouco antes de trabalhar de novo ('+Math.ceil(workCooldown)+'s)'); return; }
+  const g=300+rnd(500);
+  game.money+=g; workCooldown=6; updateHUD(); save();
+  toast('💼 Você trabalhou e ganhou '+BRL(g)+'!');
+}
+
+/* ============================ MENU ============================ */
+document.getElementById('btnMenu').addEventListener('click',()=>{
+  openSheetHTML(`<h2>⚙️ Menu</h2>
+    <div class="desc">${game.nome} • ${BRL(game.money)}<br>
+    Carro: ${game.car?game.car.name:'—'} • Casa: ${game.house?game.house.name:'—'} • Celular: ${game.phone?game.phone.name:'—'}</div>
+    <div class="shopitem"><div class="emo">💾</div><div class="info"><div class="nm">Jogo salvo automaticamente</div><div class="pr">neste navegador</div></div></div>
+    <div class="shopitem"><div class="emo">🧭</div><div class="info"><div class="nm">Voltar ao início da cidade</div></div><button class="buy" onclick="goSpawn()">Ir</button></div>
+    <div class="shopitem"><div class="emo">🔄</div><div class="info"><div class="nm">Recomeçar (apaga tudo)</div></div><button class="buy cant" onclick="resetGame()">Apagar</button></div>`);
+});
+window.goSpawn=()=>{ if(inCar)exitCar(); player.pos.set(0,0,6); closeSheet(); };
+window.resetGame=()=>{ if(confirm('Apagar o jogo e começar de novo?')){ localStorage.removeItem(SAVE_KEY); location.reload(); } };
+document.getElementById('btnPhone').addEventListener('click',()=>{
+  openSheetHTML(`<h2>📱 ${game.phone?game.phone.name:'Celular'}</h2>
+    <div class="desc">Seu telefone na cidade.</div>
+    <div class="shopitem"><div class="emo">💰</div><div class="info"><div class="nm">Saldo</div><div class="pr">${BRL(game.money)}</div></div></div>
+    <div class="shopitem"><div class="emo">🏠</div><div class="info"><div class="nm">Casa</div><div class="pr">${game.house?game.house.name:'Nenhuma'}</div></div></div>
+    <div class="shopitem"><div class="emo">🚗</div><div class="info"><div class="nm">Carro</div><div class="pr">${game.car?game.car.name:'Nenhum'}</div></div></div>
+    <div class="shopitem"><div class="emo">🗺️</div><div class="info"><div class="nm">Lojas</div><div class="pr">🚗 🏠 📱 👕 💈 💼 no centro da cidade</div></div></div>`);
+});
+
+/* ============================ HUD / TOAST / SAVE ============================ */
+function updateHUD(){
+  document.getElementById('money').textContent=BRL(game.money);
+  document.getElementById('pname').innerHTML=game.nome+' <small>• '+(inCar?'🚗 dirigindo':'a pé')+'</small>';
+}
+function setPrompt(txt){ const p=document.getElementById('prompt'); if(txt){p.innerHTML=txt;p.style.display='block';}else p.style.display='none'; }
+let toastT;
+function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2000); }
+function save(){ try{ game.px=player.pos.x; game.pz=player.pos.z; localStorage.setItem(SAVE_KEY,JSON.stringify(game)); }catch(e){} }
+function load(){ try{ const r=localStorage.getItem(SAVE_KEY); return r?JSON.parse(r):null; }catch(e){ return null; } }
+
+/* ============================ LOOP ============================ */
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  if(workCooldown>0) workCooldown-=dt;
+
+  if(inCar) updateCar(dt); else updatePlayer(dt);
+  updateCamera(dt);
+  updateZones();
+  renderer.render(scene,camera);
+}
+
+function updatePlayer(dt){
+  const speed=(input.run?16:8);
+  // direção relativa à câmera (yaw)
+  const sin=Math.sin(yaw), cos=Math.cos(yaw);
+  let mx = (input.strafe)*cos - (input.fwd)*sin;
+  let mz = (input.strafe)*sin + (input.fwd)*cos;
+  // teclado
+  let kf=0,ks=0;
+  if(keys['KeyW'])kf+=1; if(keys['KeyS'])kf-=1; if(keys['KeyA'])ks-=1; if(keys['KeyD'])ks+=1;
+  if(kf||ks){ mx += ks*cos - kf*sin; mz += ks*sin + kf*cos; }
+  const mag=Math.hypot(mx,mz);
+  if(mag>0.01){
+    mx/=mag; mz/=mag;
+    const nx=player.pos.x+mx*speed*dt, nz=player.pos.z+mz*speed*dt;
+    if(!blocked(nx,player.pos.z,1.2)) player.pos.x=nx;
+    if(!blocked(player.pos.x,nz,1.2)) player.pos.z=nz;
+    player.facing=Math.atan2(mx,mz);
+  }
+  playerGroup.position.set(player.pos.x,0,player.pos.z);
+  playerGroup.rotation.y=player.facing;
+}
+
+function updateCar(dt){
+  // controles: fwd acelera, back freia/ré; strafe/A-D esterça
+  let acc=input.fwd, steer=input.strafe;
+  if(keys['KeyW'])acc=1; if(keys['KeyS'])acc=-1; if(keys['KeyA'])steer=-1; if(keys['KeyD'])steer=1;
+  const maxS=42;
+  carState.speed += acc*60*dt;
+  carState.speed *= 0.96; // atrito
+  carState.speed = clamp(carState.speed,-maxS*0.4,maxS);
+  if(Math.abs(carState.speed)>0.5){
+    carState.heading -= steer*1.6*dt*(carState.speed>0?1:-1)*clamp(Math.abs(carState.speed)/14,0.3,1);
+  }
+  const dirx=Math.sin(carState.heading), dirz=Math.cos(carState.heading);
+  const nx=carState.x+dirx*carState.speed*dt, nz=carState.z+dirz*carState.speed*dt;
+  if(!blocked(nx,carState.z,2.6)) carState.x=nx; else carState.speed*=-0.3;
+  if(!blocked(carState.x,nz,2.6)) carState.z=nz; else carState.speed*=-0.3;
+  updateCarMesh();
+  // jogador segue o carro (pra salvar posição coerente)
+  player.pos.set(carState.x,0,carState.z);
+}
+
+function updateCamera(dt){
+  const target = inCar ? carState : {x:player.pos.x,z:player.pos.z};
+  const ty = inCar?2:3.5;
+  let camYaw = yaw;
+  if(inCar){
+    // câmera atrás do carro, mas drag ainda ajusta
+    camYaw = carState.heading + Math.PI + (yaw-Math.PI);
+  }
+  const dist = inCar?16:11;
+  const h = inCar?7:6 + pitch*6;
+  const cx = target.x - Math.sin(inCar?carState.heading:yaw)*dist;
+  const cz = target.z - Math.cos(inCar?carState.heading:yaw)*dist;
+  const desired=new THREE.Vector3(cx, h, cz);
+  camera.position.lerp(desired, 1-Math.pow(0.001,dt));
+  camera.lookAt(target.x, ty+1, target.z);
+}
+
+function updateZones(){
+  nearZone=null; let best=1e9;
+  const px=player.pos.x, pz=player.pos.z;
+  for(const z of zones){
+    const d=Math.hypot(px-z.x,pz-z.z);
+    if(d<z.r && d<best){ best=d; nearZone=z; }
+  }
+  if(inCar){ setPrompt('<b>AÇÃO / E</b> — sair do carro'); return; }
+  if(game.car && carMesh){
+    const dc=Math.hypot(px-carState.x,pz-carState.z);
+    if(dc<5){ setPrompt('<b>AÇÃO / E</b> — entrar no carro 🚗'); return; }
+  }
+  if(nearZone) setPrompt(nearZone.emo+' '+nearZone.label+' — <b>AÇÃO / E</b> pra entrar');
+  else setPrompt('');
+}
+
+/* ============================ START ============================ */
+function startGame(fresh){
+  document.getElementById('create').style.display='none';
+  document.getElementById('hud').style.display='block';
+  if(fresh){
+    game.px=0; game.pz=6;
+  }
+  buildCity();
+  buildPlayer();
+  if(game.car){ carState.color=game.car.color; carState.x=player.pos.x+6; carState.z=player.pos.z; buildCar(); }
+  if(game.phone) document.getElementById('btnPhone').style.display='block';
+  player.pos.set(game.px,0,game.pz);
+  updateHUD();
+  animate();
+  save();
+  // esconde dica no mobile após uns segundos
+  if('ontouchstart' in window){ document.getElementById('hint').textContent='Joystick (esq.) mover • arrastar (dir.) olhar • AÇÃO interagir'; }
+}
+
+/* ---- criação de personagem ---- */
+function buildCreator(){
+  const sk=document.getElementById('skinSw'); const sh=document.getElementById('shirtSw');
+  let selSkin=SKINS[1], selShirt=SHIRTS[0];
+  SKINS.forEach(c=>{ const d=document.createElement('div'); d.className='swatch'+(c===selSkin?' sel':''); d.style.background='#'+c.toString(16).padStart(6,'0'); d.onclick=()=>{selSkin=c; [...sk.children].forEach(x=>x.classList.remove('sel')); d.classList.add('sel');}; sk.appendChild(d); });
+  SHIRTS.forEach(c=>{ const d=document.createElement('div'); d.className='swatch'+(c===selShirt?' sel':''); d.style.background='#'+c.toString(16).padStart(6,'0'); d.onclick=()=>{selShirt=c; [...sh.children].forEach(x=>x.classList.remove('sel')); d.classList.add('sel');}; sh.appendChild(d); });
+  document.getElementById('btnStart').onclick=()=>{
+    game=defaultState();
+    const nm=document.getElementById('nameIn').value.trim();
+    game.nome = nm || 'Você';
+    game.skin=selSkin; game.shirt=selShirt;
+    startGame(true);
+  };
+}
+
+/* ============================ INIT ============================ */
+window.addEventListener('load',()=>{
+  if(typeof THREE==='undefined'){ document.getElementById('loading').textContent='Erro ao carregar o motor 3D. Verifique a internet.'; return; }
+  initThree();
+  document.getElementById('loading').style.display='none';
+  buildCreator();
+  const saved=load();
+  if(saved && saved.nome){
+    const b=document.getElementById('btnLoad'); b.style.display='block';
+    b.onclick=()=>{ game=saved; startGame(false); };
+    document.getElementById('nameIn').value=saved.nome;
+  }
+});
+</script>
+</body>
+</html>
