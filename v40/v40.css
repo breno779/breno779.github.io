@@ -808,3 +808,4 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 .v40-more > summary{padding:10px 12px;cursor:pointer;font-weight:700}
 .v40-more-body{padding:0 8px 8px}
 .v40-faxina-keep .v40-wg{margin:8px 0}
+.item.v40-today-item .v40-row-extra { display: flex; }

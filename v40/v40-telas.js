@@ -147,7 +147,7 @@
     const r = deco0.apply(this, arguments);
     try {
       const extra = row.querySelector('.v40-row-extra');
-      if (false && extra && !extra.querySelector('[data-act="where"]') && kindOf(it) !== 'jogo') {
+      if (extra && !extra.querySelector('[data-act="where"]') && kindOf(it) !== 'jogo') {
         const b = document.createElement('button'); b.dataset.act = 'where'; b.textContent = '📍 Onde assistir';
         b.addEventListener('click', ev => { ev.stopPropagation(); V40.whereToWatch(it); });
         extra.appendChild(b);

@@ -198,6 +198,7 @@
   // ---------- 31 📝 modo resumo ----------
   V40.toggleResumo = function (it) {
     if (!V40.guard()) return;
+    if (!it.resumo && !confirm(`Marcar "${V40.cleanName ? V40.cleanName(it) : it.text}" como "vi só o resumo"? (é só um selo, dá pra tirar depois)`)) return;
     it.resumo = !it.resumo;
     save(); render();
     V40.cronLog(`${it.resumo ? '📝 Só resumo' : '↺ Tirou "só resumo"'}: ${V40.cleanName ? V40.cleanName(it) : it.text}`);
@@ -268,12 +269,19 @@
   };
 
   // botão 📝 nas ações extras do item + selo na lista
+  // 30/11/2026: no item do dia (o que tem pra ver HOJE) os botões do título ficam sempre abertos
+  const isDayItem = it => {
+    try { if (typeof isToday === 'function') return !!isToday(it); } catch (e) {}
+    try { if (simpleKind(it) === 'serie') return V40.seriesStatus(it, V40.today()).todayN > 0; } catch (e) {}
+    const t = V40.today(); return !!(it.watchStart && it.watchStart <= t && it.watchEnd >= t);
+  };
   const deco0 = window.v40DecorateRow;
   if (deco0) window.v40DecorateRow = function (row, it) {
     const r = deco0.apply(this, arguments);
+    try { row.classList.toggle('v40-today-item', !it.done && isDayItem(it)); } catch (e) {}
     try {
       const extra = row.querySelector('.v40-row-extra');
-      if (false && extra && !extra.querySelector('[data-act="resumo"]')) {
+      if (extra && !extra.querySelector('[data-act="resumo"]')) {
         const b = document.createElement('button');
         b.dataset.act = 'resumo';
         b.textContent = it.resumo ? '📝 Tirar "só resumo"' : '📝 Vi só o resumo';

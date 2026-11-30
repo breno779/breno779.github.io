@@ -298,7 +298,7 @@
     try {
       row.dataset.itemId = it.id;
       const extra = row.querySelector('.v40-row-extra');
-      if (false && extra && !extra.querySelector('[data-act="diary"]')) {
+      if (extra && !extra.querySelector('[data-act="diary"]')) {
         const add = (act, label, fn) => { const b = document.createElement('button'); b.dataset.act = act; b.textContent = label; b.addEventListener('click', ev => { ev.stopPropagation(); fn(); }); extra.appendChild(b); };
         if (kindOf(it) === 'filme') add('cinema', it.cinema ? '🎟 Tirar "cinema"' : '🎟 Vi no cinema', () => V40.toggleCinema(it));
         add('diary', `📓 Diário${(it.diary || []).length ? ` (${it.diary.length})` : ''}`, () => V40.openDiary(it));
