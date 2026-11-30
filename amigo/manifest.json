@@ -36,10 +36,42 @@
   ],
   "shortcuts": [
     {
-      "name": "O que assistir agora?",
-      "short_name": "Assistir agora",
-      "description": "Abre direto no próximo item pendente da cronologia",
-      "url": "./?action=watchnow",
+      "name": "Hoje",
+      "short_name": "Hoje",
+      "url": "principal.html#hoje",
+      "icons": [
+        {
+          "src": "../icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Lista",
+      "short_name": "Lista",
+      "url": "principal.html#lista",
+      "icons": [
+        {
+          "src": "../icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Liga",
+      "short_name": "Liga",
+      "url": "principal.html#liga",
+      "icons": [
+        {
+          "src": "../icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Artilharia",
+      "short_name": "Artilharia",
+      "url": "principal.html#artilharia",
       "icons": [
         {
           "src": "../icon-192.png",

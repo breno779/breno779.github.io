@@ -763,3 +763,13 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 .v40-cx button{font-size:.72rem;padding:2px 8px;margin-left:4px}
 .v40-tag.cinema{background:rgba(232,184,74,.2)}
 .item.v40-flash{box-shadow:0 0 0 3px #e8b84a;transition:box-shadow .3s}
+
+/* ===== v40.8.26 — telas ===== */
+#v40PrintArea{display:none}
+@media print{
+  body.v40-printing > *:not(#v40PrintArea){display:none !important}
+  body.v40-printing #v40PrintArea{display:block !important;color:#000;background:#fff;font:11pt system-ui,sans-serif}
+  #v40PrintArea table{width:100%;border-collapse:collapse}
+  #v40PrintArea td,#v40PrintArea th{border-bottom:1px solid #ccc;padding:3px 4px;text-align:left}
+  #v40PrintArea tr.ph td{font-weight:700;background:#eee}
+}

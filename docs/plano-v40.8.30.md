@@ -33,13 +33,13 @@ A v40.8.30 é a versão final com tudo. Até lá, uma fase por versão. Tudo val
 - [x] 170 Cápsula do tempo
 
 ## v40.8.26 — telas e dados
-- [ ] 36 Lembrete diário (melhorar o que já existe)
-- [ ] 39 Comparar com nota da internet (chave só no aparelho)
-- [ ] 40/41 Retrospectiva do mês (melhorar) e da Maratona Doomsday
-- [ ] 43/44 Linha do tempo (melhorar) e mapa de crossovers
-- [ ] 45 Onde assistir (link)
-- [ ] 93 Exportar em PDF
-- [ ] 94 Atalho de "hoje" (widget não dá numa página da web)
+- [x] 36 Lembrete diário (melhorar o que já existe)
+- [x] 39 Comparar com nota da internet (chave só no aparelho)
+- [x] 40/41 Retrospectiva do mês (melhorar) e da Maratona Doomsday
+- [x] 43/44 Linha do tempo (melhorar) e mapa de crossovers
+- [x] 45 Onde assistir (link)
+- [x] 93 Exportar em PDF
+- [x] 94 Atalho de "hoje" (widget não dá numa página da web)
 
 ## v40.8.27 — futebol (partida)
 - [ ] 11 Cartões · 12 lesões (opcional, desligado)

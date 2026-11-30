@@ -763,6 +763,14 @@
         'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEscape(summaryTxt)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
       n++;
     }
+    // v40.8.26: estreias e finais da Liga também entram (dia inteiro)
+    const extra = [['2026-12-17', '🎬 Estreia: Vingadores: Doomsday'], ['2027-12-17', '⚔️ Estreia: Vingadores: Guerras Secretas']];
+    try { const f = V40.finals && V40.finals(); if (f) extra.push([f.liga, '🏅 Último dia da Liga do Multiverso'], [f.camp, '🏆 Copa dos Campeões'], [f.inf1, '♾️ Copa do Infinito (dia 1)'], [f.inf2, '♾️ Copa do Infinito (final)'], [f.mundial, '🌀 Super Mundial']); } catch (e) {}
+    extra.forEach(([d, txt]) => {
+      if (d < t || d > V40.addDays(t, Math.max(days, 400))) return;
+      const ds = d.replace(/-/g, ''), nx = V40.addDays(d, 1).replace(/-/g, '');
+      lines.push('BEGIN:VEVENT', `UID:ucm-x-${ds}-${txt.length}-${V40.deviceId()}@breno779.github.io`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${ds}`, `DTEND;VALUE=DATE:${nx}`, `SUMMARY:${icsEscape(txt)}`, 'END:VEVENT');
+    });
     lines.push('END:VCALENDAR');
     const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
     const a = document.createElement('a');
