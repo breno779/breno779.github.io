@@ -204,6 +204,16 @@
     V40.toast(it.resumo ? '📝 Marcado: vi só o resumo' : '↺ Volta a contar como visto normal');
   };
 
+  // 30/11/2026: o "📝 Vi só o resumo" do Ultimate foi tocado sem querer — desfaz 1x
+  setTimeout(() => {
+    try {
+      if (localStorage.getItem('v40-fix-resumo-k52')) return;
+      const u = items.find(i => i.key === 'k52');
+      if (u && u.resumo) { delete u.resumo; save(); render(); }
+      localStorage.setItem('v40-fix-resumo-k52', '1');
+    } catch (e) {}
+  }, 1500);
+
   // ---------- 89 ⏳ contagem regressiva + 33 🏁 previsão ----------
   const PREMIERES = [['2026-12-17', '🎬 Vingadores: Doomsday'], ['2027-12-17', '⚔️ Vingadores: Guerras Secretas']];
   V40.countdownHtml = function () {
@@ -263,7 +273,7 @@
     const r = deco0.apply(this, arguments);
     try {
       const extra = row.querySelector('.v40-row-extra');
-      if (extra && !extra.querySelector('[data-act="resumo"]')) {
+      if (false && extra && !extra.querySelector('[data-act="resumo"]')) {
         const b = document.createElement('button');
         b.dataset.act = 'resumo';
         b.textContent = it.resumo ? '📝 Tirar "só resumo"' : '📝 Vi só o resumo';
