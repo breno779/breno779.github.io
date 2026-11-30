@@ -24,10 +24,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'tools' / 'base.html'
 BUILD = time.strftime('%Y%m%d%H%M')
-VERSION = 'v40.8.23'
+VERSION = 'v40.8.24'
 
 V40_SCRIPTS = ['v40-catalog.js', 'v40-core.js', 'v40-futcast.js', 'v40-futebol.js', 'v40-liga.js', 'v40-stats.js', 'v40-fun.js', 'v40-data.js',
-               'v40-content.js', 'v40-sync.js', 'v40-pedidos.js', 'v40-eps.js', 'v40-mundial.js', 'v40-artilharia.js', 'v40-guard.js', 'v40-extra.js', 'v40-system.js']
+               'v40-content.js', 'v40-sync.js', 'v40-pedidos.js', 'v40-eps.js', 'v40-mundial.js', 'v40-artilharia.js', 'v40-cron.js', 'v40-guard.js', 'v40-extra.js', 'v40-system.js']
 
 
 def sub_once(text, old, new, label):
@@ -67,6 +67,14 @@ window.V40_APK_VERSION = '__APKV__';
     var o = window.__v40RateOverride;
     if (o && (!o.from || iso >= o.from)) return kind === 'live' ? o.live : o.anim;
     return kind === 'live' ? (cur.live || 2) : (cur.anim || 3);
+  };
+  // 🐢 semana lenta escolhida por você (v40.8.24): 1 ep/dia nesses períodos
+  window.v40IsExtraSlow = function (d) {
+    var iso = isoOf(d);
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem('v40-extra-slow') || '[]'); } catch (e) {}
+    for (var i = 0; i < list.length; i++) if (iso >= list[i][0] && iso <= list[i][1]) return true;
+    return false;
   };
   window.v40IsExtraPause = function (d) {
     var iso = isoOf(d);
@@ -185,6 +193,8 @@ def common(s, mode, asset_prefix):
         print('ERRO: trio rate', file=sys.stderr); sys.exit(1)
     s = sub_once(s, "  return PAUSE_WINDOWS.some(([start, end]) => iso >= start && iso <= end);\n",
                  "  if (window.v40IsExtraPause && v40IsExtraPause(iso)) return true;\n  return PAUSE_WINDOWS.some(([start, end]) => iso >= start && iso <= end);\n", 'pause')
+    s = sub_once(s, "  return SLOW_WINDOWS.some(([start, end]) => iso >= start && iso <= end);\n",
+                 "  if (window.v40IsExtraSlow && v40IsExtraSlow(iso)) return true;\n  return SLOW_WINDOWS.some(([start, end]) => iso >= start && iso <= end);\n", 'slow')
     s = sub_once(s, "          rem -= isSlowDay(d) ? 1 : normalRate;\n",
                  "          rem -= isSlowDay(d) ? 1 : ((window.v40RateAt && v40RateAt(d, kind === 'anim' ? 'anim' : 'live')) || normalRate);\n", 'rate')
     # anotações removidas

@@ -32,6 +32,14 @@ window.V40_APK_VERSION = '40.6';
     if (o && (!o.from || iso >= o.from)) return kind === 'live' ? o.live : o.anim;
     return kind === 'live' ? (cur.live || 2) : (cur.anim || 3);
   };
+  // 🐢 semana lenta escolhida por você (v40.8.24): 1 ep/dia nesses períodos
+  window.v40IsExtraSlow = function (d) {
+    var iso = isoOf(d);
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem('v40-extra-slow') || '[]'); } catch (e) {}
+    for (var i = 0; i < list.length; i++) if (iso >= list[i][0] && iso <= list[i][1]) return true;
+    return false;
+  };
   window.v40IsExtraPause = function (d) {
     var iso = isoOf(d);
     var list = [];
@@ -929,7 +937,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="v40/v40.css?b=202611300208">
+<link rel="stylesheet" href="v40/v40.css?b=202611300245">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -4333,7 +4341,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.23';
+const APP_VERSION = 'v40.8.24';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4877,6 +4885,7 @@ function isSlowDay(d) {
   // item do dia enquanto estuda/viaja/joga mais. Também separa curtas de filmes (curta não
   // gruda mais no mesmo dia de outro item) nesses dias.
   const iso = fmtDateISO(d);
+  if (window.v40IsExtraSlow && v40IsExtraSlow(iso)) return true;
   return SLOW_WINDOWS.some(([start, end]) => iso >= start && iso <= end);
 }
 function fmtDateISO(d) {
@@ -5316,22 +5325,23 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="v40/v40-catalog.js?b=202611300208"></script>
-<script src="v40/v40-core.js?b=202611300208"></script>
-<script src="v40/v40-futcast.js?b=202611300208"></script>
-<script src="v40/v40-futebol.js?b=202611300208"></script>
-<script src="v40/v40-liga.js?b=202611300208"></script>
-<script src="v40/v40-stats.js?b=202611300208"></script>
-<script src="v40/v40-fun.js?b=202611300208"></script>
-<script src="v40/v40-data.js?b=202611300208"></script>
-<script src="v40/v40-content.js?b=202611300208"></script>
-<script src="v40/v40-sync.js?b=202611300208"></script>
-<script src="v40/v40-pedidos.js?b=202611300208"></script>
-<script src="v40/v40-eps.js?b=202611300208"></script>
-<script src="v40/v40-mundial.js?b=202611300208"></script>
-<script src="v40/v40-artilharia.js?b=202611300208"></script>
-<script src="v40/v40-guard.js?b=202611300208"></script>
-<script src="v40/v40-extra.js?b=202611300208"></script>
-<script src="v40/v40-system.js?b=202611300208"></script>
+<script src="v40/v40-catalog.js?b=202611300245"></script>
+<script src="v40/v40-core.js?b=202611300245"></script>
+<script src="v40/v40-futcast.js?b=202611300245"></script>
+<script src="v40/v40-futebol.js?b=202611300245"></script>
+<script src="v40/v40-liga.js?b=202611300245"></script>
+<script src="v40/v40-stats.js?b=202611300245"></script>
+<script src="v40/v40-fun.js?b=202611300245"></script>
+<script src="v40/v40-data.js?b=202611300245"></script>
+<script src="v40/v40-content.js?b=202611300245"></script>
+<script src="v40/v40-sync.js?b=202611300245"></script>
+<script src="v40/v40-pedidos.js?b=202611300245"></script>
+<script src="v40/v40-eps.js?b=202611300245"></script>
+<script src="v40/v40-mundial.js?b=202611300245"></script>
+<script src="v40/v40-artilharia.js?b=202611300245"></script>
+<script src="v40/v40-cron.js?b=202611300245"></script>
+<script src="v40/v40-guard.js?b=202611300245"></script>
+<script src="v40/v40-extra.js?b=202611300245"></script>
+<script src="v40/v40-system.js?b=202611300245"></script>
 </body>
 </html>

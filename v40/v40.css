@@ -737,3 +737,20 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 
 /* v40.8.2 — 📺 rever qualquer jogo */
 .v40-fut-watch.sm { padding: 2px 8px; font-size: .85rem; margin-left: 6px; flex: 0 0 auto; align-self: center; }
+
+/* ===== v40.8.24 — cronograma ===== */
+.v40-cd-card{display:flex;flex-direction:column;gap:4px;margin:10px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-size:.85rem}
+.v40-cd b{font-family:'JetBrains Mono',monospace}
+.v40-postpone{margin-left:8px;font-size:.72rem;padding:2px 8px;border-radius:999px;opacity:.85}
+.v40-cal-cell.off{outline:2px solid #e57373;outline-offset:-2px}
+.v40-cal-cell.rest{background:rgba(144,202,249,.14)}
+.v40-cal-cell.slow{box-shadow:inset 0 -3px 0 #81c784}
+.v40-cal-cell.final{box-shadow:inset 0 0 0 2px #e8b84a}
+.v40-cal-cell .df{position:absolute;right:2px;top:1px;font-size:.62rem}
+.v40-cal-cell{position:relative}
+.v40-cal-leg{display:inline-block;padding:0 6px;border-radius:6px;font-size:.7rem;margin:2px 2px 0 0}
+.v40-cal-leg.off{outline:2px solid #e57373}
+.v40-cal-leg.rest{background:rgba(144,202,249,.25)}
+.v40-cal-leg.slow{box-shadow:inset 0 -3px 0 #81c784}
+.v40-cal-leg.final{box-shadow:inset 0 0 0 2px #e8b84a}
+.v40-tag.resumo{background:rgba(129,199,132,.18)}
