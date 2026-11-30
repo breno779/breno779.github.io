@@ -809,3 +809,4 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 .v40-more-body{padding:0 8px 8px}
 .v40-faxina-keep .v40-wg{margin:8px 0}
 .item.v40-today-item .v40-row-extra { display: flex; }
+.v40-bring{display:block;width:100%;text-align:left;margin:8px 0;padding:10px 12px;border-radius:10px;background:rgba(255,214,0,.14);border:1px solid #e8b84a;font-size:.85rem}
