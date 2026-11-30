@@ -75,7 +75,18 @@
   // troca os lados (pra guardar na ordem da chave do par)
   V40.futFlip = function (s) {
     if (!s) return s;
-    return Object.assign({}, s, { ga: s.gb, gb: s.ga, ra: s.rb, rb: s.ra, ev: s.ev.map(([m, x, n, as]) => [m, x === 'a' ? 'b' : 'a', n, as]), la: s.lb, lb: s.la, pen: s.pen ? [s.pen[1], s.pen[0]] : undefined, w: s.w === 'd' ? 'd' : (s.w === 'a' ? 'b' : 'a') });
+    const fx = x => (x === 'a' ? 'b' : x === 'b' ? 'a' : x);
+    const fl = arr => Array.isArray(arr) ? arr.map(e => { const c = e.slice(); c[1] = fx(c[1]); return c; }) : arr;
+    const o = Object.assign({}, s, { ga: s.gb, gb: s.ga, ra: s.rb, rb: s.ra, ev: s.ev.map(e => { const c = e.slice(); c[1] = fx(c[1]); return c; }), la: s.lb, lb: s.la, pen: s.pen ? [s.pen[1], s.pen[0]] : undefined, w: s.w === 'd' ? 'd' : (s.w === 'a' ? 'b' : 'a') });
+    ['cards', 'subs', 'miss', 'penSeq'].forEach(k => { if (s[k]) o[k] = fl(s[k]); });
+    if (s.st) o.st = { pa: 100 - s.st.pa, sa: s.st.sb, sb: s.st.sa, ta: s.st.tb, tb: s.st.ta, ca: s.st.cb, cb: s.st.ca };
+    if (s.cap) o.cap = [s.cap[1], s.cap[0]];
+    if (s.coach) o.coach = [s.coach[1], s.coach[0]];
+    if (s.home) o.home = fx(s.home);
+    if (s.pr) o.pr = { a: s.pr.b, b: s.pr.a };
+    if (s.motm) o.motm = [fx(s.motm[0]), s.motm[1], s.motm[2]];
+    if (s.inj) o.inj = fl(s.inj);
+    return o;
   };
   // placar compacto pra guardar: [gols1, gols2] ou [g1, g2, pên1, pên2]
   V40.futPack = s => (s.pen ? [s.ga, s.gb, s.pen[0], s.pen[1]] : [s.ga, s.gb]);
@@ -92,13 +103,14 @@
   // placar animado com os gols (A e B: {name, icon})
   V40.futBoardHtml = function (s, A, B) {
     if (!s) return '';
-    const evs = (s.ev || []).map(([m, x, n, as]) => `<div class="v40-fut-ev ${x}"><span>${minTxt(m)}</span> ⚽ <b>${V40.esc(n || (x === 'a' ? A : B).name)}</b>${as ? ` <small>🅰️ ${V40.esc(as)}</small>` : ''}${n ? ` <small class="v40-muted">(${V40.esc((x === 'a' ? A : B).name)})</small>` : ''}</div>`).join('');
+    const evs = (s.ev || []).map(([m, x, n, as, k]) => `<div class="v40-fut-ev ${x}"><span>${minTxt(m)}</span> ⚽ <b>${V40.esc(n || (x === 'a' ? A : B).name)}</b>${k === 'og' ? ' <small>(contra)</small>' : k === 'p' ? ' <small>(pênalti)</small>' : ''}${as ? ` <small>🅰️ ${V40.esc(as)}</small>` : ''}${n ? ` <small class="v40-muted">(${V40.esc((x === 'a' ? A : B).name)})</small>` : ''}</div>`).join('');
     const lu = (l, T) => l && l.length ? `<div><b>${T.icon || ''} ${V40.esc(T.name)}</b><br><span class="v40-muted">${l.map(V40.esc).join(' · ')}</span></div>` : '';
     const lineups = (s.la && s.la.length) || (s.lb && s.lb.length) ? `<details class="v40-fut-lu"><summary>👕 Escalações</summary>${lu(s.la, A)}${lu(s.lb, B)}</details>` : '';
     return `<div class="v40-fut-board">
       <div class="v40-fut-teams"><span>${A.icon || ''} ${V40.esc(A.name)}</span><b class="v40-fut-score">${s.ga} <i>×</i> ${s.gb}</b><span>${V40.esc(B.name)} ${B.icon || ''}</span></div>
       ${s.et ? `<div class="v40-muted v40-fut-note">⏱ prorrogação${s.pen ? ` · pênaltis ${s.pen[0]} × ${s.pen[1]}` : ''}</div>` : ''}
       <div class="v40-fut-evs">${evs || '<div class="v40-muted">0 × 0 — ninguém marcou.</div>'}</div>
+      ${V40.futBoardExtra ? V40.futBoardExtra(s, A, B) : ''}
       ${lineups}
       <div style="text-align:center;margin-top:6px;">${V40.futWatchBtn ? V40.futWatchBtn(s, A, B) : ''}</div>
       <div class="v40-muted v40-fut-note">força (nota): ${V40.fmt1 ? V40.fmt1(s.ra) : s.ra} × ${V40.fmt1 ? V40.fmt1(s.rb) : s.rb}</div>
@@ -202,7 +214,7 @@
       <div class="v40-fw-clock"><span id="v40FwClock">0'</span> <span id="v40FwTick" class="v40-muted"></span></div>
       <canvas id="v40FwCanvas"></canvas>
       <div id="v40FwFeed" class="v40-fw-feed"></div>
-      <div class="v40-fw-ctl"><button data-fwsp="1">1×</button><button data-fwsp="2" class="on">2×</button><button data-fwsp="4">4×</button><button data-fwsp="skip">⏭ Fim</button><button onclick="closeModal()">Fechar</button></div>
+      <div class="v40-fw-ctl"><button data-fwsp="1">1×</button><button data-fwsp="2" class="on">2×</button><button data-fwsp="4">4×</button><button data-fwsp="8">8×</button><button data-fwsp="next">⚽ Próximo gol</button><button data-fwsp="skip">⏭ Fim</button><button onclick="closeModal()">Fechar</button></div>
     </div>`, true);
     const cv = box.querySelector('#v40FwCanvas');
     const W = Math.min(box.clientWidth - 24, 680), H = Math.round(W * 0.62);
@@ -229,13 +241,17 @@
     const all = PA.concat(PB);
     const ball = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, holder: null };
     // roteiro: posse alternando, puxada pelo time mais forte; antes de cada gol, o autor ataca
-    const goals = (s.ev || []).map(([m, side, name, as]) => ({ m, side, name, as, done: false }));
+    const goals = (s.ev || []).map(([m, side, name, as, k]) => ({ m, side, name, as, k, done: false }));
+    const side2 = (s.cards || []).map(c => ({ m: c[0], t: `${c[3] === 'r' ? '🟥' : '🟨'} ${c[0]}' ${c[2]} (${(c[1] === 'a' ? A : B).name})`, done: false }))
+      .concat((s.subs || []).map(c => ({ m: c[0], t: `🔁 ${c[0]}' sai ${c[2]}, entra ${c[3]} (${(c[1] === 'a' ? A : B).name})`, done: false })))
+      .concat((s.miss || []).map(c => ({ m: c[0], t: `🧤 ${c[0]}' pênalti de ${c[2]}… ${c[3]} defende!`, done: false })));
+    const colA = V40.teamColors ? V40.teamColors(A.name, 0) : null, colB = V40.teamColors ? V40.teamColors(B.name, colA ? colA.h : null) : null;
     let poss = Math.random() < 0.5 ? 'a' : 'b', nextSwitch = 1 + Math.random() * 3, nextPass = 0;
     const pa = 0.5 + Math.max(-0.25, Math.min(0.25, (s.ra - s.rb) * 0.07));
     let sa = 0, sb = 0;
     const feed = box.querySelector('#v40FwFeed');
     const say = t => { const d = document.createElement('div'); d.textContent = t; feed.prepend(d); };  // guarda tudo (a caixa rola)
-    say('Apita o árbitro! Começa o jogo.');
+    say(`Apita o árbitro! Começa o jogo.${s.stad ? ` 🏟 ${s.stad}${s.wx ? ' · ' + s.wx : ''}` : ''}`);
     const team = sd => (sd === 'a' ? PA : PB);
     function passTo(sd, forward) {
       const T = team(sd).filter(p => !p.gk);
@@ -257,6 +273,7 @@
       const upcoming = goals.find(x => !x.done && x.m - gameMin < 2.2);
       if (upcoming) poss = upcoming.side;
       else if (gameMin >= nextSwitch) { poss = Math.random() < pa ? 'a' : 'b'; nextSwitch = gameMin + 1.5 + Math.random() * 4; }
+      side2.forEach(x => { if (!x.done && x.m <= gameMin) { x.done = true; say(x.t); } });
       if (prevMin < 45 && gameMin >= 45 && !s.et && endMin === 90) say('Intervalo… e volta o segundo tempo.');
       if (prevMin < 90 && gameMin >= 90 && s.et) say('Fim do tempo normal: prorrogação!');
       if (g) {
@@ -265,7 +282,7 @@
         ball.tx = g.side === 'a' ? 1.01 : -0.01; ball.ty = 0.5; ball.holder = null;
         flash = g; pauseUntil = now + 1700 / Math.min(speed, 2);
         box.querySelector('#v40FwScore').textContent = `${sa} × ${sb}`;
-        say(`⚽ ${g.m}' GOL! ${g.name || (g.side === 'a' ? A : B).name}${g.as ? ` (passe de ${g.as})` : ''} — ${(g.side === 'a' ? A : B).name}`);
+        say(`⚽ ${g.m}' GOL! ${g.name || (g.side === 'a' ? A : B).name}${g.k === 'og' ? ' (contra)' : g.k === 'p' ? ' (pênalti)' : ''}${g.as ? ` (passe de ${g.as})` : ''} — ${(g.side === 'a' ? A : B).name}`);
         V40.sound && V40.sound('tick');
         return;
       }
@@ -299,6 +316,8 @@
       done = true; gameMin = endMin;
       goals.forEach(g => { if (!g.done) { g.done = true; if (g.side === 'a') sa++; else sb++; } });
       box.querySelector('#v40FwScore').textContent = `${sa} × ${sb}`;
+      side2.forEach(x => { if (!x.done) { x.done = true; say(x.t); } });
+      if (s.penSeq && s.penSeq.length) s.penSeq.forEach((p, i) => say(`🥅 ${i + 1}ª cobrança — ${p[2]} (${(p[1] === 'a' ? A : B).name}): ${p[3] ? '⚽ gol' : '❌ perdeu'}`));
       if (s.pen) say(`🥅 Pênaltis: ${s.pen[0]} × ${s.pen[1]} — ${(s.pen[0] > s.pen[1] ? A : B).name} passa!`);
       const gl = (s.ev || []).map(([m, sd, n]) => `${m}' ${n || (sd === 'a' ? A : B).name}`).join(' · ');
       say(`🏁 Fim de jogo: ${A.name} ${sa} × ${sb} ${B.name}${gl ? ` — gols: ${gl}` : ''}`);
@@ -319,8 +338,9 @@
       const X = v => M + v * FW, Y = v => M + v * FH;
       all.forEach(p => {
         ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), R, 0, Math.PI * 2);
-        ctx.fillStyle = p.side === 'a' ? (p.gk ? '#f4a261' : '#e63946') : (p.gk ? '#90e0ef' : '#1d4ed8');
-        ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = p.side === 'a' ? '#ffd166' : '#ffffff'; ctx.stroke();
+        const cc = p.side === 'a' ? colA : colB;
+        ctx.fillStyle = cc ? (p.gk ? cc.gk : cc.main) : (p.side === 'a' ? (p.gk ? '#f4a261' : '#e63946') : (p.gk ? '#90e0ef' : '#1d4ed8'));
+        ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = cc ? cc.trim : (p.side === 'a' ? '#ffd166' : '#ffffff'); ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(R * 0.9)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(initials(p.n), X(p.x), Y(p.y) + 0.5);
       });
@@ -345,6 +365,7 @@
     requestAnimationFrame(loop);
     box.querySelectorAll('[data-fwsp]').forEach(b => b.addEventListener('click', () => {
       if (b.dataset.fwsp === 'skip') { finish(); return; }
+      if (b.dataset.fwsp === 'next') { const g = goals.find(x => !x.done); if (g) { gameMin = Math.max(gameMin, g.m - 1.2); nextSwitch = gameMin; } else finish(); return; }
       speed = +b.dataset.fwsp;
       box.querySelectorAll('[data-fwsp]').forEach(x => x.classList.toggle('on', x === b));
     }));
@@ -368,11 +389,25 @@
   V40.futStore = function (id, s, a, b) {
     try {
       const all = simsGet();
-      all[id] = { s: { ga: s.ga, gb: s.gb, ev: s.ev, la: s.la, lb: s.lb, ra: s.ra, rb: s.rb, et: s.et, pen: s.pen, w: s.w }, a, b, at: Date.now() };
+      all[id] = { s: Object.assign({ ga: s.ga, gb: s.gb, ev: s.ev, la: s.la, lb: s.lb, ra: s.ra, rb: s.rb, et: s.et, pen: s.pen, w: s.w }, V40.futPackEx(s)), a, b, at: Date.now() };
       const ks = Object.keys(all);
-      if (ks.length > 2500) ks.sort((x, y) => all[x].at - all[y].at).slice(0, ks.length - 2500).forEach(k => delete all[k]);
+      if (ks.length > 2000) ks.sort((x, y) => all[x].at - all[y].at).slice(0, ks.length - 2000).forEach(k => delete all[k]);
       localStorage.setItem(SIMK, JSON.stringify(all));
     } catch (e) {}
+  };
+  // extras da partida (v40.8.27) num formato enxuto pra caber no aparelho e na nuvem
+  V40.futPackEx = function (s) {
+    if (!s || !s.stad) return {};
+    const pr = s.pr ? [(s.la || []).map(n => s.pr.a[n] || 0), (s.lb || []).map(n => s.pr.b[n] || 0), (s.subs || []).map(x => (s.pr[x[1]] || {})[x[3]] || 0)] : null;
+    return { x: { sd: s.stad, wx: s.wx, ca: s.cards, su: s.subs, mi: s.miss, ij: s.inj, ps: s.penSeq, st: s.st, h: s.home, co: s.coach, pr, m: s.motm } };
+  };
+  V40.futUnpackEx = function (s) {
+    if (!s || !s.x || s.stad) return s;
+    const x = s.x, o = Object.assign({}, s, { stad: x.sd, wx: x.wx, cards: x.ca || [], subs: x.su || [], miss: x.mi || [], inj: x.ij || [], penSeq: x.ps, st: x.st, home: x.h, coach: x.co, motm: x.m });
+    delete o.x;
+    if (s.la && s.la.length) o.cap = [s.la[0], (s.lb || [])[0] || null];
+    if (x.pr) { o.pr = { a: {}, b: {} }; (s.la || []).forEach((n, i) => { if (x.pr[0][i]) o.pr.a[n] = x.pr[0][i]; }); (s.lb || []).forEach((n, i) => { if (x.pr[1][i]) o.pr.b[n] = x.pr[1][i]; }); (x.su || []).forEach((sb, i) => { if (x.pr[2] && x.pr[2][i]) o.pr[sb[1]][sb[3]] = x.pr[2][i]; }); }
+    return o;
   };
   // 🎲 sorteio com semente (o mesmo jogo dá sempre os mesmos autores dos gols, em qualquer aparelho)
   function seeded(str) {
@@ -386,6 +421,7 @@
     if (!A || !B) return null;
     const st = simsGet()[id];
     if (st && st.s) {
+      st.s = V40.futUnpackEx(st.s);
       if (st.s.ev && st.s.ev.some(e => e[3] === undefined)) V40.futFillAssists(st.s, seeded(id + '|ast'));
       const o = st.a === A.pid || st.b === B.pid ? st.s : V40.futFlip(st.s);
       // só vale se bate com o placar que ficou (se o jogo foi desfeito/decidido na mão depois, reconstrói)
@@ -412,17 +448,28 @@
   // → [{ n, t, j (jogos), g (gols), a (assistências) }]
   V40.futPlayerStats = function (games) {
     const tally = {};
-    const get = (T, n) => { const k = T.pid + '¦' + n; return tally[k] = tally[k] || { n, t: T, j: 0, g: 0, a: 0 }; };
+    const get = (T, n) => { const k = T.pid + '¦' + n; return tally[k] = tally[k] || { n, t: T, j: 0, g: 0, a: 0, og: 0, pg: 0, ht: 0, y: 0, r: 0, rs: 0, rn: 0, motm: 0, cs: 0, gc: 0, gk: 0, sv: 0, best: null }; };
     (games || []).forEach(gm => {
       if (!gm || !gm.A || !gm.B || !gm.r) return;
       const s = V40.futEnsure(gm.id, gm.A, gm.B, gm.sc, gm.r);
       if (!s) return;
-      [[s.la, gm.A], [s.lb, gm.B]].forEach(([l, T]) => (l || []).forEach(n => { if (n) get(T, n).j++; }));
+      const ins = (s.subs || []).map(x => [x[1], x[3]]);
+      [[s.la, gm.A, 'a'], [s.lb, gm.B, 'b']].forEach(([l, T, sd]) => {
+        (l || []).forEach((n, i) => { if (!n) return; const p = get(T, n); p.j++; if (i === 0) { p.gk++; const conc = sd === 'a' ? s.gb : s.ga; p.gc += conc; if (!conc) p.cs++; p.sv += (s.miss || []).filter(m => m[1] !== sd).length; } });
+        ins.filter(x => x[0] === sd).forEach(x => { if (x[1]) get(T, x[1]).j++; });
+      });
+      const per = {};
       (s.ev || []).forEach(e => {
         const T = e[1] === 'a' ? gm.A : gm.B;
-        if (e[2]) get(T, e[2]).g++;
+        if (e[4] === 'og') { const O = e[1] === 'a' ? gm.B : gm.A; if (e[2]) get(O, e[2]).og++; return; }
+        if (e[2]) { const p = get(T, e[2]); p.g++; const k = T.pid + '¦' + e[2]; per[k] = (per[k] || 0) + 1; }
         if (e[3]) get(T, e[3]).a++;
+        if (e[4] === 'p' && e[2]) get(T, e[2]).pg++;
       });
+      Object.keys(per).forEach(k => { if (per[k] >= 3) tally[k].ht++; });
+      (s.cards || []).forEach(c => { const T = c[1] === 'a' ? gm.A : gm.B; if (c[2]) get(T, c[2])[c[3] === 'r' ? 'r' : 'y']++; });
+      if (s.pr) Object.keys(s.pr).forEach(side => Object.keys(s.pr[side] || {}).forEach(n => { const T = side === 'a' ? gm.A : gm.B; const p = get(T, n); const v = s.pr[side][n]; p.rs += v; p.rn++; if (!p.best || v > p.best.v) p.best = { v, id: gm.id, A: gm.A, B: gm.B, sc: [s.ga, s.gb] }; }));
+      if (s.motm) { const T = s.motm[0] === 'a' ? gm.A : gm.B; get(T, s.motm[1]).motm++; }
     });
     return Object.values(tally);
   };

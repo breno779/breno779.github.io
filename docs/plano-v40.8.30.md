@@ -42,14 +42,14 @@ A v40.8.30 é a versão final com tudo. Até lá, uma fase por versão. Tudo val
 - [x] 94 Atalho de "hoje" (widget não dá numa página da web)
 
 ## v40.8.27 — futebol (partida)
-- [ ] 11 Cartões · 12 lesões (opcional, desligado)
-- [ ] 13 Nota do jogador por jogo · 14 seleção da rodada
-- [ ] 17 Gol mais bonito · 18 hat-trick/poker
-- [ ] 22 Técnico · 23 mando de campo · 24 estádio/clima
-- [ ] 25 Pênaltis na tela · 61 capitão · 62 substituições · 63 gol contra · 64 pênalti no jogo
-- [ ] 65 Moral · 71 replay só dos gols · 72 8× e pular pro próximo gol
-- [ ] 73 Escudo · 74 uniforme com cores do pôster · 75 estatísticas do jogo
-- [ ] 116 Minuto a minuto escrito
+- [x] 11 Cartões · 12 lesões (opcional, desligado)
+- [x] 13 Nota do jogador por jogo · 14 seleção da rodada
+- [x] 17 Gol mais bonito · 18 hat-trick/poker
+- [x] 22 Técnico · 23 mando de campo · 24 estádio/clima
+- [x] 25 Pênaltis na tela · 61 capitão · 62 substituições · 63 gol contra · 64 pênalti no jogo
+- [x] 65 Moral · 71 replay só dos gols · 72 8× e pular pro próximo gol
+- [x] 73 Escudo · 74 uniforme com cores do pôster · 75 estatísticas do jogo
+- [x] 116 Minuto a minuto escrito
 
 ## v40.8.28 — futebol (números)
 - [ ] 15 Bola de Ouro · 16 Luva de Ouro · 67 Revelação · 113 Fair Play
