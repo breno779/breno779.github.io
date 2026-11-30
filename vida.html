@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>VIDA — Simulador de Vida</title>
+<meta name="theme-color" content="#15141b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #15141b;
+    --panel: #1f1d28;
+    --panel2: #272533;
+    --paper: #efe4c8;
+    --gold: #d9a441;
+    --crimson: #b6332c;
+    --green: #4caf6a;
+    --blue: #4a90d9;
+    --pink: #d9609a;
+    --muted: #9a927e;
+    --line: rgba(255,255,255,0.12);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--ink); color: var(--paper);
+    overscroll-behavior: none;
+  }
+  @supports (height: 100dvh) { html, body { height: 100dvh; } }
+  body {
+    display: flex; flex-direction: column;
+    font-family: 'Baloo 2', system-ui, sans-serif;
+    max-width: 560px; margin: 0 auto;
+    position: relative;
+  }
+
+  /* ---------- Topo: nome, idade, dinheiro ---------- */
+  header {
+    flex-shrink: 0;
+    padding: calc(env(safe-area-inset-top, 0) + 10px) 14px 10px;
+    background: var(--panel);
+    border-bottom: 2px solid var(--gold);
+  }
+  .hd-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .hd-name { font-weight: 800; font-size: 1.15rem; line-height: 1.1; }
+  .hd-age { color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+  .hd-money { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 0.95rem; color: var(--gold); white-space: nowrap; }
+  .hd-money.neg { color: var(--crimson); }
+  .hd-sub { color: var(--muted); font-size: 0.78rem; margin-top: 2px; }
+
+  /* ---------- Barras de status ---------- */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 10px; }
+  .stat { display: flex; align-items: center; gap: 7px; }
+  .stat .ic { font-size: 0.92rem; width: 18px; text-align: center; }
+  .stat .bar { flex: 1; height: 9px; background: #000; border-radius: 6px; overflow: hidden; }
+  .stat .fill { height: 100%; border-radius: 6px; transition: width .4s ease; }
+  .stat .pct { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: var(--muted); width: 28px; text-align: right; }
+
+  /* ---------- Log de vida ---------- */
+  #log {
+    flex: 1; overflow-y: auto; padding: 12px 14px 20px;
+    display: flex; flex-direction: column; gap: 7px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ev {
+    background: var(--panel2); border-radius: 10px;
+    padding: 9px 12px; font-size: 0.9rem; line-height: 1.35;
+    border-left: 3px solid var(--muted);
+    animation: pop .25s ease;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .ev.year { border-left-color: var(--gold); }
+  .ev.good { border-left-color: var(--green); }
+  .ev.bad { border-left-color: var(--crimson); }
+  .ev.money { border-left-color: var(--blue); }
+  .ev.love { border-left-color: var(--pink); }
+  .ev .yr { font-weight: 800; color: var(--gold); font-size: 0.78rem; letter-spacing: .02em; }
+  .ev.dead { background: #2a1416; border-left-color: var(--crimson); text-align: center; }
+
+  /* ---------- Barra de ações ---------- */
+  .actions {
+    flex-shrink: 0; display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 1px; background: var(--line);
+    border-top: 2px solid var(--gold);
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .act {
+    background: var(--panel); border: none; color: var(--paper);
+    font-family: inherit; font-weight: 700; font-size: 0.64rem;
+    padding: 10px 2px 9px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    transition: background .12s;
+  }
+  .act:active { background: var(--panel2); }
+  .act .ai { font-size: 1.25rem; }
+  .act.age { background: var(--gold); color: #000; grid-column: span 1; }
+  .act.age:active { background: #c4922f; }
+  .act.age .ai { font-size: 1.3rem; }
+
+  /* ---------- Modal ---------- */
+  .ov {
+    position: fixed; inset: 0; background: rgba(0,0,0,.72);
+    display: none; align-items: flex-end; justify-content: center;
+    z-index: 50; padding: 0; backdrop-filter: blur(2px);
+  }
+  .ov.show { display: flex; }
+  .sheet {
+    background: var(--panel); width: 100%; max-width: 560px;
+    border-radius: 16px 16px 0 0; border-top: 3px solid var(--gold);
+    max-height: 82vh; overflow-y: auto;
+    padding: 16px 16px calc(env(safe-area-inset-bottom, 0) + 18px);
+    animation: up .22s ease;
+  }
+  @keyframes up { from { transform: translateY(40px); opacity: .6; } to { transform: none; opacity: 1; } }
+  .sheet h2 { margin: 2px 0 4px; font-size: 1.1rem; }
+  .sheet .desc { color: var(--muted); font-size: 0.86rem; margin-bottom: 12px; line-height: 1.4; }
+  .opt {
+    display: block; width: 100%; text-align: left;
+    background: var(--panel2); border: 1px solid var(--line); color: var(--paper);
+    border-radius: 11px; padding: 12px 14px; margin-bottom: 8px;
+    font-family: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer;
+    transition: background .12s, border-color .12s;
+  }
+  .opt:active { background: #32303f; }
+  .opt .os { display: block; color: var(--muted); font-size: 0.76rem; font-weight: 500; margin-top: 2px; }
+  .opt.disabled { opacity: .45; cursor: not-allowed; }
+  .opt.pri { border-color: var(--gold); }
+  .closeb {
+    display: block; width: 100%; text-align: center; margin-top: 4px;
+    background: transparent; border: none; color: var(--muted);
+    font-family: inherit; font-weight: 700; font-size: 0.9rem; padding: 10px; cursor: pointer;
+  }
+
+  /* ---------- Tela inicial ---------- */
+  .start {
+    position: absolute; inset: 0; background: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; padding: 24px; text-align: center; z-index: 40;
+  }
+  .start h1 { font-size: 2.6rem; margin: 0; letter-spacing: .08em; color: var(--gold); }
+  .start p { color: var(--muted); margin: 0 0 8px; max-width: 320px; line-height: 1.4; }
+  .bigbtn {
+    background: var(--gold); color: #000; border: none; border-radius: 12px;
+    font-family: inherit; font-weight: 800; font-size: 1.05rem;
+    padding: 15px 34px; cursor: pointer; min-width: 220px;
+  }
+  .bigbtn.sec { background: var(--panel2); color: var(--paper); border: 1px solid var(--line); font-size: 0.95rem; padding: 12px 24px; }
+  .toast {
+    position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%);
+    background: #000; color: var(--paper); padding: 9px 16px; border-radius: 20px;
+    font-size: 0.82rem; font-weight: 600; z-index: 60; opacity: 0; pointer-events: none;
+    transition: opacity .2s; border: 1px solid var(--line); white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- ======= TELA INICIAL ======= -->
+<div class="start" id="start">
+  <h1>VIDA</h1>
+  <p>Nasça, cresça e vire o que quiser: jogador de futebol, piloto de F1, entregador de iFood, motorista de Uber… ou siga a vida no crime. Suas escolhas decidem tudo.</p>
+  <button class="bigbtn" id="btnNew">🍼 Nascer</button>
+  <button class="bigbtn sec" id="btnContinue" style="display:none">▶️ Continuar vida</button>
+</div>
+
+<!-- ======= JOGO ======= -->
+<header>
+  <div class="hd-top">
+    <div>
+      <div class="hd-name" id="hdName">—</div>
+      <div class="hd-age" id="hdAge">—</div>
+    </div>
+    <div style="text-align:right">
+      <div class="hd-money" id="hdMoney">R$ 0</div>
+      <div class="hd-sub" id="hdJob">Desempregado</div>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+
+<div id="log"></div>
+
+<div class="actions">
+  <button class="act" data-menu="carreira"><span class="ai">💼</span>Carreira</button>
+  <button class="act" data-menu="atividades"><span class="ai">🎯</span>Ativid.</button>
+  <button class="act age" id="btnAge"><span class="ai">🎂</span>+1 Ano</button>
+  <button class="act" data-menu="relacoes"><span class="ai">❤️</span>Relações</button>
+  <button class="act" data-menu="menu"><span class="ai">⚙️</span>Menu</button>
+</div>
+
+<!-- ======= MODAL ======= -->
+<div class="ov" id="ov">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   VIDA — Simulador de vida (estilo BitLife) em português
+   Arquivo único, salva automático no navegador (localStorage).
+   ============================================================ */
+
+const SAVE_KEY = 'vida-save-v1';
+const BRL = n => (n < 0 ? '-R$ ' : 'R$ ') + Math.abs(Math.round(n)).toLocaleString('pt-BR');
+const rnd = n => Math.floor(Math.random() * n);          // 0..n-1
+const chance = p => Math.random() < p;                    // p = probabilidade (0..1)
+const pick = arr => arr[rnd(arr.length)];
+const clamp = (v, a=0, b=100) => Math.max(a, Math.min(b, v));
+
+const NOMES_M = ['Breno','Lucas','Gabriel','Mateus','João','Pedro','Enzo','Davi','Miguel','Arthur','Rafael','Bruno','Thiago','Felipe','Caio'];
+const NOMES_F = ['Ana','Beatriz','Júlia','Larissa','Camila','Sofia','Helena','Laura','Isabela','Manuela','Valentina','Clara','Alice','Rafaela'];
+const SOBRE = ['Silva','Santos','Oliveira','Souza','Pereira','Lima','Costa','Ferreira','Almeida','Moreira','Rocha','Nascimento','Araújo','Carvalho'];
+
+let S = null;  // estado do jogo
+
+/* ---------- Definição das barras ---------- */
+const STAT_DEFS = [
+  { k:'saude',    ic:'❤️', label:'Saúde',       color:'#e05252' },
+  { k:'feliz',    ic:'😄', label:'Felicidade',  color:'#f0c040' },
+  { k:'intel',    ic:'🧠', label:'Inteligência',color:'#4a90d9' },
+  { k:'aparencia',ic:'✨', label:'Aparência',   color:'#d9609a' },
+];
+
+/* ============================================================
+   CRIAÇÃO DE PERSONAGEM
+   ============================================================ */
+function novaVida() {
+  const sexo = chance(0.5) ? 'M' : 'F';
+  const nome = (sexo === 'M' ? pick(NOMES_M) : pick(NOMES_F)) + ' ' + pick(SOBRE);
+  const classe = pick(['pobre','pobre','média','média','média','rica']);
+  const salarioPai = { pobre: 0, 'média': 0, rica: 0 }[classe];
+  S = {
+    nome, sexo, idade: 0, vivo: true,
+    saude: 70 + rnd(30),
+    feliz: 60 + rnd(35),
+    intel: 30 + rnd(55),
+    aparencia: 25 + rnd(70),
+    dinheiro: 0,
+    classe,
+    emprego: null,       // { tipo, titulo, salario, nivel }
+    estudo: 'nenhum',    // nenhum, fundamental, medio, faculdade, formado
+    reputacao: 0,        // crime
+    fama: 0,             // futebol/f1
+    procurado: false,    // polícia
+    preso: 0,            // anos restantes de prisão
+    parceiro: null,      // { nome, amor }
+    log: [],
+    jaFez: {},           // flags de eventos únicos
+  };
+  const pais = classe === 'rica' ? 'rica' : classe === 'pobre' ? 'humilde' : 'de classe média';
+  pushLog(`Você nasceu! É ${sexo==='M'?'um menino':'uma menina'} chamad${sexo==='M'?'o':'a'} ${nome}, numa família ${pais}.`, 'year');
+  save();
+  renderStart(false);
+  renderAll();
+}
+
+/* ============================================================
+   LOG
+   ============================================================ */
+function pushLog(txt, cls='') {
+  S.log.push({ t: txt, c: cls, a: S.idade });
+  if (S.log.length > 220) S.log.splice(0, S.log.length - 220);
+}
+function renderLog() {
+  const el = document.getElementById('log');
+  el.innerHTML = '';
+  for (const e of S.log) {
+    const d = document.createElement('div');
+    d.className = 'ev ' + (e.c || '');
+    const yr = e.c === 'dead' ? '' : `<span class="yr">${e.a} ano${e.a===1?'':'s'}</span><br>`;
+    d.innerHTML = yr + e.t;
+    el.appendChild(d);
+  }
+  el.scrollTop = el.scrollHeight;
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function renderAll() { renderHeader(); renderStats(); renderLog(); }
+
+function renderHeader() {
+  document.getElementById('hdName').textContent = S.nome;
+  let sub = `${S.idade} anos`;
+  if (S.preso > 0) sub += ' • 🔒 Preso';
+  else if (S.procurado) sub += ' • 🚨 Procurado';
+  document.getElementById('hdAge').textContent = sub;
+  const m = document.getElementById('hdMoney');
+  m.textContent = BRL(S.dinheiro);
+  m.classList.toggle('neg', S.dinheiro < 0);
+  let job = 'Desempregado';
+  if (S.preso > 0) job = `Na prisão (${S.preso}a)`;
+  else if (S.emprego) job = S.emprego.titulo;
+  else if (S.idade < 6) job = 'Bebê';
+  else if (S.estudo === 'fundamental') job = 'Estudante';
+  else if (S.estudo === 'medio') job = 'Ensino médio';
+  else if (S.estudo === 'faculdade') job = 'Universitário';
+  document.getElementById('hdJob').textContent = job;
+}
+
+function renderStats() {
+  const el = document.getElementById('stats');
+  el.innerHTML = '';
+  for (const d of STAT_DEFS) {
+    const v = clamp(Math.round(S[d.k]));
+    const row = document.createElement('div');
+    row.className = 'stat';
+    row.innerHTML = `<span class="ic">${d.ic}</span>
+      <span class="bar"><span class="fill" style="width:${v}%;background:${d.color}"></span></span>
+      <span class="pct">${v}</span>`;
+    el.appendChild(row);
+  }
+}
+
+/* ============================================================
+   MUDAR STATS (com feedback no log, opcional)
+   ============================================================ */
+function chg(obj) {
+  if (obj.saude!=null) S.saude = clamp(S.saude + obj.saude);
+  if (obj.feliz!=null) S.feliz = clamp(S.feliz + obj.feliz);
+  if (obj.intel!=null) S.intel = clamp(S.intel + obj.intel);
+  if (obj.aparencia!=null) S.aparencia = clamp(S.aparencia + obj.aparencia);
+  if (obj.dinheiro!=null) S.dinheiro += obj.dinheiro;
+  if (obj.fama!=null) S.fama = clamp(S.fama + obj.fama);
+  if (obj.reputacao!=null) S.reputacao = clamp(S.reputacao + obj.reputacao);
+}
+
+/* ============================================================
+   ENVELHECER 1 ANO
+   ============================================================ */
+function envelhecer() {
+  if (!S.vivo) return;
+  S.idade++;
+
+  // Prisão
+  if (S.preso > 0) {
+    S.preso--;
+    chg({ feliz: -6, saude: -3 });
+    if (S.preso === 0) { S.procurado = false; pushLog('Você cumpriu sua pena e saiu da prisão. Hora de recomeçar.', 'year'); }
+    else pushLog('Mais um ano atrás das grades. Faltam ' + S.preso + ' ano(s).', 'bad');
+    posAno();
+    return;
+  }
+
+  pushLog('Você fez ' + S.idade + ' anos.', 'year');
+
+  // Educação automática
+  if (S.idade === 6) { S.estudo = 'fundamental'; pushLog('Você começou o ensino fundamental. 📚', ''); }
+  if (S.idade === 15) { S.estudo = 'medio'; pushLog('Você entrou no ensino médio.', ''); }
+  if (S.idade === 18 && S.estudo === 'medio') { S.estudo = 'formado-medio'; pushLog('Você se formou no ensino médio! 🎓 Agora pode trabalhar de verdade ou fazer faculdade.', 'good'); }
+  if (S.idade === 22 && S.estudo === 'faculdade') { S.estudo = 'formado'; chg({intel:5}); pushLog('Você se formou na faculdade! 🎓🎓', 'good'); }
+
+  // Salário anual do emprego
+  if (S.emprego) {
+    const ganho = S.emprego.salario;
+    chg({ dinheiro: ganho });
+    pushLog(`Você trabalhou o ano como ${S.emprego.titulo} e ganhou ${BRL(ganho)}.`, 'money');
+    // chance de promoção
+    if (chance(0.18 + S.intel/400)) {
+      S.emprego.nivel++;
+      S.emprego.salario = Math.round(S.emprego.salario * 1.22);
+      pushLog(`🎉 Promovido! Agora você ganha ${BRL(S.emprego.salario)} por ano como ${S.emprego.titulo}.`, 'good');
+    }
+    // carreiras especiais evoluem
+    evoluirCarreira();
+  }
+
+  // Custo de vida (a partir dos 18)
+  if (S.idade >= 18 && !S.emprego && S.preso===0) {
+    const custo = 6000;
+    chg({ dinheiro: -custo });
+    if (S.idade === 18) pushLog('Agora você é adulto: tem contas pra pagar. Sem trabalho, o dinheiro some.', '');
+  }
+
+  // Declínio natural da saúde com a idade
+  if (S.idade > 45) chg({ saude: -(Math.floor((S.idade-45)/5)+1) });
+  if (S.idade > 30) S.aparencia = clamp(S.aparencia - (S.idade>55?2:1));
+
+  // Evento aleatório do ano
+  eventoAleatorio();
+
+  posAno();
+}
+
+function posAno() {
+  // Felicidade reage a dinheiro negativo
+  if (S.dinheiro < -5000) chg({ feliz: -4 });
+  // Morte por saúde
+  if (S.saude <= 0) return morrer('Sua saúde se esgotou. Você faleceu.');
+  // Morte por velhice (probabilística)
+  if (S.idade >= 65) {
+    const p = (S.idade - 62) / 55;
+    if (chance(p * (S.saude < 40 ? 1.8 : 1))) return morrer('De idade avançada, você faleceu em paz aos ' + S.idade + ' anos.');
+  }
+  save();
+  renderAll();
+}
+
+function morrer(msg) {
+  S.vivo = false;
+  chg({});
+  pushLog('💀 ' + msg, 'dead');
+  const resumo = `Você viveu ${S.idade} anos. ${S.emprego?('Trabalhou como '+S.emprego.titulo+'. '):''}${S.fama>50?'Foi famoso. ':''}${S.reputacao>50?'Teve fama no crime. ':''}Patrimônio final: ${BRL(S.dinheiro)}.`;
+  pushLog(resumo, 'dead');
+  save();
+  renderAll();
+  setTimeout(() => sheetMorte(), 500);
+}
+
+/* ============================================================
+   EVENTOS ALEATÓRIOS
+   ============================================================ */
+function eventoAleatorio() {
+  if (!chance(0.72)) return;   // nem todo ano tem evento
+  const pool = EVENTOS.filter(e => e.cond());
+  if (!pool.length) return;
+  const e = pick(pool);
+  e.run();
+}
+
+const EVENTOS = [
+  // --- Infância ---
+  { cond:()=>S.idade>=3 && S.idade<=12, run:()=>{ chg({feliz:6,intel:3}); pushLog('Seus pais te levaram ao parque. Foi um dia divertido. 🎠','good'); } },
+  { cond:()=>S.idade>=5 && S.idade<=14, run:()=>{ if(chance(.5)){chg({intel:5});pushLog('Você leu vários livros esse ano e ficou mais esperto. 📖','good');}else{chg({feliz:5,saude:3});pushLog('Você passou o ano jogando bola na rua com os amigos. ⚽','good');} } },
+  { cond:()=>S.idade>=8 && S.idade<=16, run:()=>{ chg({feliz:-7}); pushLog('Você brigou feio com um colega na escola.','bad'); } },
+  { cond:()=>S.idade>=6 && S.idade<=17, run:()=>{ chg({intel:-3,feliz:4}); pushLog('Você matou aula pra jogar videogame. Valeu a pena? 🎮',''); } },
+  // --- Saúde ---
+  { cond:()=>S.idade>=2, run:()=>{ chg({saude:-8,feliz:-4}); pushLog('Você ficou gripado e passou dias de cama. 🤒','bad'); } },
+  { cond:()=>S.idade>=14, run:()=>{ chg({saude:7,aparencia:4,feliz:3}); pushLog('Você começou a treinar e está mais em forma. 💪','good'); } },
+  { cond:()=>S.idade>=30, run:()=>{ if(chance(.4)){chg({saude:-14});pushLog('O médico disse que sua pressão está alta. Cuide-se.','bad');} } },
+  // --- Dinheiro ---
+  { cond:()=>S.idade>=10, run:()=>{ const v=50+rnd(400); chg({dinheiro:v,feliz:3}); pushLog(`Você achou ${BRL(v)} no chão! 💵`,'money'); } },
+  { cond:()=>S.idade>=18 && S.dinheiro>2000, run:()=>{ const v=1000+rnd(5000); chg({dinheiro:-v,feliz:-5}); pushLog(`Seu carro/celular quebrou. Prejuízo de ${BRL(v)}.`,'bad'); } },
+  { cond:()=>S.idade>=18, run:()=>{ if(chance(.25)){const v=2000+rnd(20000);chg({dinheiro:v,feliz:8});pushLog(`Você ganhou ${BRL(v)} num bolão/raspadinha! 🍀`,'money');} } },
+  // --- Amor ---
+  { cond:()=>S.idade>=15 && !S.parceiro, run:()=>{ if(chance(.5)){const n=(S.sexo==='M'?pick(NOMES_F):pick(NOMES_M));S.parceiro={nome:n,amor:50+rnd(30)};chg({feliz:12});pushLog(`Você começou a namorar ${n}! ❤️`,'love');} } },
+  { cond:()=>S.idade>=16 && S.parceiro, run:()=>{ if(chance(.3)){chg({feliz:-14});pushLog(`Você e ${S.parceiro.nome} terminaram. 💔`,'bad');S.parceiro=null;}else{chg({feliz:6});S.parceiro.amor=clamp(S.parceiro.amor+5);pushLog(`Você e ${S.parceiro.nome} tiveram um ótimo ano juntos.`,'love');} } },
+  // --- Trabalho/crime ambiente ---
+  { cond:()=>S.idade>=18 && !S.emprego && !S.procurado, run:()=>{ chg({feliz:-5}); pushLog('Você passou o ano desempregado e meio sem rumo.',''); } },
+];
+
+/* ============================================================
+   CARREIRAS ESPECIAIS (evolução por ano)
+   ============================================================ */
+function evoluirCarreira() {
+  const e = S.emprego;
+  if (!e) return;
+
+  if (e.tipo === 'futebol') {
+    // talento depende de habilidade; ganho de fama
+    const perf = S.saude*0.4 + e.nivel*6 + rnd(30);
+    chg({ fama: 4 });
+    if (perf > 70 && e.nivel < 8) {
+      e.nivel++;
+      e.salario = Math.round(e.salario * 1.6);
+      const clubes = ['do time da cidade','de um clube da Série B','de um grande clube nacional','de um clube europeu','de um dos maiores do mundo'];
+      const ci = Math.min(e.nivel-1, clubes.length-1);
+      pushLog(`⚽ Temporada incrível! Você foi contratado ${clubes[ci]}. Novo salário: ${BRL(e.salario)}/ano.`, 'good');
+    } else if (chance(0.12)) {
+      chg({ saude: -25, fama: -5 });
+      pushLog('⚽ Você sofreu uma lesão grave e ficou meses parado.', 'bad');
+    }
+    if (S.idade >= 35 && chance(0.4)) { aposentarEsporte('futebol'); }
+  }
+
+  if (e.tipo === 'f1') {
+    const perf = S.intel*0.3 + S.saude*0.3 + e.nivel*7 + rnd(30);
+    chg({ fama: 5 });
+    if (perf > 75 && e.nivel < 7) {
+      e.nivel++;
+      e.salario = Math.round(e.salario * 1.7);
+      const eq = ['de uma equipe pequena','de uma equipe de meio de grid','de uma equipe de ponta','de uma equipe campeã'];
+      const ci = Math.min(Math.floor(e.nivel/2), eq.length-1);
+      pushLog(`🏎️ Pódios na temporada! Você agora corre ${eq[ci]}. Salário: ${BRL(e.salario)}/ano.`, 'good');
+      if (e.nivel >= 6 && chance(0.4)) pushLog('🏆 VOCÊ FOI CAMPEÃO MUNDIAL DE F1!', 'good');
+    } else if (chance(0.08)) {
+      chg({ saude: -35, fama: -8 });
+      pushLog('🏎️ Você sofreu um acidente sério na pista.', 'bad');
+    }
+    if (S.idade >= 40 && chance(0.4)) { aposentarEsporte('f1'); }
+  }
+
+  if (e.tipo === 'crime') {
+    chg({ reputacao: 5 });
+    // risco de ser pego cresce com reputação
+    const risco = 0.10 + S.reputacao/300;
+    if (chance(risco)) {
+      const anos = 2 + rnd(6);
+      S.preso = anos; S.procurado = false; S.emprego = null;
+      chg({ feliz: -20 });
+      pushLog(`🚔 A polícia te pegou! Você foi condenado a ${anos} anos de prisão.`, 'bad');
+    } else if (chance(0.5)) {
+      const v = 5000 + rnd(50000) + S.reputacao*800;
+      chg({ dinheiro: v, feliz: 5 });
+      pushLog(`💰 Um "trabalho" rendeu ${BRL(v)} esse ano. Mas o risco aumenta...`, 'money');
+    }
+  }
+
+  if (e.tipo === 'app') {
+    // iFood / Uber: ganho variável por esforço, desgasta saúde
+    chg({ saude: -2 });
+    if (chance(0.15)) { chg({saude:-10,dinheiro:-1500}); pushLog('🛵 Você sofreu um acidente de trânsito trabalhando.', 'bad'); }
+  }
+}
+
+function aposentarEsporte(tipo) {
+  const bonus = Math.round(S.fama * 3000 + (S.emprego?S.emprego.salario:0));
+  chg({ dinheiro: bonus, feliz: 8 });
+  pushLog(`🎖️ Você se aposentou ${tipo==='futebol'?'do futebol':'da F1'} como uma lenda! Recebeu ${BRL(bonus)} de bônus de aposentadoria.`, 'good');
+  S.emprego = null;
+}
+
+/* ============================================================
+   MENUS / SHEETS
+   ============================================================ */
+const ov = document.getElementById('ov');
+const sheet = document.getElementById('sheet');
+function openSheet(html) { sheet.innerHTML = html + `<button class="closeb" onclick="closeSheet()">Fechar</button>`; ov.classList.add('show'); }
+function closeSheet() { ov.classList.remove('show'); }
+ov.addEventListener('click', e => { if (e.target === ov) closeSheet(); });
+
+function opt(label, sub, onclick, cls='', disabled=false) {
+  const d = disabled ? 'disabled' : '';
+  const sv = sub ? `<span class="os">${sub}</span>` : '';
+  return `<button class="opt ${cls} ${d}" ${disabled?'':'onclick="'+onclick+'"'}>${label}${sv}</button>`;
+}
+
+function openMenu(which) {
+  if (!S || !S.vivo) return;
+  if (S.preso > 0) { toast('Você está preso. Só resta envelhecer.'); if(which!=='menu') return; }
+  ({ carreira: menuCarreira, atividades: menuAtividades, relacoes: menuRelacoes, menu: menuSistema }[which])();
+}
+
+/* ---------- CARREIRA ---------- */
+function menuCarreira() {
+  if (S.idade < 14) return openSheet(`<h2>💼 Carreira</h2><div class="desc">Você ainda é muito novo pra trabalhar. Volte aos 14+.</div>`);
+  let h = `<h2>💼 Carreira</h2><div class="desc">`;
+  h += S.emprego ? `Atual: <b>${S.emprego.titulo}</b> — ${BRL(S.emprego.salario)}/ano.` : 'Você está sem emprego. Escolha um caminho:';
+  h += `</div>`;
+
+  if (S.emprego) {
+    h += opt('💢 Pedir demissão', 'Largar o emprego atual', 'pedirDemissao()', 'bad');
+  }
+
+  h += `<div class="desc" style="margin-top:6px">⚽ Carreiras dos sonhos</div>`;
+  h += opt('⚽ Tentar ser jogador de futebol', S.idade<=23?'Precisa ser jovem e ter saúde':'Difícil começar velho', 'tentarFutebol()', 'pri', S.idade>26 || S.idade<14);
+  h += opt('🏎️ Tentar ser piloto de F1', S.idade<=25?'Precisa de inteligência e reflexo':'Tarde demais pra começar', 'tentarF1()', 'pri', S.idade>28 || S.idade<16);
+
+  h += `<div class="desc" style="margin-top:6px">🛵 Bicos e apps</div>`;
+  h += opt('🛵 Entregador de iFood', '~R$ 22.000/ano • começa fácil', `pegarEmprego('app','Entregador de iFood',22000)`);
+  h += opt('🚗 Motorista de Uber', '~R$ 30.000/ano • precisa ter 18+', `pegarEmprego('app','Motorista de Uber',30000)`, '', S.idade<18);
+
+  h += `<div class="desc" style="margin-top:6px">👔 Empregos comuns</div>`;
+  const formadoMedio = ['formado-medio','faculdade','formado'].includes(S.estudo);
+  h += opt('🧹 Faxineiro', 'R$ 18.000/ano', `pegarEmprego('comum','Faxineiro',18000)`);
+  h += opt('🛒 Operador de caixa', 'R$ 24.000/ano', `pegarEmprego('comum','Operador de caixa',24000)`, '', S.idade<16);
+  h += opt('👷 Pedreiro', 'R$ 32.000/ano', `pegarEmprego('comum','Pedreiro',32000)`, '', S.idade<18);
+  h += opt('👮 Policial', 'R$ 60.000/ano • precisa ensino médio', `pegarEmprego('comum','Policial',60000)`, '', !formadoMedio);
+  h += opt('💻 Programador', 'R$ 90.000/ano • precisa faculdade', `pegarEmprego('comum','Programador',90000)`, '', S.estudo!=='formado');
+  h += opt('⚕️ Médico', 'R$ 180.000/ano • precisa faculdade', `pegarEmprego('comum','Médico',180000)`, '', S.estudo!=='formado');
+
+  if (S.idade >= 18 && S.estudo==='formado-medio') {
+    h += `<div class="desc" style="margin-top:6px">🎓 Estudo</div>`;
+    h += opt('🎓 Entrar na faculdade', 'Leva 4 anos, mas abre portas', 'entrarFaculdade()');
+  }
+
+  h += `<div class="desc" style="margin-top:6px">🕶️ O lado sombrio</div>`;
+  h += opt('🔫 Entrar pra vida do crime', 'Muito dinheiro, mas risco de cadeia', 'entrarCrime()', 'bad', S.idade<16);
+
+  openSheet(h);
+}
+
+function pegarEmprego(tipo, titulo, salBase) {
+  const sal = Math.round(salBase * (0.85 + S.intel/300));
+  S.emprego = { tipo, titulo, salario: sal, nivel: 1 };
+  chg({ feliz: 5 });
+  pushLog(`Você conseguiu um emprego como ${titulo}! Salário: ${BRL(sal)}/ano.`, 'good');
+  closeSheet(); save(); renderAll();
+}
+function pedirDemissao() { pushLog(`Você pediu demissão de ${S.emprego.titulo}.`, ''); S.emprego=null; chg({feliz:3}); closeSheet(); save(); renderAll(); }
+
+function tentarFutebol() {
+  closeSheet();
+  const talento = S.saude*0.5 + S.feliz*0.1 + rnd(45);
+  if (talento > 55 || chance(0.25)) {
+    S.emprego = { tipo:'futebol', titulo:'Jogador de futebol', salario: 35000, nivel:1 };
+    chg({ feliz: 15, fama: 10 });
+    pushLog('⚽ Você passou na peneira e assinou com um time! O sonho começou.', 'good');
+  } else {
+    chg({ feliz: -8 });
+    pushLog('⚽ Você não passou na peneira dessa vez. Treine e tente de novo.', 'bad');
+  }
+  save(); renderAll();
+}
+function tentarF1() {
+  closeSheet();
+  const talento = S.intel*0.4 + S.saude*0.3 + rnd(40);
+  const grana = S.dinheiro > 50000 || S.classe==='rica';
+  if ((talento > 60 && grana) || chance(0.15)) {
+    S.emprego = { tipo:'f1', titulo:'Piloto de F1', salario: 80000, nivel:1 };
+    chg({ feliz: 15, fama: 12, dinheiro: grana?-40000:0 });
+    pushLog('🏎️ Depois de anos no kart, você chegou à Fórmula 1! ' + (grana?'(Investiu pesado na carreira.)':''), 'good');
+  } else {
+    chg({ feliz: -8 });
+    pushLog('🏎️ O automobilismo é caro e competitivo. Você não conseguiu uma vaga ainda.', 'bad');
+  }
+  save(); renderAll();
+}
+function entrarFaculdade() {
+  if (S.dinheiro < 0) return toast('Sem grana pra faculdade agora.');
+  S.estudo = 'faculdade'; S.emprego = null;
+  pushLog('🎓 Você entrou na faculdade! Vai levar 4 anos.', 'good');
+  closeSheet(); save(); renderAll();
+}
+function entrarCrime() {
+  closeSheet();
+  S.emprego = { tipo:'crime', titulo:'Vida do crime', salario: 0, nivel:1 };
+  S.procurado = false;
+  chg({ feliz: 2, reputacao: 8 });
+  pushLog('🔫 Você entrou pro mundo do crime. Dinheiro fácil... enquanto a polícia não chega.', 'bad');
+  save(); renderAll();
+}
+
+/* ---------- ATIVIDADES ---------- */
+function menuAtividades() {
+  let h = `<h2>🎯 Atividades</h2><div class="desc">Como você quer passar o tempo?</div>`;
+  h += opt('🏋️ Academia', '+Saúde +Aparência', `fazerAtiv('gym')`);
+  h += opt('📚 Estudar por conta', '+Inteligência', `fazerAtiv('estudar')`);
+  h += opt('🎉 Sair pra festa', '+Felicidade, -Saúde', `fazerAtiv('festa')`);
+  h += opt('🧘 Meditar', '+Felicidade +Saúde', `fazerAtiv('meditar')`);
+  h += opt('💅 Cuidar da aparência', '+Aparência (custa R$500)', `fazerAtiv('visual')`, '', S.dinheiro<500);
+  h += opt('🏥 Ir ao médico', 'Recupera saúde (custa R$800)', `fazerAtiv('medico')`, '', S.dinheiro<800);
+  h += opt('🎰 Apostar no cassino', 'Pode ganhar ou perder tudo (R$1000)', `fazerAtiv('aposta')`, '', S.dinheiro<1000 || S.idade<18);
+  openSheet(h);
+}
+function fazerAtiv(a) {
+  closeSheet();
+  switch(a) {
+    case 'gym': chg({saude:6,aparencia:4,feliz:-1}); pushLog('Você treinou pesado na academia. 💪',''); break;
+    case 'estudar': chg({intel:6,feliz:-2}); pushLog('Você estudou bastante por conta própria. 📚',''); break;
+    case 'festa': chg({feliz:12,saude:-6}); pushLog('Você foi numa festa e se divertiu muito! 🎉',''); break;
+    case 'meditar': chg({feliz:7,saude:3}); pushLog('Você meditou e relaxou a mente. 🧘',''); break;
+    case 'visual': chg({aparencia:10,feliz:3,dinheiro:-500}); pushLog('Novo visual, novo você. ✨',''); break;
+    case 'medico': chg({saude:20,dinheiro:-800}); pushLog('O médico cuidou da sua saúde. 🏥','good'); break;
+    case 'aposta': {
+      chg({dinheiro:-1000});
+      if (chance(0.42)) { const g=2000+rnd(8000); chg({dinheiro:g,feliz:10}); pushLog(`🎰 Você ganhou ${BRL(g)} no cassino!`,'money'); }
+      else { chg({feliz:-8}); pushLog('🎰 Você perdeu os R$1000 no cassino. A banca sempre vence.','bad'); }
+      break;
+    }
+  }
+  // atividade "gasta" um pouco a saúde geral? não, mantemos leve
+  save(); renderAll();
+}
+
+/* ---------- RELAÇÕES ---------- */
+function menuRelacoes() {
+  let h = `<h2>❤️ Relações</h2>`;
+  if (S.parceiro) {
+    h += `<div class="desc">Você namora <b>${S.parceiro.nome}</b> (amor: ${Math.round(S.parceiro.amor)}%).</div>`;
+    h += opt('💐 Fazer algo especial', '+Amor +Felicidade (R$300)', `relacao('presente')`, '', S.dinheiro<300);
+    h += opt('💍 Pedir em casamento', 'Se o amor for alto', `relacao('casar')`, '', S.parceiro.amor<60 || S.idade<18);
+    h += opt('💔 Terminar', 'Fim do relacionamento', `relacao('terminar')`, 'bad');
+  } else {
+    h += `<div class="desc">Você está solteir${S.sexo==='M'?'o':'a'}.</div>`;
+    h += opt('💘 Procurar um par', 'Tentar arrumar alguém', `relacao('procurar')`, '', S.idade<14);
+  }
+  openSheet(h);
+}
+function relacao(a) {
+  closeSheet();
+  switch(a) {
+    case 'procurar':
+      if (chance(0.4 + S.aparencia/250)) { const n=(S.sexo==='M'?pick(NOMES_F):pick(NOMES_M)); S.parceiro={nome:n,amor:45+rnd(35)}; chg({feliz:12}); pushLog(`Você conheceu ${n} e começaram a namorar! ❤️`,'love'); }
+      else { chg({feliz:-4}); pushLog('Você tentou, mas não rolou dessa vez.',''); }
+      break;
+    case 'presente': S.parceiro.amor=clamp(S.parceiro.amor+12); chg({feliz:6,dinheiro:-300}); pushLog(`Você surpreendeu ${S.parceiro.nome}. O amor cresceu! 💐`,'love'); break;
+    case 'casar': S.parceiro.amor=clamp(S.parceiro.amor+10); chg({feliz:18}); pushLog(`💍 ${S.parceiro.nome} disse SIM! Vocês se casaram! 🎊`,'love'); S.parceiro.casado=true; break;
+    case 'terminar': chg({feliz:-8}); pushLog(`Você terminou com ${S.parceiro.nome}.`,'bad'); S.parceiro=null; break;
+  }
+  save(); renderAll();
+}
+
+/* ---------- MENU SISTEMA ---------- */
+function menuSistema() {
+  let h = `<h2>⚙️ Menu</h2><div class="desc">${S.nome} • ${S.idade} anos • ${BRL(S.dinheiro)}</div>`;
+  h += opt('🔄 Reiniciar (nova vida)', 'Apaga esta vida e começa outra', 'reiniciar()', 'bad');
+  h += opt('ℹ️ Sobre o jogo', '', 'sobre()');
+  openSheet(h);
+}
+function reiniciar() { if (confirm('Começar uma vida nova? A atual será perdida.')) { closeSheet(); novaVida(); } }
+function sobre() { openSheet(`<h2>ℹ️ VIDA</h2><div class="desc">Simulador de vida feito pra você. Envelheça um ano de cada vez, tome decisões e veja no que sua vida se transforma: craque de futebol, piloto de F1, entregador, motorista, ou foragido da lei.<br><br>Seu progresso salva sozinho neste navegador. Divirta-se! 🎮</div>`); }
+
+/* ---------- MORTE ---------- */
+function sheetMorte() {
+  openSheet(`<h2>⚰️ Fim da vida</h2><div class="desc">${S.nome} viveu ${S.idade} anos.<br><br>Patrimônio final: <b>${BRL(S.dinheiro)}</b></div>` +
+    opt('🍼 Começar nova vida', '', 'novaVida()', 'pri'));
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+let toastT;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+/* ============================================================
+   SAVE / LOAD
+   ============================================================ */
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e){} }
+function load() { try { const r=localStorage.getItem(SAVE_KEY); return r?JSON.parse(r):null; } catch(e){ return null; } }
+
+function renderStart(show) {
+  document.getElementById('start').style.display = show ? 'flex' : 'none';
+}
+
+/* ============================================================
+   INICIALIZAÇÃO
+   ============================================================ */
+document.getElementById('btnNew').addEventListener('click', novaVida);
+document.getElementById('btnContinue').addEventListener('click', () => { renderStart(false); renderAll(); });
+document.getElementById('btnAge').addEventListener('click', () => { closeSheet(); envelhecer(); });
+document.querySelectorAll('.act[data-menu]').forEach(b => b.addEventListener('click', () => openMenu(b.dataset.menu)));
+
+(function init(){
+  const saved = load();
+  if (saved && saved.nome) {
+    S = saved;
+    if (S.vivo) document.getElementById('btnContinue').style.display = 'block';
+    renderStart(true);
+  } else {
+    renderStart(true);
+  }
+})();
+</script>
+</body>
+</html>
