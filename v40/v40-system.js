@@ -12,7 +12,7 @@
   V40.BUILD = BUILD;
   const MODE = window.V40_MODE || 'beta';
   V40.MODE = MODE;
-  V40.VERSION_LABEL = MODE === 'beta' ? 'v40.8.29 beta' : 'v40.8.29';
+  V40.VERSION_LABEL = MODE === 'beta' ? 'v40.8.30 beta' : 'v40.8.30';
 
   // =================== APARÊNCIA ===================
   let mql = null;
@@ -215,6 +215,7 @@
 
   // =================== AJUDA E NOVIDADES ===================
   const NEWS = [
+    ['🚀', 'v40.8.30 — o pacotão', 'Cronograma: ⏪ adiar / ⏩ adiantar, folga e dia lento tocando no calendário, 🐢 semana lenta, ⏭ pular por enquanto, 📝 só resumo, contagem regressiva, 📜 mudanças. Lista: onde parei, tempo restante, meta da semana, ranking das notas, pular episódios, crossovers, 🎟 cinema, 📓 diário, 💊 cápsula do tempo, 🔗 ligar listas. Telas: você × internet, retrospectiva, mapa de crossovers, onde assistir, PDF, atalhos. Futebol: cartões, substituições, pênaltis, notas dos jogadores, craque do jogo, estádio e clima, estatísticas, minuto a minuto, 8× e próximo gol; Artilharia com Geral, Bola e Luva de Ouro, recordes, ranking geral, confronto direto, galeria; 🏟 Copas extras (Vilões, Heróis, Franquias, Desafio do Rei…); 27 conquistas; 🎮 Diversão: bolão, modo técnico, pergunta do dia, card FIFA, Hall da Fama, álbum, moedas e temas, "E se…?".'],
     ['🌌', 'v40.5 — Liga do Multiverso', 'Todos contra todos (você escolhe cada jogo, 3/1/0), cada temporada é um time, clássicos com arte, 1 rodada por dia, narração dos jogos, confronto direto e jogo extra pelo título, aba 📊 Números.'],
     ['♾️', 'v40.5 — Copa do Infinito', 'Vagas crescem com a Liga (8 até 51 times, +1 por time, até 32 com fase de grupos), galeria das Manoplas e troféus novos da Liga.'],
     ['🏠', 'v40.5 — Início e lista', 'Rodada do dia, próximas estreias com pôster, maratona do fim de semana, retrospectiva do mês, onde assistir na linha, aviso das cenas pós-créditos.'],

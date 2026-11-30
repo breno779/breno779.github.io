@@ -789,3 +789,16 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 .v40-l4row.rebaixa{background:rgba(229,115,115,.12)}
 .v40-fut-today{display:block;width:100%;text-align:left;margin:8px 0;padding:8px 12px;border-radius:10px;font-size:.85rem}
 .v40-bar .bt{display:flex}
+
+/* ===== v40.8.30 — diversão ===== */
+.v40-fun-card{margin:10px 0}
+.v40-pod{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px}
+.v40-album{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.v40-stk{display:flex;flex-direction:column;align-items:center;justify-content:center;height:72px;border-radius:8px;color:#fff;font-weight:800;font-size:1.1rem;text-align:center;padding:2px;overflow:hidden}
+.v40-stk small{font-size:.5rem;font-weight:500;line-height:1.1;margin-top:2px}
+.v40-stk.lock{background:rgba(255,255,255,.06);color:rgba(255,255,255,.35)}
+.v40-quiz-opt.ok{background:#2e7d32;color:#fff}
+.v40-quiz-opt.bad{background:#c62828;color:#fff}
+.v40-tk{display:inline-block;width:48%;font-size:.8rem;margin:2px 0}
+.v40-draw-in{animation:v40drawin .4s ease}
+@keyframes v40drawin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}

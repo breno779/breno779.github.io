@@ -66,6 +66,6 @@ A v40.8.30 é a versão final com tudo. Até lá, uma fase por versão. Tudo val
 - [x] 42 Conquistas novas
 
 ## v40.8.30 — extras e final
-- [ ] 46 Bolão · 47 modo técnico · 48 pergunta do dia · 49 card estilo FIFA · 50 Hall da Fama
-- [ ] 95 Personagem do dia · 96 desafio semanal · 97 álbum · 98 moedas · 99 temas · 100 "E se…?" do cronograma
-- [ ] Revisão geral, testes nas 2 listas
+- [x] 46 Bolão · 47 modo técnico · 48 pergunta do dia · 49 card estilo FIFA · 50 Hall da Fama
+- [x] 95 Personagem do dia · 96 desafio semanal · 97 álbum · 98 moedas · 99 temas · 100 "E se…?" do cronograma
+- [x] Revisão geral, testes nas 2 listas
