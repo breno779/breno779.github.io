@@ -754,3 +754,12 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 .v40-cal-leg.slow{box-shadow:inset 0 -3px 0 #81c784}
 .v40-cal-leg.final{box-shadow:inset 0 0 0 2px #e8b84a}
 .v40-tag.resumo{background:rgba(129,199,132,.18)}
+
+/* ===== v40.8.25 — lista ===== */
+.v40-lista-card{margin:10px 0}
+.v40-wg{display:flex;align-items:center;width:100%;padding:8px 10px;border-radius:10px;font-size:.85rem}
+.v40-wg .v40-today-bar{height:8px;position:relative}
+.v40-cx{font-size:.8rem;margin:6px 0;padding:6px 8px;border-radius:8px;background:rgba(232,184,74,.08)}
+.v40-cx button{font-size:.72rem;padding:2px 8px;margin-left:4px}
+.v40-tag.cinema{background:rgba(232,184,74,.2)}
+.item.v40-flash{box-shadow:0 0 0 3px #e8b84a;transition:box-shadow .3s}

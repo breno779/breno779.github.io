@@ -20,9 +20,10 @@
   const epsOf = it => extractEpsCount(it.text) || 1;
   function epState(it) {
     const n = epsOf(it);
-    if (it.done) return new Array(n).fill(true);
+    const sk = Array.isArray(it.epSkip) ? it.epSkip : [];   // ⏭ pulados não jogam
+    if (it.done) return Array.from({ length: n }, (_, i) => !sk[i]);
     const d = Array.isArray(it.epDone) ? it.epDone : [];
-    return Array.from({ length: n }, (_, i) => !!d[i]);
+    return Array.from({ length: n }, (_, i) => !!d[i] && !sk[i]);
   }
   function snapAll() {
     const m = {};

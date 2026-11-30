@@ -18,19 +18,19 @@ A v40.8.30 é a versão final com tudo. Até lá, uma fase por versão. Tudo val
 - [x] 92 Histórico de mudanças do cronograma
 
 ## v40.8.25 — lista
-- [ ] 81 Onde parei
-- [ ] 82 Tempo restante real
-- [ ] 83 Meta semanal
-- [ ] 84 Ranking das suas notas
-- [ ] 85 Nota média por personagem
-- [ ] 87 Sugestão de episódios pra pular
-- [ ] 88 Avisos de crossover
-- [ ] 90 Visto no cinema 🎟
-- [ ] 91 Diário de visualização
-- [ ] 148 Ver por lançamento ou por cronologia
-- [ ] 154 Ligação entre listas (marcar numa, marca na outra — opcional)
-- [ ] 157 Lista "rever um dia"
-- [ ] 170 Cápsula do tempo
+- [x] 81 Onde parei
+- [x] 82 Tempo restante real
+- [x] 83 Meta semanal
+- [x] 84 Ranking das suas notas
+- [x] 85 Nota média por personagem
+- [x] 87 Sugestão de episódios pra pular
+- [x] 88 Avisos de crossover
+- [x] 90 Visto no cinema 🎟
+- [x] 91 Diário de visualização
+- [x] 148 Ver por lançamento ou por cronologia
+- [x] 154 Ligação entre listas (marcar numa, marca na outra — opcional)
+- [x] 157 Lista "rever um dia"
+- [x] 170 Cápsula do tempo
 
 ## v40.8.26 — telas e dados
 - [ ] 36 Lembrete diário (melhorar o que já existe)
