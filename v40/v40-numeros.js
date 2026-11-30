@@ -219,7 +219,7 @@
     const r = home0.apply(this, arguments);
     try {
       const box = document.getElementById('v40Home');
-      if (box && !box.querySelector('.v40-fut-today') && V40.ligaDaily) {
+      if (box && !box.querySelector('.v40-fut-today') && !box.querySelector('#v40HomeLiga') && V40.ligaDaily) {
         const d = V40.ligaDaily(V40.ligaTeams());
         if (d && (d.left > 0 || d.minLeft > 0)) {
           const html = `<button class="v40-fut-today" id="v40HomeFutToday">⚽ Liga hoje: <b>${d.minLeft > 0 ? `faltam ${d.minLeft} jogo(s) obrigatório(s)` : `pode jogar mais ${d.left}`}</b> ›</button>`;

@@ -396,7 +396,7 @@
     simAt = Date.now();
     return simC;
   }
-  function simsSet(all) { simsSet(all); simC = all; simAt = Date.now(); V40.futSimsVer++; statsMemo.clear(); }
+  function simsSet(all) { localStorage.setItem(SIMK, JSON.stringify(all)); simC = all; simAt = Date.now(); V40.futSimsVer++; statsMemo.clear(); }
   V40.futSimsAll = simsGet;
   const statsMemo = new Map();
   V40.futStore = function (id, s, a, b) {

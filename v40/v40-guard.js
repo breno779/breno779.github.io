@@ -75,7 +75,20 @@
   window.save = function () {
     let prevRaw = null, prev = null;
     try { prevRaw = localStorage.getItem(STORAGE_KEY); prev = prevRaw ? counts(JSON.parse(prevRaw).items) : null; } catch (e) {}
-    const r = origSave.apply(this, arguments);
+    let before = null; try { before = localStorage.getItem('ucm-last-saved'); } catch (e) {}
+    let r = origSave.apply(this, arguments);
+    // v40.8.38: se o aparelho encheu, a lista NÃO salva (antes isso passava calado). Libera espaço e tenta de novo.
+    try {
+      const after = localStorage.getItem('ucm-last-saved');
+      if (after === before) {
+        const K = 'v40fut-sims-' + LIST;
+        try { const all = JSON.parse(localStorage.getItem(K) || '{}'); const ks = Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0)); if (ks.length > 600) { ks.slice(600).forEach(k => delete all[k]); localStorage.setItem(K, JSON.stringify(all)); } } catch (e) {}
+        try { Object.keys(localStorage).filter(k => /^v40-snap-\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(0, -3).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+        r = origSave.apply(this, arguments);
+        if (localStorage.getItem('ucm-last-saved') === before) V40.toast && V40.toast('⚠️ O aparelho está sem espaço e a lista não foi salva! Apague dados do navegador de outros sites ou me avise.');
+        else V40.toast && V40.toast('🧹 O aparelho estava cheio: apaguei jogos simulados antigos e cópias velhas pra conseguir salvar.');
+      }
+    } catch (e) {}
     try {
       const now = counts(items);
       const src = who();

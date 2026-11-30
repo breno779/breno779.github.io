@@ -242,6 +242,20 @@
     if (n && !dry) { try { localStorage.setItem(ok, JSON.stringify(other)); } catch (e) {} }
     return n;
   }
+  // v40.8.38: as 2 listas ficam abertas ao mesmo tempo (abas do app). Quando a outra escreve aqui,
+  // junto na memória — senão o próximo salvamento desta apagaria o que veio de lá.
+  window.addEventListener('storage', ev => {
+    try {
+      if (!V40.linkOn() || ev.key !== STORAGE_KEY || !ev.newValue) return;
+      const d = JSON.parse(ev.newValue); if (!d || !Array.isArray(d.items)) return;
+      const by = {}; d.items.forEach(x => { if (x.key) by[x.key] = x; });
+      let ch = 0;
+      items.forEach(it => { const x = by[it.key]; if (!x) return;
+        if (x.done && !it.done) { it.done = true; it.completedAt = it.completedAt || x.completedAt; ch++; }
+        if (Array.isArray(x.epDone)) { it.epDone = it.epDone || []; x.epDone.forEach((v, e) => { if (v && !it.epDone[e]) { it.epDone[e] = true; ch++; } }); } });
+      if (ch) render();
+    } catch (e) {}
+  });
   const save0 = window.save;
   window.save = function () {
     const r = save0.apply(this, arguments);

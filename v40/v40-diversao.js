@@ -26,7 +26,7 @@
     if (coinCache && Date.now() - coinAt < 30000) return Object.assign({}, coinCache, { spent: V40.get('coins-spent', 0), have: Math.max(0, coinCache.earned - V40.get('coins-spent', 0)) });
     const act = V40.activityByDay ? V40.activityByDay() : {};
     let eps = 0, titles = 0; Object.values(act).forEach(x => { eps += x.eps || 0; titles += x.titles || 0; });
-    const ach = (() => { try { return ACHIEVEMENTS.filter(a => { try { return a.test(V40.today(), V40.today(), items); } catch (e) { return false; } }).length; } catch (e) { return 0; } })();
+    const ach = (() => { try { return ACHIEVEMENTS.filter(a => { try { return a.test(items.filter(i => i.done).length, items.length, items); } catch (e) { return false; } }).length; } catch (e) { return 0; } })();
     const bonus = V40.get('coins-bonus', 0);
     const earned = eps + titles * 5 + Math.floor(sims().length / 5) + ach * 10 + bonus;
     const spent = V40.get('coins-spent', 0);
