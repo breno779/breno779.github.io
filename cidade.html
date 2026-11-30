@@ -33,6 +33,9 @@
   /* ===== Prompt de interação ===== */
   #prompt{position:absolute;left:50%;bottom:160px;transform:translateX(-50%);background:rgba(21,20,27,.85);border:1px solid var(--gold);border-radius:14px;padding:10px 18px;font-weight:700;font-size:.92rem;display:none;text-align:center;pointer-events:none;max-width:85%;}
   #prompt b{color:var(--gold);}
+  #mission{position:absolute;top:calc(env(safe-area-inset-top,0) + 70px);left:12px;background:rgba(21,20,27,.75);border:1px solid var(--gold);border-radius:12px;padding:7px 12px;font-weight:700;font-size:.78rem;max-width:62%;display:none;backdrop-filter:blur(4px);}
+  #mission b{color:var(--gold);}
+  #mapc{width:100%;max-width:300px;display:block;margin:6px auto 2px;border-radius:12px;border:1px solid var(--line);background:#20242b;}
 
   /* ===== Controles mobile ===== */
   #joy{position:absolute;left:0;bottom:0;width:45%;height:46%;pointer-events:auto;}
@@ -115,6 +118,7 @@
     </div>
   </div>
   <div id="prompt"></div>
+  <div id="mission"></div>
 
   <div id="joy"><div id="joyBase"><div id="joyKnob" style="left:32px;top:32px"></div></div></div>
   <div id="look"></div>
@@ -174,6 +178,13 @@ const UP = new THREE.Vector3(0,1,0);
 const input = { fwd:0, strafe:0, run:false };
 let yaw = Math.PI, pitch = 0.35; // câmera
 
+/* missão ativa e ciclo dia/noite */
+let mission=null;              // {type,x,z,pay,label,emo,marker,ring}
+let dayClock=0.32;             // 0=meia-noite, 0.5=meio-dia
+const DAY_PERIOD=160;          // segundos por dia completo
+let hemiLight, sunLight;
+const SKY_DAY=new THREE.Color(0x9ec9e8), SKY_NIGHT=new THREE.Color(0x0a1326), SKY_DUSK=new THREE.Color(0xe08a4a);
+
 function initThree(){
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9ec9e8);
@@ -185,11 +196,11 @@ function initThree(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.setSize(innerWidth, innerHeight);
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x556677, 0.95);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffffff, 0.75);
-  sun.position.set(60,100,40);
-  scene.add(sun);
+  hemiLight = new THREE.HemisphereLight(0xffffff, 0x556677, 0.95);
+  scene.add(hemiLight);
+  sunLight = new THREE.DirectionalLight(0xffffff, 0.75);
+  sunLight.position.set(60,100,40);
+  scene.add(sunLight);
 
   clock = new THREE.Clock();
   addEventListener('resize', onResize);
@@ -235,6 +246,8 @@ const SHOP_BLOCKS = {
   '2,4':{type:'barbearia',emo:'💈',label:'Barbearia',color:0xffffff},
   '3,4':{type:'trabalho',emo:'💼',label:'Trabalho',color:0xd9a441},
 };
+const HOME_KEY = '1,3';          // lote reservado para a casa do jogador
+let homeCenter=null, houseMesh=null;
 
 function makeBlock(gx,gz,cx,cz){
   const key = gx+','+gz;
@@ -245,6 +258,15 @@ function makeBlock(gx,gz,cx,cz){
   if(SHOP_BLOCKS[key]){
     const s = SHOP_BLOCKS[key];
     makeShopBuilding(cx,cz,s);
+    return;
+  }
+  if(key===HOME_KEY){
+    const grass=new THREE.Mesh(new THREE.PlaneGeometry(BLOCK-8,BLOCK-8),mat(0x5a8f45));
+    grass.rotation.x=-Math.PI/2; grass.position.set(cx,0.02,cz); scene.add(grass);
+    homeCenter={x:cx,z:cz};
+    const spr=makeLabelSprite(game.house?'🏠':'🏗️'); spr.position.set(cx,16,cz); spr.scale.set(9,9,1); scene.add(spr);
+    homeCenter.sprite=spr;
+    if(game.house) buildHouse();
     return;
   }
   // parque aleatório
@@ -292,12 +314,108 @@ function makeShopBuilding(cx,cz,s){
   zc.rotation.x=-Math.PI/2; zc.position.set(cx,0.05,cz+d/2+6); scene.add(zc);
 }
 
+function buildHouse(){
+  if(!homeCenter || houseMesh) return;
+  const {x,z}=homeCenter;
+  const g=new THREE.Group();
+  const base=new THREE.Mesh(new THREE.BoxGeometry(18,8,18),mat(0xd8c49a)); base.position.y=4; g.add(base);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(14.5,6,4),mat(0x8f4b3a)); roof.position.y=11; roof.rotation.y=Math.PI/4; g.add(roof);
+  const door=new THREE.Mesh(new THREE.BoxGeometry(3,5,0.4),mat(0x5a3a1f)); door.position.set(0,2.5,9.05); g.add(door);
+  const win1=new THREE.Mesh(new THREE.BoxGeometry(3,3,0.3),new THREE.MeshBasicMaterial({color:0x9fd0ff})); win1.position.set(-5.5,4.5,9.05); g.add(win1);
+  const win2=win1.clone(); win2.position.x=5.5; g.add(win2);
+  g.position.set(x,0,z); scene.add(g); houseMesh=g;
+  world.boxes.push({x0:x-9,x1:x+9,z0:z-9,z1:z+9});
+  zones.push({x, z:z+13, r:6, type:'casa', label:'Sua Casa', emo:'🏠'});
+  const zc=new THREE.Mesh(new THREE.CircleGeometry(6,24),new THREE.MeshBasicMaterial({color:0x4caf6a,transparent:true,opacity:0.35}));
+  zc.rotation.x=-Math.PI/2; zc.position.set(x,0.05,z+13); scene.add(zc);
+  if(homeCenter.sprite) homeCenter.sprite.material.map=makeLabelSprite('🏠').material.map;
+}
+
 function makeTree(x,z){
   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.7,4,6),mat(0x6b4a2f));
   trunk.position.set(x,2,z); scene.add(trunk);
   const leaf=new THREE.Mesh(new THREE.SphereGeometry(3,8,6),mat(0x3f7a33));
   leaf.position.set(x,6,z); scene.add(leaf);
   world.boxes.push({x0:x-1.2,x1:x+1.2,z0:z-1.2,z1:z+1.2});
+}
+
+/* ============================ PEDESTRES (NPCs) ============================ */
+let npcs=[], traffic=[];
+const PED_SHIRTS=[0xb6332c,0x4a90d9,0x4caf6a,0xd9a441,0x9b59b6,0xecf0f1,0x2c3e50,0xd9609a,0xe67e22,0x16a085];
+const PED_HAIRS=[0x2b1d14,0x3a2a18,0x111111,0xe3c565,0x7a5230,0x8a8a8a];
+const PED_DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+
+function makePedestrian(x,z){
+  const g=new THREE.Group();
+  const skin=pick(SKINS), shirt=pick(PED_SHIRTS), hairc=pick(PED_HAIRS);
+  const legs=new THREE.Mesh(new THREE.BoxGeometry(1.0,1.4,0.7),mat(0x2c3e50)); legs.position.y=0.7; g.add(legs);
+  const torso=new THREE.Mesh(new THREE.BoxGeometry(1.3,1.5,0.8),mat(shirt)); torso.position.y=2.15; g.add(torso);
+  const head=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.95,0.95),mat(skin)); head.position.y=3.35; g.add(head);
+  const hair=new THREE.Mesh(new THREE.BoxGeometry(1.02,0.32,1.02),mat(hairc)); hair.position.y=3.85; g.add(hair);
+  g.position.set(x,0,z); scene.add(g);
+  const d=pick(PED_DIRS);
+  return {g, dx:d[0], dz:d[1], speed:2+Math.random()*2.2, timer:1.5+Math.random()*3, bob:Math.random()*6};
+}
+function spawnNPCs(n){
+  let placed=0, tries=0;
+  while(placed<n && tries<n*25){
+    tries++;
+    const x=(Math.random()-0.5)*(GRID*STEP-24);
+    const z=(Math.random()-0.5)*(GRID*STEP-24);
+    if(blocked(x,z,1.6)) continue;
+    npcs.push(makePedestrian(x,z)); placed++;
+  }
+}
+function updateNPCs(dt){
+  for(const n of npcs){
+    n.timer-=dt; n.bob+=dt*7;
+    const nx=n.g.position.x+n.dx*n.speed*dt;
+    const nz=n.g.position.z+n.dz*n.speed*dt;
+    let moved=false;
+    if(!blocked(nx,nz,1.3)){ n.g.position.x=nx; n.g.position.z=nz; moved=true; }
+    if(!moved || n.timer<=0){
+      const d=pick(PED_DIRS); n.dx=d[0]; n.dz=d[1]; n.timer=1.5+Math.random()*3.5;
+    }
+    n.g.rotation.y=Math.atan2(n.dx,n.dz);
+    n.g.position.y=Math.abs(Math.sin(n.bob))*0.13; // "passinho"
+  }
+}
+
+/* ============================ TRÂNSITO (carros na rua) ============================ */
+const TRAFFIC_COLORS=[0xb6332c,0x4a90d9,0xffffff,0x2c3e50,0xd9a441,0x1a1a22,0x4caf6a,0xe67e22,0x9b59b6];
+function makeTrafficCar(color){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.1,6.4),mat(color)); body.position.y=0.9; g.add(body);
+  const cab=new THREE.Mesh(new THREE.BoxGeometry(2.8,1.0,3.0),mat(0x1c1c28)); cab.position.set(0,1.8,-0.2); g.add(cab);
+  const wg=new THREE.CylinderGeometry(0.6,0.6,0.5,8);
+  [[-1.5,2.0],[1.5,2.0],[-1.5,-2.0],[1.5,-2.0]].forEach(([wx,wz])=>{ const w=new THREE.Mesh(wg,mat(0x111111)); w.rotation.z=Math.PI/2; w.position.set(wx,0.6,wz); g.add(w); });
+  const hl=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.3,0.15),new THREE.MeshBasicMaterial({color:0xfff2b0})); hl.position.set(0,1.0,3.2); g.add(hl);
+  scene.add(g); return g;
+}
+function roadCoord(i){ return -HALF + i*STEP; }
+function spawnTraffic(n){
+  const limit=HALF+18;
+  for(let k=0;k<n;k++){
+    const axis = Math.random()<0.5?'x':'z';
+    const i = 1+rnd(GRID-1);                 // evita as bordas do mapa
+    const roadC = roadCoord(i);
+    const sign = Math.random()<0.5?1:-1;
+    const lane = sign>0?2.6:-2.6;            // mão de direção (lados opostos)
+    const along = (Math.random()-0.5)*2*limit;
+    traffic.push({mesh:makeTrafficCar(pick(TRAFFIC_COLORS)), axis, roadC, lane, sign, speed:13+Math.random()*12, along, limit});
+  }
+}
+function updateTraffic(dt){
+  for(const t of traffic){
+    t.along += t.sign*t.speed*dt;
+    if(t.along>t.limit) t.along=-t.limit;
+    else if(t.along<-t.limit) t.along=t.limit;
+    let x,z,heading;
+    if(t.axis==='z'){ x=t.roadC+t.lane; z=t.along; heading=t.sign>0?0:Math.PI; }
+    else { x=t.along; z=t.roadC+t.lane; heading=t.sign>0?Math.PI/2:-Math.PI/2; }
+    t.mesh.position.set(x,0,z);
+    t.mesh.rotation.y=heading;
+  }
 }
 
 function makeLabelSprite(txt){
@@ -516,7 +634,8 @@ function priceBtn(owned,afford,onclick,price){
 }
 
 function openShop(type){
-  if(type==='trabalho') return doWork();
+  if(type==='trabalho') return openJobs();
+  if(type==='casa') return openHome();
   let h='';
   if(type==='concessionaria'){
     h=`<h2>🚗 Concessionária</h2><div class="desc">Compre seu carro e dirija pela cidade. Chegue perto dele e aperte AÇÃO pra entrar.</div>`;
@@ -564,19 +683,27 @@ window.openShop=openShop;
 function spend(v){ if(game.money<v){ toast('Dinheiro insuficiente!'); return false;} game.money-=v; updateHUD(); save(); return true; }
 
 window.buyCar=i=>{ const c=CARS[i]; if(game.car&&game.car.name===c.name)return; if(!spend(c.price))return; game.car={...c}; carState.color=c.color; carState.x=player.pos.x+ (inCar?0:5); carState.z=player.pos.z; carState.heading=0; buildCar(); toast('🚗 '+c.name+' comprado! Ele está perto de você.'); save(); openShop('concessionaria'); };
-window.buyHouse=i=>{ const c=HOUSES[i]; if(game.house&&game.house.name===c.name)return; if(!spend(c.price))return; game.house={...c}; toast('🏠 '+c.name+' é sua agora!'); save(); openShop('imobiliaria'); };
+window.buyHouse=i=>{ const c=HOUSES[i]; if(game.house&&game.house.name===c.name)return; if(!spend(c.price))return; const first=!game.house; game.house={...c}; if(first) buildHouse(); toast('🏠 '+c.name+' é sua agora! Ela está no seu lote 🏠'); save(); openShop('imobiliaria'); };
 window.buyPhone=i=>{ const c=PHONES[i]; if(game.phone&&game.phone.name===c.name)return; if(!spend(c.price))return; game.phone={...c}; document.getElementById('btnPhone').style.display='block'; toast('📱 '+c.name+' comprado!'); save(); openShop('celular'); };
 window.buyOutfit=i=>{ const c=OUTFITS[i]; if(!spend(c.price))return; game.bought[c.id]=true; wearOutfit(i); save(); openShop('roupa'); };
 window.wearOutfit=i=>{ const c=OUTFITS[i]; game.shirt=c.shirt; if(c.pants)game.pants=c.pants; refreshAppearance(); toast('👕 Vestiu: '+c.name); save(); if(ov.classList.contains('show'))openShop('roupa'); };
 window.buyHair=i=>{ const c=HAIRS[i]; if(!spend(c.price))return; game.hairStyle=c.style; if(c.color)game.hair=c.color; buildHair(playerGroup); toast('💈 Novo corte: '+c.name); save(); openShop('barbearia'); };
 
 let workCooldown=0;
-function doWork(){
+window.doWork=function(){
   if(workCooldown>0){ toast('Descanse um pouco antes de trabalhar de novo ('+Math.ceil(workCooldown)+'s)'); return; }
   const g=300+rnd(500);
   game.money+=g; workCooldown=6; updateHUD(); save();
   toast('💼 Você trabalhou e ganhou '+BRL(g)+'!');
+};
+function openHome(){
+  openSheetHTML(`<h2>🏠 ${game.house?game.house.name:'Sua Casa'}</h2>
+    <div class="desc">Bem-vindo ao seu lar. Descanse e organize sua vida.</div>
+    <div class="shopitem"><div class="emo">🛏️</div><div class="info"><div class="nm">Dormir</div><div class="pr">passa a noite e salva o jogo</div></div><button class="buy" onclick="sleepHome()">Dormir</button></div>
+    <div class="shopitem"><div class="emo">💰</div><div class="info"><div class="nm">Saldo</div><div class="pr">${BRL(game.money)}</div></div></div>
+    <div class="shopitem"><div class="emo">🚗</div><div class="info"><div class="nm">Garagem</div><div class="pr">${game.car?game.car.name:'Nenhum carro'}</div></div></div>`);
 }
+window.sleepHome=function(){ dayClock=0.30; save(); toast('😴 Você dormiu. Bom dia!'); closeSheet(); };
 
 /* ============================ MENU ============================ */
 document.getElementById('btnMenu').addEventListener('click',()=>{
@@ -591,12 +718,32 @@ window.goSpawn=()=>{ if(inCar)exitCar(); player.pos.set(0,0,6); closeSheet(); };
 window.resetGame=()=>{ if(confirm('Apagar o jogo e começar de novo?')){ localStorage.removeItem(SAVE_KEY); location.reload(); } };
 document.getElementById('btnPhone').addEventListener('click',()=>{
   openSheetHTML(`<h2>📱 ${game.phone?game.phone.name:'Celular'}</h2>
-    <div class="desc">Seu telefone na cidade.</div>
+    <div class="desc">Mapa da cidade. 🟡 você • lojas e sua casa marcadas.</div>
+    <canvas id="mapc" width="300" height="300"></canvas>
     <div class="shopitem"><div class="emo">💰</div><div class="info"><div class="nm">Saldo</div><div class="pr">${BRL(game.money)}</div></div></div>
     <div class="shopitem"><div class="emo">🏠</div><div class="info"><div class="nm">Casa</div><div class="pr">${game.house?game.house.name:'Nenhuma'}</div></div></div>
-    <div class="shopitem"><div class="emo">🚗</div><div class="info"><div class="nm">Carro</div><div class="pr">${game.car?game.car.name:'Nenhum'}</div></div></div>
-    <div class="shopitem"><div class="emo">🗺️</div><div class="info"><div class="nm">Lojas</div><div class="pr">🚗 🏠 📱 👕 💈 💼 no centro da cidade</div></div></div>`);
+    <div class="shopitem"><div class="emo">🚗</div><div class="info"><div class="nm">Carro</div><div class="pr">${game.car?game.car.name:'Nenhum'}</div></div></div>`);
+  drawMinimap();
 });
+function drawMinimap(){
+  const cv=document.getElementById('mapc'); if(!cv) return;
+  const ctx=cv.getContext('2d'), S=cv.width, span=GRID*STEP;
+  const toX=x=>(x+HALF)/span*S, toY=z=>(z+HALF)/span*S;
+  ctx.fillStyle='#20242b'; ctx.fillRect(0,0,S,S);
+  // ruas
+  ctx.strokeStyle='#3a4049'; ctx.lineWidth=S/span*ROAD;
+  for(let i=0;i<=GRID;i++){ const p=toX(-HALF+i*STEP);
+    ctx.beginPath(); ctx.moveTo(p,0); ctx.lineTo(p,S); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,p); ctx.lineTo(S,p); ctx.stroke(); }
+  // lojas
+  ctx.font='16px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(const z of zones){ if(z.type==='casa') continue; ctx.fillText(z.emo, toX(z.x), toY(z.z)); }
+  if(game.house && homeCenter) ctx.fillText('🏠', toX(homeCenter.x), toY(homeCenter.z));
+  if(mission){ ctx.fillText(mission.emo, toX(mission.x), toY(mission.z)); }
+  // jogador
+  ctx.fillStyle='#d9a441'; ctx.beginPath(); ctx.arc(toX(player.pos.x),toY(player.pos.z),6,0,7); ctx.fill();
+  ctx.strokeStyle='#000'; ctx.lineWidth=2; ctx.stroke();
+}
 
 /* ============================ HUD / TOAST / SAVE ============================ */
 function updateHUD(){
@@ -609,6 +756,29 @@ function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.
 function save(){ try{ game.px=player.pos.x; game.pz=player.pos.z; localStorage.setItem(SAVE_KEY,JSON.stringify(game)); }catch(e){} }
 function load(){ try{ const r=localStorage.getItem(SAVE_KEY); return r?JSON.parse(r):null; }catch(e){ return null; } }
 
+/* ============================ DIA / NOITE ============================ */
+function updateDayNight(dt){
+  dayClock=(dayClock+dt/DAY_PERIOD)%1;
+  const e=-Math.cos(dayClock*Math.PI*2);            // -1 (meia-noite) .. 1 (meio-dia)
+  const df=clamp((e+0.25)/1.25,0,1);                // fator de luz do dia
+  sunLight.intensity=0.08+df*0.85;
+  hemiLight.intensity=0.22+df*0.75;
+  // cor do céu: noite -> (crepúsculo) -> dia
+  const sky=new THREE.Color();
+  if(e<0.08){ // amanhecer/anoitecer: mistura noite<->crepúsculo<->dia
+    const k=clamp((e+0.5)/0.58,0,1);               // 0 noite .. 1 quase dia
+    sky.copy(SKY_NIGHT).lerp(SKY_DUSK, Math.min(k*1.6,1));
+    if(k>0.6) sky.lerp(SKY_DAY,(k-0.6)/0.4);
+    sunLight.color.setHex(0xffd9a0);
+  } else {
+    sky.copy(SKY_DAY); sunLight.color.setHex(0xffffff);
+  }
+  scene.background.copy(sky); scene.fog.color.copy(sky);
+  // posição do sol atravessando o céu
+  const a=dayClock*Math.PI*2;
+  sunLight.position.set(Math.sin(a)*90, Math.max(e,-0.2)*120+8, Math.cos(a)*90);
+}
+
 /* ============================ LOOP ============================ */
 function animate(){
   requestAnimationFrame(animate);
@@ -616,9 +786,57 @@ function animate(){
   if(workCooldown>0) workCooldown-=dt;
 
   if(inCar) updateCar(dt); else updatePlayer(dt);
+  updateNPCs(dt);
+  updateTraffic(dt);
+  updateDayNight(dt);
+  updateMission(dt);
   updateCamera(dt);
   updateZones();
   renderer.render(scene,camera);
+}
+
+/* ============================ MISSÕES (ganhar dinheiro) ============================ */
+function openJobs(){
+  let h=`<h2>💼 Central de Trabalho</h2><div class="desc">Ganhe dinheiro pela cidade.${mission?'<br>🎯 Missão ativa: <b>'+mission.label+'</b>':''}</div>`;
+  h+=`<div class="shopitem"><div class="emo">📦</div><div class="info"><div class="nm">Entrega iFood</div><div class="pr">R$ 400–900 • vá ao destino</div></div><button class="buy" onclick="startMission('entrega')" ${mission?'disabled':''}>Aceitar</button></div>`;
+  h+=`<div class="shopitem"><div class="emo">🚕</div><div class="info"><div class="nm">Corrida de táxi</div><div class="pr">R$ 600–1300 • +50% de carro</div></div><button class="buy" onclick="startMission('taxi')" ${mission?'disabled':''}>Aceitar</button></div>`;
+  h+=`<div class="shopitem"><div class="emo">🔧</div><div class="info"><div class="nm">Bico rápido</div><div class="pr">R$ 300–800 • na hora</div></div><button class="buy" onclick="doWork()">Trabalhar</button></div>`;
+  openSheetHTML(h);
+}
+window.startMission=type=>{
+  if(mission){ toast('Você já tem uma missão ativa.'); return; }
+  let x,z,tries=0;
+  do{ x=(Math.random()-0.5)*(GRID*STEP-30); z=(Math.random()-0.5)*(GRID*STEP-30); tries++; }while(blocked(x,z,3)&&tries<60);
+  const cfg = type==='taxi' ? {pay:600+rnd(700),label:'Corrida de táxi',emo:'🚕'} : {pay:400+rnd(500),label:'Entrega',emo:'📦'};
+  const spr=makeLabelSprite(cfg.emo); spr.position.set(x,11,z); spr.scale.set(8,8,1); scene.add(spr);
+  const ring=new THREE.Mesh(new THREE.CircleGeometry(5,24),new THREE.MeshBasicMaterial({color:0xd9a441,transparent:true,opacity:0.45}));
+  ring.rotation.x=-Math.PI/2; ring.position.set(x,0.07,z); scene.add(ring);
+  mission={type,x,z,pay:cfg.pay,label:cfg.label,emo:cfg.emo,marker:spr,ring};
+  updateMissionHUD(); toast(cfg.emo+' '+cfg.label+' aceita! Siga o marcador '+cfg.emo); closeSheet();
+};
+function updateMission(dt){
+  if(!mission) return;
+  mission.marker.position.y=11+Math.sin(performance.now()*0.003)*0.8;
+  mission.ring.rotation.z+=dt;
+  const d=Math.hypot(player.pos.x-mission.x, player.pos.z-mission.z);
+  updateMissionHUD(d);
+  if(d<5.5) completeMission();
+}
+function completeMission(){
+  let pay=mission.pay;
+  if(mission.type==='taxi' && inCar) pay=Math.round(pay*1.5);
+  game.money+=pay; updateHUD(); save();
+  toast('✅ '+mission.label+' concluída! '+BRL(pay));
+  scene.remove(mission.marker); scene.remove(mission.ring);
+  mission=null; updateMissionHUD();
+}
+function updateMissionHUD(d){
+  const el=document.getElementById('mission');
+  if(!el) return;
+  if(!mission){ el.style.display='none'; return; }
+  el.style.display='block';
+  const dist=d!=null?d:Math.hypot(player.pos.x-mission.x,player.pos.z-mission.z);
+  el.innerHTML=mission.emo+' <b>'+mission.label+'</b> — '+Math.round(dist)+'m';
 }
 
 function updatePlayer(dt){
@@ -705,6 +923,10 @@ function startGame(fresh){
   }
   buildCity();
   buildPlayer();
+  spawnNPCs(18);
+  spawnTraffic(14);
+  window.cityInfo={npcs:npcs.length, traffic:traffic.length};
+  window.setTime=t=>{ dayClock=((t%1)+1)%1; }; // ajuste de horário (0=meia-noite, .5=meio-dia)
   if(game.car){ carState.color=game.car.color; carState.x=player.pos.x+6; carState.z=player.pos.z; buildCar(); }
   if(game.phone) document.getElementById('btnPhone').style.display='block';
   player.pos.set(game.px,0,game.pz);
