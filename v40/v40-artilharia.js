@@ -16,7 +16,7 @@
     const out = [];
     (V40.artSources || []).forEach(fn => { try { (fn() || []).forEach(c => out.push(c)); } catch (e) {} });
     out.sort((a, b) => (a.order || 9) - (b.order || 9));
-    out.forEach(c => { c.stats = c.started ? V40.futPlayerStats(c.games) : []; });
+    out.forEach(c => { c.stats = c.started ? V40.futPlayerStats(c.games) : []; c.pos = c.started ? V40.futTeamOrder(c.games) : {}; });
     cache = out;
     return out;
   }
@@ -38,8 +38,8 @@
       if (!c.started) return `<div class="stat-card"><h4>${c.title}</h4><p class="v40-muted" style="margin:0;">Ainda não começou.</p></div>`;
       const n = c.games.filter(g => g && g.A && g.B && g.r).length;
       return `<div class="stat-card"><h4>${c.title}</h4><p class="v40-muted" style="margin:0 0 6px;font-size:.75rem;">${n} jogo${n === 1 ? '' : 's'} disputado${n === 1 ? '' : 's'}</p>
-        <h5 style="margin:6px 0 2px;">🥇 Artilheiros</h5>${V40.futRankHtml(c.stats, 'g', 10)}
-        <details class="v40-help"><summary>🅰️ Assistências</summary>${V40.futRankHtml(c.stats, 'a', 10)}</details></div>`;
+        <h5 style="margin:6px 0 2px;">🥇 Artilheiros · top 10</h5>${V40.futRankHtml(c.stats, 'g', 10, c.pos)}
+        <details class="v40-help"><summary>🅰️ Assistências · top 10</summary>${V40.futRankHtml(c.stats, 'a', 10, c.pos)}</details></div>`;
     }).join('');
     return head + cards;
   };

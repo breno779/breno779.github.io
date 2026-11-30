@@ -202,7 +202,7 @@
       <div class="v40-fw-clock"><span id="v40FwClock">0'</span> <span id="v40FwTick" class="v40-muted"></span></div>
       <canvas id="v40FwCanvas"></canvas>
       <div id="v40FwFeed" class="v40-fw-feed"></div>
-      <div class="v40-fw-ctl"><button data-fwsp="1">1×</button><button data-fwsp="2" class="on">2×</button><button data-fwsp="4">4×</button><button data-fwsp="skip">⏭ Fim</button><button id="v40FwVoice" title="Narração em voz">🔊</button><button onclick="closeModal()">Fechar</button></div>
+      <div class="v40-fw-ctl"><button data-fwsp="1">1×</button><button data-fwsp="2" class="on">2×</button><button data-fwsp="4">4×</button><button data-fwsp="skip">⏭ Fim</button><button onclick="closeModal()">Fechar</button></div>
     </div>`, true);
     const cv = box.querySelector('#v40FwCanvas');
     const W = Math.min(box.clientWidth - 24, 680), H = Math.round(W * 0.62);
@@ -234,49 +234,8 @@
     const pa = 0.5 + Math.max(-0.25, Math.min(0.25, (s.ra - s.rb) * 0.07));
     let sa = 0, sb = 0;
     const feed = box.querySelector('#v40FwFeed');
-    // 🎙 narração: texto no feed + voz (pt-BR) se o 🔊 estiver ligado. imp = lance importante
-    // (gol, intervalo, fim) — os outros só são falados se o narrador estiver livre.
-    let voiceOn = true;
-    try { voiceOn = localStorage.getItem('v40fut-voz') !== '0'; } catch (e) {}
-    const synth = window.speechSynthesis || null;
-    let ptVoice = null;
-    const pickVoice = () => { try { const vs = synth.getVoices(); ptVoice = vs.find(v => /pt[-_]BR/i.test(v.lang)) || vs.find(v => /^pt/i.test(v.lang)) || null; } catch (e) {} };
-    if (synth) { pickVoice(); try { synth.onvoiceschanged = pickVoice; } catch (e) {} }
-    const speak = (t, imp) => {
-      if (!voiceOn || !synth || speed >= 99) return;
-      try {
-        if (synth.speaking || synth.pending) { if (!imp) return; synth.cancel(); }
-        const u = new SpeechSynthesisUtterance(t.replace(/[⚽🏁🥅🎙🧤🚩⚡]/gu, '').replace(/(\d+)'/g, '$1 minutos'));
-        u.lang = 'pt-BR'; if (ptVoice) u.voice = ptVoice;
-        u.rate = Math.min(1.6, 1.05 + (speed - 1) * 0.15); u.pitch = imp ? 1.15 : 1;
-        synth.speak(u);
-      } catch (e) {}
-    };
-    const say = (t, imp, voiceTxt) => { const d = document.createElement('div'); d.textContent = t; if (imp) d.style.fontWeight = '700'; feed.prepend(d); speak(voiceTxt || t, imp); };  // guarda tudo (a caixa rola)
-    const pick = a => a[Math.floor(Math.random() * a.length)];
-    const tName = sd => (sd === 'a' ? A : B).name;
-    const gkOf = sd => ((sd === 'a' ? PA : PB).find(p => p.gk) || {}).n || 'o goleiro';
-    let nextTalk = 3 + Math.random() * 4;
-    function chatter() {
-      const h = ball.holder;
-      const who = (h && h.n) || pick((poss === 'a' ? PA : PB).filter(p => !p.gk)).n;
-      const other = poss === 'a' ? 'b' : 'a';
-      const lines = [
-        `${who} domina e olha pro ataque.`,
-        `Bola com ${who}, o ${tName(poss)} troca passes.`,
-        `${who} arrisca de longe… pra fora!`,
-        `${who} tenta o drible e perde a bola.`,
-        `Cruzamento de ${who}… a zaga afasta!`,
-        `Que defesa de ${gkOf(other)}!`,
-        `${who} cai na área… o juiz manda seguir!`,
-        `Escanteio pro ${tName(poss)}.`,
-        `O ${tName(poss)} pressiona, mas a defesa segura.`,
-        `${who} puxa o contra-ataque!`,
-        `Falta em ${who}. Cartão amarelo pro adversário!`,
-      ];
-      say(pick(lines), false);
-    }
-    say(`Apita o árbitro! Começa o jogo: ${A.name} contra ${B.name}.`, true);
+    const say = t => { const d = document.createElement('div'); d.textContent = t; feed.prepend(d); };  // guarda tudo (a caixa rola)
+    say('Apita o árbitro! Começa o jogo.');
     const team = sd => (sd === 'a' ? PA : PB);
     function passTo(sd, forward) {
       const T = team(sd).filter(p => !p.gk);
@@ -298,18 +257,15 @@
       const upcoming = goals.find(x => !x.done && x.m - gameMin < 2.2);
       if (upcoming) poss = upcoming.side;
       else if (gameMin >= nextSwitch) { poss = Math.random() < pa ? 'a' : 'b'; nextSwitch = gameMin + 1.5 + Math.random() * 4; }
-      if (prevMin < 45 && gameMin >= 45 && !s.et && endMin === 90) say(`Intervalo: ${A.name} ${sa} × ${sb} ${B.name}… e volta o segundo tempo.`, true, `Intervalo! ${A.name} ${sa}, ${B.name} ${sb}. E volta o segundo tempo.`);
-      if (prevMin < 90 && gameMin >= 90 && s.et) say('Fim do tempo normal: prorrogação!', true);
-      if (upcoming && !upcoming.warned && upcoming.m - gameMin < 1.4) { upcoming.warned = true; say(`${upcoming.as || upcoming.name || tName(upcoming.side)} avança… entra na área…`, false); }
-      else if (!upcoming && gameMin >= nextTalk) { nextTalk = gameMin + 5 + Math.random() * 7; chatter(); }
+      if (prevMin < 45 && gameMin >= 45 && !s.et && endMin === 90) say('Intervalo… e volta o segundo tempo.');
+      if (prevMin < 90 && gameMin >= 90 && s.et) say('Fim do tempo normal: prorrogação!');
       if (g) {
         g.done = true;
         if (g.side === 'a') sa++; else sb++;
         ball.tx = g.side === 'a' ? 1.01 : -0.01; ball.ty = 0.5; ball.holder = null;
         flash = g; pauseUntil = now + 1700 / Math.min(speed, 2);
         box.querySelector('#v40FwScore').textContent = `${sa} × ${sb}`;
-        const gn = g.name || tName(g.side);
-        say(`⚽ ${g.m}' GOL! ${gn}${g.as ? ` (passe de ${g.as})` : ''} — ${tName(g.side)}`, true, `Goooool! ${g.as ? `${g.as} toca pra ${gn}, e é gol!` : `${gn} marca!`} ${A.name} ${sa}, ${B.name} ${sb}.`);
+        say(`⚽ ${g.m}' GOL! ${g.name || (g.side === 'a' ? A : B).name}${g.as ? ` (passe de ${g.as})` : ''} — ${(g.side === 'a' ? A : B).name}`);
         V40.sound && V40.sound('tick');
         return;
       }
@@ -343,9 +299,9 @@
       done = true; gameMin = endMin;
       goals.forEach(g => { if (!g.done) { g.done = true; if (g.side === 'a') sa++; else sb++; } });
       box.querySelector('#v40FwScore').textContent = `${sa} × ${sb}`;
-      if (s.pen) say(`🥅 Pênaltis: ${s.pen[0]} × ${s.pen[1]} — ${(s.pen[0] > s.pen[1] ? A : B).name} passa!`, true);
+      if (s.pen) say(`🥅 Pênaltis: ${s.pen[0]} × ${s.pen[1]} — ${(s.pen[0] > s.pen[1] ? A : B).name} passa!`);
       const gl = (s.ev || []).map(([m, sd, n]) => `${m}' ${n || (sd === 'a' ? A : B).name}`).join(' · ');
-      say(`🏁 Fim de jogo: ${A.name} ${sa} × ${sb} ${B.name}${gl ? ` — gols: ${gl}` : ''}`, true, `Fim de jogo! ${A.name} ${sa}, ${B.name} ${sb}.${sa === sb && !s.pen ? ' Empate!' : ` Vitória do ${(s.pen ? s.pen[0] > s.pen[1] : sa > sb) ? A.name : B.name}!`}`);
+      say(`🏁 Fim de jogo: ${A.name} ${sa} × ${sb} ${B.name}${gl ? ` — gols: ${gl}` : ''}`);
     }
     function draw() {
       const now = performance.now();
@@ -380,20 +336,15 @@
     }
     kickoff(poss);
     function loop(now) {
-      if (!document.body.contains(cv)) { try { synth && synth.cancel(); } catch (e) {} return; }     // fechou
+      if (!document.body.contains(cv)) return;     // fechou
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (!done) step(dt);
       draw();
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
-    const vb = box.querySelector('#v40FwVoice');
-    const vbSet = () => { vb.textContent = voiceOn ? '🔊' : '🔇'; vb.classList.toggle('on', voiceOn); };
-    if (!synth) { vb.disabled = true; vb.title = 'Este aparelho não tem voz'; voiceOn = false; }
-    vbSet();
-    vb.addEventListener('click', () => { voiceOn = !voiceOn; try { localStorage.setItem('v40fut-voz', voiceOn ? '1' : '0'); } catch (e) {} if (!voiceOn) { try { synth.cancel(); } catch (e) {} } vbSet(); });
     box.querySelectorAll('[data-fwsp]').forEach(b => b.addEventListener('click', () => {
-      if (b.dataset.fwsp === 'skip') { try { synth && synth.cancel(); } catch (e) {} finish(); return; }
+      if (b.dataset.fwsp === 'skip') { finish(); return; }
       speed = +b.dataset.fwsp;
       box.querySelectorAll('[data-fwsp]').forEach(x => x.classList.toggle('on', x === b));
     }));
@@ -477,16 +428,33 @@
   };
   V40.futScorers = games => V40.futPlayerStats(games).filter(p => p.g > 0).sort((x, y) => y.g - x.g || x.j - y.j || x.n.localeCompare(y.n));
   // tabela (gols ou assistências) — o nome abre a ficha do personagem
-  V40.futRankHtml = function (rows, field, max) {
-    max = max || 15;
-    const L = rows.filter(p => p[field] > 0).sort((x, y) => y[field] - x[field] || x.j - y.j || x.n.localeCompare(y.n));
+  // classificação dos times dentro de um campeonato (pelos jogos dele): pontos ▸ saldo ▸ gols pró
+  V40.futTeamOrder = function (games) {
+    const t = {};
+    const g = pid => t[pid] = t[pid] || { p: 0, sg: 0, gp: 0 };
+    (games || []).forEach(gm => {
+      if (!gm || !gm.A || !gm.B || !gm.r) return;
+      const [ga, gb] = V40.futGoals(gm.sc, gm.r);
+      const A = g(gm.A.pid), B = g(gm.B.pid);
+      A.gp += ga; B.gp += gb; A.sg += ga - gb; B.sg += gb - ga;
+      if (gm.r === 'a') A.p += 3; else if (gm.r === 'b') B.p += 3; else { A.p++; B.p++; }
+    });
+    const order = Object.keys(t).sort((x, y) => t[y].p - t[x].p || t[y].sg - t[x].sg || t[y].gp - t[x].gp);
+    const pos = {}; order.forEach((pid, i) => { pos[pid] = i; });
+    return pos;
+  };
+  // top 10 sem empate de posição: mais gols (ou assistências) ▸ menos jogos ▸ time melhor colocado no campeonato
+  V40.futRankHtml = function (rows, field, max, teamPos) {
+    max = max || 10;
+    teamPos = teamPos || {};
+    const tp = p => (teamPos[p.t.pid] != null ? teamPos[p.t.pid] : 9999);
+    const L = rows.filter(p => p[field] > 0).sort((x, y) => y[field] - x[field] || x.j - y.j || tp(x) - tp(y) || x.n.localeCompare(y.n));
     if (!L.length) return `<p class="v40-muted" style="margin:4px 0;">${field === 'g' ? 'Nenhum gol ainda.' : 'Nenhuma assistência ainda.'}</p>`;
-    let pos = 0, prev = null;
     return L.slice(0, max).map((p, i) => {
-      if (p[field] !== prev) { pos = i + 1; prev = p[field]; }
+      const pos = i + 1;
       const medal = pos === 1 ? '🥇' : pos === 2 ? '🥈' : pos === 3 ? '🥉' : pos + 'º';
-      return `<div class="v40-row"><span style="width:2.2em;text-align:center;">${medal}</span><button class="v40-linkbtn" data-player="${V40.esc(p.t.pid)}¦${V40.esc(p.n)}" style="flex:1;text-align:left;background:none;border:0;color:inherit;padding:0;font:inherit;cursor:pointer;"><b style="text-decoration:underline dotted;">${V40.esc(p.n)}</b><br><small class="v40-muted">${p.t.icon || ''} ${V40.esc(p.t.name)} · ${p.j} jogo${p.j === 1 ? '' : 's'}</small></button><b style="font-family:'JetBrains Mono',monospace;white-space:nowrap;">${p[field]} ${field === 'g' ? '⚽' : '🅰️'}</b></div>`;
-    }).join('') + (L.length > max ? `<p class="v40-muted" style="margin:6px 0 0;">+${L.length - max} jogadores.</p>` : '');
+      return `<div class="v40-row"><span style="width:2.2em;text-align:center;">${medal}</span><button class="v40-linkbtn" data-player="${V40.esc(p.t.pid)}¦${V40.esc(p.n)}" style="flex:1;text-align:left;background:none;border:0;color:inherit;padding:0;font:inherit;cursor:pointer;"><b style="text-decoration:underline dotted;">${V40.esc(p.n)}</b><br><small class="v40-muted">${p.t.icon || ''} ${V40.esc(p.t.name)}</small></button><span style="font-family:'JetBrains Mono',monospace;white-space:nowrap;text-align:right;"><b>${p[field]} ${field === 'g' ? '⚽' : '🅰️'}</b><br><small class="v40-muted">${p.j} jogo${p.j === 1 ? '' : 's'}</small></span></div>`;
+    }).join('');
   };
   // ☁️ os jogos simulados vão pra nuvem junto com a sincronização (4 partes, pra caber), e voltam em qualquer aparelho
   const SHARDS = 4;
