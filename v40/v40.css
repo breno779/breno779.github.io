@@ -784,3 +784,8 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 .v40-fut-mm{font-size:.75rem;margin:2px 0}
 .v40-fut-mm span{display:inline-block;width:2.6em;font-family:'JetBrains Mono',monospace;opacity:.7}
 .v40-fut-pr{display:inline-block;font-size:.72rem;margin:2px 6px 2px 0}
+
+/* ===== v40.8.28 — números ===== */
+.v40-l4row.rebaixa{background:rgba(229,115,115,.12)}
+.v40-fut-today{display:block;width:100%;text-align:left;margin:8px 0;padding:8px 12px;border-radius:10px;font-size:.85rem}
+.v40-bar .bt{display:flex}

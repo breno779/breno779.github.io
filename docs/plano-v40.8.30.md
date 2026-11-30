@@ -52,11 +52,11 @@ A v40.8.30 é a versão final com tudo. Até lá, uma fase por versão. Tudo val
 - [x] 116 Minuto a minuto escrito
 
 ## v40.8.28 — futebol (números)
-- [ ] 15 Bola de Ouro · 16 Luva de Ouro · 67 Revelação · 113 Fair Play
-- [ ] 19 Recordes · 20 ficha com gráfico · 68 artilharia histórica · 69 Garçom
-- [ ] 26 Zonas coloridas · 27 rebaixamento (opcional) · 28 confrontos · 29/80 troféus e arquivo de campeões
-- [ ] 30 Ranking geral · 66 rivalidades · 70 placar na tela inicial · 76 classificação ao vivo
-- [ ] 21 Transferências
+- [x] 15 Bola de Ouro · 16 Luva de Ouro · 67 Revelação · 113 Fair Play
+- [x] 19 Recordes · 20 ficha com gráfico · 68 artilharia histórica · 69 Garçom
+- [x] 26 Zonas coloridas · 27 rebaixamento (opcional) · 28 confrontos · 29/80 troféus e arquivo de campeões
+- [x] 30 Ranking geral · 66 rivalidades · 70 placar na tela inicial · 76 classificação ao vivo
+- [x] 21 Transferências
 
 ## v40.8.29 — campeonatos e conquistas
 - [ ] 1 Copa dos Vilões · 2 Liga dos Heróis · 4 Animada × Live-action · 6 Supercopa · 7 Desafio do Rei · 8 Copa Retrô
