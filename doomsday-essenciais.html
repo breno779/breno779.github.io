@@ -910,7 +910,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="v40/v40.css?b=202611300155">
+<link rel="stylesheet" href="v40/v40.css?b=202611300208">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -1649,8 +1649,36 @@ function repairMissingDates() {
   return true;
 }
 
+// ⭐ notas da lista Guerras Secretas (pedido em 30/11/2026): item marcado aqui sem nota pega a nota
+// do mesmo título na outra lista (filme: nota; série: notas dos episódios). Só preenche o que está vazio.
+function copyRatingsFromMain() {
+  let main = null;
+  try { main = JSON.parse(localStorage.getItem('ucm-watchlist-items-v1') || 'null'); } catch (e) {}
+  if (!main || !Array.isArray(main.items)) return 0;
+  const byKey = {}; main.items.forEach(m => { if (m && m.key) byKey[m.key] = m; });
+  let n = 0;
+  items.forEach(it => {
+    const m = byKey[it.key];
+    if (!m) return;
+    const hasR = typeof it.rating === 'number' && it.rating > 0;
+    if (it.done && !hasR && typeof m.rating === 'number' && m.rating > 0) { it.rating = m.rating; n++; }
+    if (Array.isArray(m.epRatings) && m.epRatings.some(v => typeof v === 'number')) {
+      const cur = Array.isArray(it.epRatings) ? it.epRatings : [];
+      let changed = false;
+      const out = m.epRatings.map((v, e) => {
+        if (typeof cur[e] === 'number') return cur[e];
+        const watched = it.done || (Array.isArray(it.epDone) && it.epDone[e]);
+        if (watched && typeof v === 'number') { changed = true; return v; }
+        return cur[e] != null ? cur[e] : null;
+      });
+      if (changed) { it.epRatings = out; n++; }
+    }
+  });
+  return n;
+}
 const MARATONA_START = '2026-12-01', MARATONA_END = '2026-12-16';
 function enforceTrioAnchor() {
+  try { copyRatingsFromMain(); } catch (e) {}
   // nada da maratona fica antes de 01/12: se algum pendente estiver marcado antes, recalcula a partir de 01/12
   const pend = sortItems(items.filter(i => !i.done));
   // datas de episódio "intercaladas" que sobraram de outra lista (ex.: Loki T2) não valem aqui
@@ -3902,7 +3930,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.22';
+const APP_VERSION = 'v40.8.23';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4748,22 +4776,22 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="v40/v40-catalog.js?b=202611300155"></script>
-<script src="v40/v40-core.js?b=202611300155"></script>
-<script src="v40/v40-futcast.js?b=202611300155"></script>
-<script src="v40/v40-futebol.js?b=202611300155"></script>
-<script src="v40/v40-liga.js?b=202611300155"></script>
-<script src="v40/v40-stats.js?b=202611300155"></script>
-<script src="v40/v40-fun.js?b=202611300155"></script>
-<script src="v40/v40-data.js?b=202611300155"></script>
-<script src="v40/v40-content.js?b=202611300155"></script>
-<script src="v40/v40-sync.js?b=202611300155"></script>
-<script src="v40/v40-pedidos.js?b=202611300155"></script>
-<script src="v40/v40-eps.js?b=202611300155"></script>
-<script src="v40/v40-mundial.js?b=202611300155"></script>
-<script src="v40/v40-artilharia.js?b=202611300155"></script>
-<script src="v40/v40-guard.js?b=202611300155"></script>
-<script src="v40/v40-extra.js?b=202611300155"></script>
-<script src="v40/v40-system.js?b=202611300155"></script>
+<script src="v40/v40-catalog.js?b=202611300208"></script>
+<script src="v40/v40-core.js?b=202611300208"></script>
+<script src="v40/v40-futcast.js?b=202611300208"></script>
+<script src="v40/v40-futebol.js?b=202611300208"></script>
+<script src="v40/v40-liga.js?b=202611300208"></script>
+<script src="v40/v40-stats.js?b=202611300208"></script>
+<script src="v40/v40-fun.js?b=202611300208"></script>
+<script src="v40/v40-data.js?b=202611300208"></script>
+<script src="v40/v40-content.js?b=202611300208"></script>
+<script src="v40/v40-sync.js?b=202611300208"></script>
+<script src="v40/v40-pedidos.js?b=202611300208"></script>
+<script src="v40/v40-eps.js?b=202611300208"></script>
+<script src="v40/v40-mundial.js?b=202611300208"></script>
+<script src="v40/v40-artilharia.js?b=202611300208"></script>
+<script src="v40/v40-guard.js?b=202611300208"></script>
+<script src="v40/v40-extra.js?b=202611300208"></script>
+<script src="v40/v40-system.js?b=202611300208"></script>
 </body>
 </html>
