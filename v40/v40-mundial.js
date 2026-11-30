@@ -81,6 +81,13 @@
     return { games: g, champion: fin.done ? fin.w : null, cur: g.find(x => !x.done && x.a && x.b) || null };
   }
 
+  V40.artSources = V40.artSources || [];
+  V40.artSources.push(function () {
+    const ed = V40.get(KEY, null);
+    let g = [];
+    if (ed) { try { const S = solve(ed); const all = {}; (ed.teams || []).forEach(t => { all[t.pid] = t; }); g = S.games.filter(x => x.done && x.a && x.b).map(x => ({ id: 'mun|' + ed.n + '|' + x.key, A: all[x.a], B: all[x.b], sc: (ed.score || {})[x.key], r: ed.res[x.key] })); } catch (e) {} }
+    return [{ key: 'mun', order: 5, title: `🌀 Super Mundial${ed ? ` · edição ${ed.n}` : ''}`, started: !!ed, games: g }];
+  });
   V40.mundialHtml = function () {
     const sl = slots();
     const ed = V40.get(KEY, null);
@@ -109,7 +116,7 @@
         <div style="display:flex;gap:8px;margin-top:10px;"><button id="v40MunUndo" ${ed.log.length ? '' : 'disabled'}>↺ Desfazer último</button></div>
         ${ls ? `<details class="v40-help" style="margin-top:10px;"><summary>⚽ Último jogo</summary>${ls}</details>` : ''}</div>` : (S.champion ? `<div class="stat-card">${ls}<div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="v40MunUndo">↺ Desfazer último</button><button id="v40MunReset">🔄 Nova edição</button></div></div>` : '');
       const bracket = `<div class="stat-card"><h4>🗺 Chave</h4><div class="v40-ko-bracket">${['Semifinais', 'Final'].map((rn, i) => `<div class="v40-ko-round"><div class="v40-ko-rname">${rn}</div>${S.games.filter(g => (i === 0) === g.key.startsWith('sf')).map(g => `<div class="v40-ko-m">${(ed.score || {})[g.key] ? `<small class="v40-fut-sc">${V40.futTxt(ed.score[g.key])} ${all[g.a] && all[g.b] ? V40.futReplayBtn('mun|' + ed.n + '|' + g.key, all[g.a], all[g.b], ed.score[g.key], ed.res[g.key]) : ''}</small>` : ''}<span class="${g.done && g.w === g.a ? 'win' : (g.done ? 'lose' : '')}">${nm(g.a)}</span><span class="${g.done && g.w === g.b ? 'win' : (g.done ? 'lose' : '')}">${nm(g.b)}</span></div>`).join('')}</div>`).join('')}</div></div>`;
-      body = champ + card + bracket + V40.futScorersHtml(S.games.filter(g => g.done && g.a && g.b).map(g => ({ id: 'mun|' + ed.n + '|' + g.key, A: all[g.a], B: all[g.b], sc: (ed.score || {})[g.key], r: ed.res[g.key] })), `Artilheiros do Super Mundial · edição ${ed.n}`);
+      body = champ + card + bracket;
     }
     const hist = V40.get('mundial-campeoes', []);
     const histHtml = hist.length ? `<div class="stat-card"><h4>🏛 Campeões do Mundial</h4>${hist.slice().reverse().map(h => `<div class="v40-row"><span style="flex:1">${h.icon || ''} <b>${V40.esc(h.name)}</b><br><small class="v40-muted">edição ${h.n} · ${h.d ? h.d.split('-').reverse().join('/') : ''}</small></span></div>`).join('')}</div>` : '';

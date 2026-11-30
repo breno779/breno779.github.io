@@ -671,8 +671,7 @@
         <div class="v40-l4-bar" style="margin-top:10px;"><i style="width:${prog.played / Math.max(1, prog.total) * 100}%"></i></div>
         <p class="v40-muted">Rodada ${prog.rodada} · ${prog.n} times · cada time enfrenta todos os outros uma vez. Quem jogou menos entra em campo primeiro. Por dia (desde 14/11/2026): 1 rodada obrigatória (metade dos times), podendo jogar até 3 rodadas. Time novo (temporada ou filme que você concluir) entra com 0 pontos e os jogos dele vão aparecendo.</p>
       </div>
-      ${last ? `<div class="stat-card"><h4>🗒 Últimos resultados</h4>${last}</div>` : ''}
-      ${V40.futScorersHtml(st.log.filter((k, i, a) => a.indexOf(k) === i && st.res[k]).map(k => { const [a, b] = k.split('§'); return { id: 'l4|' + k, A: by[a], B: by[b], sc: (st.score || {})[k], r: st.res[k] }; }), 'Artilheiros da Liga do Multiverso')}`;
+      ${last ? `<div class="stat-card"><h4>🗒 Últimos resultados</h4>${last}</div>` : ''}`;
   }
   // ---------- 📊 números do campeonato ----------
   V40.ligaStats = function (teams) {
@@ -832,6 +831,21 @@
     }
     return out;
   }
+  // ⚽ fontes da aba Artilharia (todos os jogos já disputados de cada campeonato)
+  V40.artSources = V40.artSources || [];
+  V40.artSources.push(function () {
+    const teams = V40.ligaTeams();
+    const by = {}; teams.forEach(t => { by[t.pid] = t; });
+    const st = l4();
+    const lg = (st.log || []).filter((k, i, a) => a.indexOf(k) === i && st.res[k]).map(k => { const [a, b] = k.split('§'); return { id: 'l4|' + k, A: by[a], B: by[b], sc: (st.score || {})[k], r: st.res[k] }; });
+    const ed = V40.get(LIB_KEY, null);
+    let lib = [];
+    if (ed) { try { const S = libSolve(ed); lib = S.games.filter(m => m.played && m.a && m.b).map(m => ({ id: 'lib|' + m.key, A: by[m.a], B: by[m.b], sc: (ed.score || {})[m.key], r: m.w === m.a ? 'a' : m.w === m.b ? 'b' : 'd' })); } catch (e) {} }
+    return [
+      { key: 'liga', order: 1, title: '🏅 Liga do Multiverso', started: lg.length > 0, games: lg },
+      { key: 'lib', order: 2, title: `♾️ Copa do Infinito${ed ? ` · edição ${ed.n}` : ''}`, started: !!ed, games: lib },
+    ];
+  });
   function libHtml(teams, table, prog) {
     const by = {};
     teams.forEach(t => { by[t.pid] = t; });
@@ -906,8 +920,7 @@
           <button id="v40LibUndo" ${(ed.log || []).length ? '' : 'disabled'}>↺ Desfazer último jogo</button>
           <button id="v40LibReset" class="v40-danger">🔄 Recomeçar</button>
           ${S.champion ? '<button id="v40LibNew">▶️ Nova edição</button>' : ''}
-        </div>${rules}</div>
-      ${V40.futScorersHtml(S.games.filter(m => m.played && m.a && m.b).map(m => ({ id: 'lib|' + m.key, A: by[m.a], B: by[m.b], sc: (ed.score || {})[m.key], r: m.w === m.a ? 'a' : m.w === m.b ? 'b' : 'd' })), `Artilheiros da Copa do Infinito · edição ${ed.n}`)}`;
+        </div>${rules}</div>`;
   }
   function libSyncChampion(ed) {
     const S = libSolve(ed);
@@ -1070,7 +1083,7 @@
     const heroRows = V40.heroLeague();
     const hist = recordHistory(V40.leagueTable(all), heroRows);
     const hist4 = recordL4History(table, prog.rodada);
-    const tabs = [['titulos', '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Copa do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico']];
+    const tabs = [['titulos', '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Copa do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico'], ['artilharia', '⚽ Artilharia']];
     let body = '';
     if (V40.ligaTab === 'titulos') body = l4TableHtml(table, prog, hist4);
     else if (V40.ligaTab === 'jogos') body = l4GamesHtml(teams, prog);
@@ -1081,6 +1094,7 @@
     else if (V40.ligaTab === 'mundial') body = V40.mundialHtml ? V40.mundialHtml() : '';
     else if (V40.ligaTab === 'fases') body = phasesHtml(all);
     else if (V40.ligaTab === 'duelo') body = duelHtml(all);
+    else if (V40.ligaTab === 'artilharia') body = V40.artHtml ? V40.artHtml() : '';
     else body = historyHtml(heroRows, hist);
     el.innerHTML = `
       <h2 class="v40-page-title">🥇 Liga do Multiverso</h2>
@@ -1094,6 +1108,7 @@
     wireL4(el);
     if (V40.ligaTab === 'eps' && V40.wireEps) V40.wireEps(el);
     if (V40.ligaTab === 'mundial' && V40.wireMundial) V40.wireMundial(el);
+    if (V40.ligaTab === 'artilharia' && V40.wireArt) V40.wireArt(el);
     ensureTabReloadBtn('tabLiga');
   };
 

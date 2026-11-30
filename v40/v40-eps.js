@@ -413,12 +413,22 @@
     }
     const otherWeeks = weeks.filter(x => x.w !== wk.w).reverse().slice(0, 8);
     const hist = otherWeeks.length ? `<details class="v40-cfg-group" open><summary>🗓 Outras semanas</summary><div>${otherWeeks.map(x => { const ss = V40.epsStandings(x); return `<button class="v40-row v40-epweek" data-epweek="${x.w}" style="width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer;"><span style="flex:1">${fmtW(x.w)} · ${x.teams.length} episódios<br><small class="v40-muted">${ss.played}/${ss.total} jogos${ss.champion ? ' · 👑 ' + V40.esc(ss.champion.name) : ''}</small></span><span class="v40-muted">ver tabela ›</span></button>`; }).join('')}</div></details>` : '';
-    const wkGames = w => { const sw = wres(w.w), bw = {}; w.teams.forEach(t => { bw[t.pid] = t; }); return (sw.log || []).filter((k, i, a) => a.indexOf(k) === i && sw.res[k]).map(k => { const [a, b] = k.split('§'); return { id: 'ep|' + w.w + '|' + k, A: bw[a], B: bw[b], sc: (sw.score || {})[k], r: sw.res[k] }; }); };
-    const scorers = V40.futScorersHtml(wkGames(wk), `Artilheiros da semana ${fmtW(wk.w)}`)
-      + `<details class="v40-help"><summary>🥇 Artilharia geral (todas as semanas)</summary>${V40.futScorersHtml([].concat(...weeks.map(wkGames)), 'Artilharia geral da Liga dos Episódios', 20)}</details>`;
-    const copaSc = ed ? (() => { const m = {}; champions(weeks).forEach(c => { m[c.pid] = c; }); (ed.info || []).forEach(c => { m[c.pid] = m[c.pid] || c; }); return V40.futScorersHtml(copaSolve(ed).games.filter(g => g.played && g.a && g.b).map(g => ({ id: 'epc|' + g.key, A: m[g.a], B: m[g.b], sc: (ed.score || {})[g.key], r: g.w === g.a ? 'a' : g.w === g.b ? 'b' : 'd' })), 'Artilheiros da Copa dos Campeões'); })() : '';
-    return `<div class="stat-card"><h4>📺 Liga dos Episódios</h4><p class="v40-muted" style="margin:0;">Os episódios que você vê na semana se enfrentam. O campeão de cada semana vai pra Copa dos Campeões.</p>${rules}</div>${game}${table}${scorers}${past}${copa}${copaSc}${hist}`;
+    return `<div class="stat-card"><h4>📺 Liga dos Episódios</h4><p class="v40-muted" style="margin:0;">Os episódios que você vê na semana se enfrentam. O campeão de cada semana vai pra Copa dos Campeões.</p>${rules}</div>${game}${table}${past}${copa}${hist}`;
   };
+  V40.artSources = V40.artSources || [];
+  V40.artSources.push(function () {
+    let weeks = [];
+    try { weeks = V40.epsWeeks(); } catch (e) {}
+    const wkGames = w => { const sw = wres(w.w), bw = {}; w.teams.forEach(t => { bw[t.pid] = t; }); return (sw.log || []).filter((k, i, a) => a.indexOf(k) === i && sw.res[k]).map(k => { const [a, b] = k.split('§'); return { id: 'ep|' + w.w + '|' + k, A: bw[a], B: bw[b], sc: (sw.score || {})[k], r: sw.res[k] }; }); };
+    const eg = [].concat(...weeks.map(wkGames));
+    const ed = V40.get(COPA, null);
+    let cg = [];
+    if (ed) { try { const m = {}; champions(weeks).forEach(c => { m[c.pid] = c; }); (ed.info || []).forEach(c => { m[c.pid] = m[c.pid] || c; }); cg = copaSolve(ed).games.filter(g => g.played && g.a && g.b).map(g => ({ id: 'epc|' + g.key, A: m[g.a], B: m[g.b], sc: (ed.score || {})[g.key], r: g.w === g.a ? 'a' : g.w === g.b ? 'b' : 'd' })); } catch (e) {} }
+    return [
+      { key: 'eps', order: 3, title: '📺 Liga dos Episódios (todas as semanas)', started: eg.length > 0, games: eg },
+      { key: 'epc', order: 4, title: '🏆 Copa dos Campeões', started: !!ed, games: cg },
+    ];
+  });
   V40.wireEps = function (el) {
     el.querySelectorAll('[data-epweek]').forEach(b => b.addEventListener('click', () => V40.openEpsWeek(b.dataset.epweek)));
     el.querySelectorAll('[data-ep]').forEach(b => b.addEventListener('click', () => {

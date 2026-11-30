@@ -22,6 +22,23 @@
   const mins = (n, from, to) => Array.from({ length: n }, () => from + Math.floor(Math.random() * (to - from + 1))).sort((x, y) => x - y);
   const force = r => (typeof r === 'number' && r > 0 ? r : NEUTRAL);
 
+  // 🅰️ assistência: e[3] = quem deu o passe ('' = gol sem assistência). ~72% dos gols têm passe,
+  // de um companheiro da escalação (quem vem antes no elenco participa mais). Só preenche o que falta.
+  V40.futFillAssists = function (s, rnd) {
+    if (!s || !Array.isArray(s.ev)) return s;
+    rnd = rnd || Math.random;
+    s.ev.forEach(e => {
+      if (e[3] !== undefined) return;
+      const line = e[1] === 'a' ? s.la : s.lb;
+      const mates = (line || []).filter(n => n && n !== e[2]);
+      if (!e[2] || !mates.length || rnd() >= 0.72) { e[3] = ''; return; }
+      const w = mates.map((_, i) => 1 / (1 + i * 0.12));
+      let x = rnd() * w.reduce((a, b) => a + b, 0);
+      e[3] = mates[mates.length - 1];
+      for (let i = 0; i < mates.length; i++) { x -= w[i]; if (x <= 0) { e[3] = mates[i]; break; } }
+    });
+    return s;
+  };
   // simula um jogo. ko = mata-mata (sem empate: prorrogação e pênaltis)
   V40.futSim = function (ra, rb, ko, lineA, lineB) {
     ra = force(ra); rb = force(rb);
@@ -51,13 +68,14 @@
     const scorer = l => { if (!l || !l.length) return null; const w = l.map((_, i) => 1 / (1 + i * 0.18)); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < l.length; i++) { r -= w[i]; if (r <= 0) return l[i]; } return l[0]; };
     ev.forEach(e => { e[2] = scorer(e[1] === 'a' ? lineA : lineB); });
     if (lineA) s.la = lineA; if (lineB) s.lb = lineB;
+    V40.futFillAssists(s, Math.random);
     s.w = s.pen ? (s.pen[0] > s.pen[1] ? 'a' : 'b') : (s.ga > s.gb ? 'a' : s.ga < s.gb ? 'b' : 'd');
     return s;
   };
   // troca os lados (pra guardar na ordem da chave do par)
   V40.futFlip = function (s) {
     if (!s) return s;
-    return Object.assign({}, s, { ga: s.gb, gb: s.ga, ra: s.rb, rb: s.ra, ev: s.ev.map(([m, x, n]) => [m, x === 'a' ? 'b' : 'a', n]), la: s.lb, lb: s.la, pen: s.pen ? [s.pen[1], s.pen[0]] : undefined, w: s.w === 'd' ? 'd' : (s.w === 'a' ? 'b' : 'a') });
+    return Object.assign({}, s, { ga: s.gb, gb: s.ga, ra: s.rb, rb: s.ra, ev: s.ev.map(([m, x, n, as]) => [m, x === 'a' ? 'b' : 'a', n, as]), la: s.lb, lb: s.la, pen: s.pen ? [s.pen[1], s.pen[0]] : undefined, w: s.w === 'd' ? 'd' : (s.w === 'a' ? 'b' : 'a') });
   };
   // placar compacto pra guardar: [gols1, gols2] ou [g1, g2, pên1, pên2]
   V40.futPack = s => (s.pen ? [s.ga, s.gb, s.pen[0], s.pen[1]] : [s.ga, s.gb]);
@@ -74,7 +92,7 @@
   // placar animado com os gols (A e B: {name, icon})
   V40.futBoardHtml = function (s, A, B) {
     if (!s) return '';
-    const evs = (s.ev || []).map(([m, x, n]) => `<div class="v40-fut-ev ${x}"><span>${minTxt(m)}</span> ⚽ <b>${V40.esc(n || (x === 'a' ? A : B).name)}</b>${n ? ` <small class="v40-muted">(${V40.esc((x === 'a' ? A : B).name)})</small>` : ''}</div>`).join('');
+    const evs = (s.ev || []).map(([m, x, n, as]) => `<div class="v40-fut-ev ${x}"><span>${minTxt(m)}</span> ⚽ <b>${V40.esc(n || (x === 'a' ? A : B).name)}</b>${as ? ` <small>🅰️ ${V40.esc(as)}</small>` : ''}${n ? ` <small class="v40-muted">(${V40.esc((x === 'a' ? A : B).name)})</small>` : ''}</div>`).join('');
     const lu = (l, T) => l && l.length ? `<div><b>${T.icon || ''} ${V40.esc(T.name)}</b><br><span class="v40-muted">${l.map(V40.esc).join(' · ')}</span></div>` : '';
     const lineups = (s.la && s.la.length) || (s.lb && s.lb.length) ? `<details class="v40-fut-lu"><summary>👕 Escalações</summary>${lu(s.la, A)}${lu(s.lb, B)}</details>` : '';
     return `<div class="v40-fut-board">
@@ -211,7 +229,7 @@
     const all = PA.concat(PB);
     const ball = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, holder: null };
     // roteiro: posse alternando, puxada pelo time mais forte; antes de cada gol, o autor ataca
-    const goals = (s.ev || []).map(([m, side, name]) => ({ m, side, name, done: false }));
+    const goals = (s.ev || []).map(([m, side, name, as]) => ({ m, side, name, as, done: false }));
     let poss = Math.random() < 0.5 ? 'a' : 'b', nextSwitch = 1 + Math.random() * 3, nextPass = 0;
     const pa = 0.5 + Math.max(-0.25, Math.min(0.25, (s.ra - s.rb) * 0.07));
     let sa = 0, sb = 0;
@@ -247,7 +265,7 @@
         ball.tx = g.side === 'a' ? 1.01 : -0.01; ball.ty = 0.5; ball.holder = null;
         flash = g; pauseUntil = now + 1700 / Math.min(speed, 2);
         box.querySelector('#v40FwScore').textContent = `${sa} × ${sb}`;
-        say(`⚽ ${g.m}' GOL! ${g.name || (g.side === 'a' ? A : B).name} (${(g.side === 'a' ? A : B).name})`);
+        say(`⚽ ${g.m}' GOL! ${g.name || (g.side === 'a' ? A : B).name}${g.as ? ` (passe de ${g.as})` : ''} — ${(g.side === 'a' ? A : B).name}`);
         V40.sound && V40.sound('tick');
         return;
       }
@@ -368,6 +386,7 @@
     if (!A || !B) return null;
     const st = simsGet()[id];
     if (st && st.s) {
+      if (st.s.ev && st.s.ev.some(e => e[3] === undefined)) V40.futFillAssists(st.s, seeded(id + '|ast'));
       const o = st.a === A.pid || st.b === B.pid ? st.s : V40.futFlip(st.s);
       // só vale se bate com o placar que ficou (se o jogo foi desfeito/decidido na mão depois, reconstrói)
       if (Array.isArray(score) && o.ga === score[0] && o.gb === score[1]) return o;
@@ -386,37 +405,39 @@
     ev.forEach(e => { e[2] = scorer(e[1] === 'a' ? la : lb); });
     const s = { ga: g[0], gb: g[1], ev, ra: 7, rb: 7, la, lb, w: g[0] > g[1] ? 'a' : g[0] < g[1] ? 'b' : (r === 'a' || r === 'b' ? r : 'd'), rebuilt: true };
     if (Array.isArray(score) && score.length > 2) s.pen = [score[2], score[3]];
+    V40.futFillAssists(s, rnd);
     return s;
   };
-  // 🥇 artilharia de TODOS os jogos que já teve: games = [{ id, A, B, sc, r }]
-  V40.futScorers = function (games) {
+  // 🥇 números de cada personagem em TODOS os jogos que já teve: games = [{ id, A, B, sc, r }]
+  // → [{ n, t, j (jogos), g (gols), a (assistências) }]
+  V40.futPlayerStats = function (games) {
     const tally = {};
+    const get = (T, n) => { const k = T.pid + '¦' + n; return tally[k] = tally[k] || { n, t: T, j: 0, g: 0, a: 0 }; };
     (games || []).forEach(gm => {
       if (!gm || !gm.A || !gm.B || !gm.r) return;
       const s = V40.futEnsure(gm.id, gm.A, gm.B, gm.sc, gm.r);
-      if (!s || !Array.isArray(s.ev)) return;
-      s.ev.forEach(e => {
-        if (!e[2]) return;
+      if (!s) return;
+      [[s.la, gm.A], [s.lb, gm.B]].forEach(([l, T]) => (l || []).forEach(n => { if (n) get(T, n).j++; }));
+      (s.ev || []).forEach(e => {
         const T = e[1] === 'a' ? gm.A : gm.B;
-        const k = T.pid + '¦' + e[2];
-        tally[k] = tally[k] || { n: e[2], t: T, g: 0 };
-        tally[k].g++;
+        if (e[2]) get(T, e[2]).g++;
+        if (e[3]) get(T, e[3]).a++;
       });
     });
-    return Object.values(tally).sort((x, y) => y.g - x.g || x.n.localeCompare(y.n));
+    return Object.values(tally);
   };
-  V40.futScorersHtml = function (games, title, max) {
-    const L = V40.futScorers(games);
+  V40.futScorers = games => V40.futPlayerStats(games).filter(p => p.g > 0).sort((x, y) => y.g - x.g || x.j - y.j || x.n.localeCompare(y.n));
+  // tabela (gols ou assistências) — o nome abre a ficha do personagem
+  V40.futRankHtml = function (rows, field, max) {
     max = max || 15;
-    const n = (games || []).filter(g => g && g.A && g.B && g.r).length;
-    if (!L.length) return `<div class="stat-card"><h4>🥇 ${title || 'Artilheiros'}</h4><p class="v40-muted" style="margin:0;">${n ? 'Nenhum gol com autor ainda (0×0 ou elencos ainda carregando).' : 'Ainda não teve jogo.'}</p></div>`;
+    const L = rows.filter(p => p[field] > 0).sort((x, y) => y[field] - x[field] || x.j - y.j || x.n.localeCompare(y.n));
+    if (!L.length) return `<p class="v40-muted" style="margin:4px 0;">${field === 'g' ? 'Nenhum gol ainda.' : 'Nenhuma assistência ainda.'}</p>`;
     let pos = 0, prev = null;
-    const rows = L.slice(0, max).map((p, i) => {
-      if (p.g !== prev) { pos = i + 1; prev = p.g; }
+    return L.slice(0, max).map((p, i) => {
+      if (p[field] !== prev) { pos = i + 1; prev = p[field]; }
       const medal = pos === 1 ? '🥇' : pos === 2 ? '🥈' : pos === 3 ? '🥉' : pos + 'º';
-      return `<div class="v40-row"><span style="width:2.2em;text-align:center;">${medal}</span><span style="flex:1"><b>${V40.esc(p.n)}</b><br><small class="v40-muted">${p.t.icon || ''} ${V40.esc(p.t.name)}</small></span><b style="font-family:'JetBrains Mono',monospace;">${p.g} ⚽</b></div>`;
-    }).join('');
-    return `<div class="stat-card"><h4>🥇 ${title || 'Artilheiros'}</h4>${rows}${L.length > max ? `<p class="v40-muted" style="margin:6px 0 0;">+${L.length - max} jogadores com gol.</p>` : ''}<p class="v40-muted" style="margin:6px 0 0;font-size:.72rem;">Conta todos os ${n} jogos que já teve (os gols são os mesmos do 📺 rever jogo).</p></div>`;
+      return `<div class="v40-row"><span style="width:2.2em;text-align:center;">${medal}</span><button class="v40-linkbtn" data-player="${V40.esc(p.t.pid)}¦${V40.esc(p.n)}" style="flex:1;text-align:left;background:none;border:0;color:inherit;padding:0;font:inherit;cursor:pointer;"><b style="text-decoration:underline dotted;">${V40.esc(p.n)}</b><br><small class="v40-muted">${p.t.icon || ''} ${V40.esc(p.t.name)} · ${p.j} jogo${p.j === 1 ? '' : 's'}</small></button><b style="font-family:'JetBrains Mono',monospace;white-space:nowrap;">${p[field]} ${field === 'g' ? '⚽' : '🅰️'}</b></div>`;
+    }).join('') + (L.length > max ? `<p class="v40-muted" style="margin:6px 0 0;">+${L.length - max} jogadores.</p>` : '');
   };
   // ☁️ os jogos simulados vão pra nuvem junto com a sincronização (4 partes, pra caber), e voltam em qualquer aparelho
   const SHARDS = 4;
