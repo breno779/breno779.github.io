@@ -223,7 +223,7 @@
         const L = V40.get('bolao', []); L.push({ id, d: V40.today(), g, real: [s.ga, s.gb], hit, res, pts: hit ? 3 : res ? 1 : 0 }); V40.set('bolao', L.slice(-500));
         delete P[k1]; delete P[k2]; V40.set('bolao-pend', P);
         if (hit) addBonus(20);
-        setTimeout(() => V40.toast(hit ? '🔮 Cravou o placar! +3 pts e +20 🪙' : res ? '🔮 Acertou o vencedor: +1 pt' : '🔮 Errou o palpite'), 400);
+        { const msg = hit ? '🔮 Cravou o placar! +3 pts e +20 🪙' : res ? '🔮 Acertou o vencedor: +1 pt' : '🔮 Errou o palpite'; if (V40.futQueueEndMsg) V40.futQueueEndMsg(msg); else setTimeout(() => V40.toast(msg), 400); }
       }
     } catch (e) {}
     return r;

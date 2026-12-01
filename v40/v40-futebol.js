@@ -201,8 +201,29 @@
     if (out >= 4) return [2, out - 3, 1];
     return [out];
   }
+  // avisos que só devem aparecer depois do fim do jogo (bolão, campeão, confete…): enquanto o
+  // jogo animado estiver aberto — ou logo depois de gravar um resultado, antes dele abrir — os
+  // avisos ficam guardados e saem no apito final (ou ao fechar o jogo).
+  V40._fwEndQ = []; V40._fwOpen = false; V40._fwStoreAt = 0;
+  let fwTimer = null;
+  const holding = () => V40._fwOpen || Date.now() - V40._fwStoreAt < 1500;
+  V40.futFlushEnd = function () {
+    const q = V40._fwEndQ.splice(0);
+    q.forEach((f, i) => setTimeout(() => { try { f(); } catch (e) {} }, 300 + i * 1500));
+  };
+  function hold(f) {
+    V40._fwEndQ.push(f);
+    clearTimeout(fwTimer);
+    fwTimer = setTimeout(function chk() { if (V40._fwOpen) return; if (Date.now() - V40._fwStoreAt < 1500) { fwTimer = setTimeout(chk, 500); return; } V40.futFlushEnd(); }, 1600);
+  }
+  V40.futQueueEndMsg = function (m) { hold(() => V40.toast(m)); };
+  const toast0 = V40.toast, confetti0 = V40.confetti, sound0 = V40.sound;
+  V40.toast = function () { const a = arguments; if (holding()) { hold(() => toast0.apply(V40, a)); return; } return toast0.apply(V40, a); };
+  V40.confetti = function () { const a = arguments; if (holding()) { hold(() => confetti0.apply(V40, a)); return; } return confetti0.apply(V40, a); };
+  V40.sound = function (k) { const a = arguments; if ((k === 'trophy' || k === 'level') && holding()) { hold(() => sound0.apply(V40, a)); return; } return sound0.apply(V40, a); };
   V40.futWatch = function (s, A, B) {
     if (!s) return;
+    V40._fwOpen = true;
     const fb = (T, n) => { const p = V40.futCastSync(T); const out = p.slice(0, n); let k = 1; while (out.length < n) out.push(`Figurante ${k++}`); return out; };
     const nA = s.la && s.la.length ? s.la.length : (s.lb && s.lb.length ? s.lb.length : 11), nB = s.lb && s.lb.length ? s.lb.length : nA;
     const la = (s.la && s.la.length ? s.la : fb(A, nA)).slice(0, 11);
@@ -321,6 +342,7 @@
       if (s.pen) say(`🥅 Pênaltis: ${s.pen[0]} × ${s.pen[1]} — ${(s.pen[0] > s.pen[1] ? A : B).name} passa!`);
       const gl = (s.ev || []).map(([m, sd, n]) => `${m}' ${n || (sd === 'a' ? A : B).name}`).join(' · ');
       say(`🏁 Fim de jogo: ${A.name} ${sa} × ${sb} ${B.name}${gl ? ` — gols: ${gl}` : ''}`);
+      V40._fwOpen = false; V40.futFlushEnd();
     }
     function draw() {
       const now = performance.now();
@@ -356,7 +378,7 @@
     }
     kickoff(poss);
     function loop(now) {
-      if (!document.body.contains(cv)) return;     // fechou
+      if (!document.body.contains(cv)) { if (!done) { V40._fwOpen = false; V40.futFlushEnd(); } return; }     // fechou
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (!done) step(dt);
       draw();
@@ -400,6 +422,7 @@
   V40.futSimsAll = simsGet;
   const statsMemo = new Map();
   V40.futStore = function (id, s, a, b) {
+    V40._fwStoreAt = Date.now();
     try {
       const all = simsGet();
       all[id] = { s: Object.assign({ ga: s.ga, gb: s.gb, ev: s.ev, la: s.la, lb: s.lb, ra: s.ra, rb: s.rb, et: s.et, pen: s.pen, w: s.w }, V40.futPackEx(s)), a, b, at: Date.now() };
