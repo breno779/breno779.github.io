@@ -215,6 +215,16 @@
     } catch (e) {}
   }, 1500);
 
+  // 01/12/2026: o "🔁 Quero rever" do Ultimate foi tocado sem querer — desfaz 1x
+  setTimeout(() => {
+    try {
+      if (localStorage.getItem('v40-fix-rewatch-k52')) return;
+      const u = items.find(i => i.key === 'k52');
+      if (u && u.rewatch) { delete u.rewatch; save(); render(); }
+      localStorage.setItem('v40-fix-rewatch-k52', '1');
+    } catch (e) {}
+  }, 1600);
+
   // ---------- 89 ⏳ contagem regressiva + 33 🏁 previsão ----------
   const PREMIERES = [['2026-12-17', '🎬 Vingadores: Doomsday'], ['2027-12-17', '⚔️ Vingadores: Guerras Secretas']];
   const skipCache = {};

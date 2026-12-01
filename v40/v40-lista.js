@@ -140,6 +140,7 @@
       if (!V40.guard()) return;
       const sel = [...document.querySelectorAll('[data-skipep]:checked')].map(x => +x.dataset.skipep);
       if (!sel.length) return;
+      if (!confirm(`Pular ${sel.length} episódio(s) de "${name(it)}"? Eles saem do cronograma.`)) return;
       it.epDone = Array.isArray(it.epDone) ? it.epDone : [];
       it.epSkip = Array.isArray(it.epSkip) ? it.epSkip : [];
       sel.forEach(e => { it.epDone[e] = true; it.epSkip[e] = true; });
@@ -161,6 +162,7 @@
   // ---------- 90 🎟 cinema · 91 📓 diário ----------
   V40.toggleCinema = function (it) {
     if (!V40.guard()) return;
+    if (!confirm(`${it.cinema ? 'Tirar o "visto no cinema"' : 'Marcar como visto no cinema'}: "${name(it)}"?`)) return;
     it.cinema = it.cinema ? null : V40.today();
     save(); render();
     V40.toast(it.cinema ? '🎟 Visto no cinema!' : '↺ Tirou o "cinema"');

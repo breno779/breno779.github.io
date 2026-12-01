@@ -775,6 +775,7 @@
       const act = b.dataset.act;
       if (act === 'rewatch') {
         if (!V40.guard()) return;
+        if (!confirm(`${it.rewatch ? 'Tirar do' : 'Colocar no'} "quero rever": "${V40.cleanName ? V40.cleanName(it) : it.text}"?`)) return;
         it.rewatch = !it.rewatch;
         save(); render();
         V40.toast(it.rewatch ? '🔁 Adicionado ao "quero rever"' : '🔁 Tirado do "quero rever"');
