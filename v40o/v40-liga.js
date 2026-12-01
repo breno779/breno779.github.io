@@ -1691,4 +1691,53 @@
     const nw = document.getElementById('v40EdNew');
     if (nw) nw.addEventListener('click', () => { V40.set(KO_KEY, null); V40.renderLiga(); });
   }
+
+  // =====================================================================
+  // v40.8.43 — mudou a nota de um título? os jogos dele na Liga voltam pra simular de novo
+  //   (pedido em 01/12/2026). Vale pras 2 listas, cada uma com a sua liga.
+  // =====================================================================
+  const RSNAP = 'rate-snap';
+  const rateSig = it => JSON.stringify([typeof it.rating === 'number' ? it.rating : 0, Array.isArray(it.epRatings) ? it.epRatings : null]);
+  const curSigs = () => { const o = {}; (typeof items !== 'undefined' ? items : []).forEach(it => { if (it && it.key) o[it.key] = rateSig(it); }); return o; };
+  V40.ligaRedoKeys = function (keys, why) {
+    const ks = new Set(keys);
+    let teams = []; try { teams = V40.ligaTeams(); } catch (e) { return 0; }
+    const T = teams.filter(t => (t.units || []).some(u => u.it && ks.has(u.it.key)));
+    if (!T.length) return 0;
+    const pids = new Set(T.map(t => t.pid));
+    const st = l4();
+    const gone = Object.keys(st.res || {}).filter(k => { const [a, b] = k.split('§'); return pids.has(a) || pids.has(b); });
+    if (!gone.length) return 0;
+    try { V40.set('backup-redo-' + Date.now(), { res: st.res, log: st.log, score: st.score }); } catch (e) {}
+    const G = new Set(gone);
+    gone.forEach(k => { delete st.res[k]; if (st.score) delete st.score[k]; try { V40.futForget('l4|' + k); } catch (e) {} });
+    st.log = (st.log || []).filter(k => !G.has(k));
+    if (st.lastSim && G.has(st.lastSim.k)) st.lastSim = null;
+    if (st.day && Array.isArray(st.day.keys)) st.day.keys = st.day.keys.filter(k => !G.has(k));
+    V40.set(L4_KEY, st);
+    // limpa backups antigos (guarda só os 3 últimos)
+    try { Object.keys(localStorage).filter(k => /backup-redo-\d+$/.test(k)).sort().slice(0, -3).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    const names = T.map(t => t.name).slice(0, 3).join(', ');
+    V40.toast(`🔁 ${why || 'Nota mudou'}: ${gone.length} jogo${gone.length > 1 ? 's' : ''} de ${names} volta${gone.length > 1 ? 'm' : ''} pra simular`);
+    try { if (document.getElementById('v40L4') || document.querySelector('#tabLiga.active, #tabLiga:not([hidden])')) V40.renderLiga(); } catch (e) {}
+    return gone.length;
+  };
+  function rateWatch() {
+    const now = curSigs();
+    const snap = V40.get(RSNAP, null);
+    V40.set(RSNAP, now);
+    if (!snap) return;
+    const changed = Object.keys(now).filter(k => snap[k] !== undefined && snap[k] !== now[k]);
+    if (changed.length) V40.ligaRedoKeys(changed);
+  }
+  let rwT = null;
+  const saveR = window.save;
+  window.save = function () { const r = saveR.apply(this, arguments); clearTimeout(rwT); rwT = setTimeout(() => { try { rateWatch(); } catch (e) {} }, 800); return r; };
+  setTimeout(() => {
+    try {
+      // uma vez: X-Men, X-Men 2 e Loki T1 tiveram a nota mudada em 01/12/2026, antes disso existir
+      if (!V40.get('redo-1201', false)) { V40.set('redo-1201', true); V40.ligaRedoKeys(['k26', 'k30', 'k121'], 'Notas novas'); }
+      if (!V40.get(RSNAP, null)) V40.set(RSNAP, curSigs());
+    } catch (e) {}
+  }, 1500);
 })();
