@@ -222,7 +222,8 @@ const REAL={
  ale0:[['Bayern München',['#dc052d','#ffffff']],['Bayer Leverkusen',['#e32221','#111111']],['Stuttgart',['#ffffff','#e32219']],['RB Leipzig',['#ffffff','#dd0741']],['Borussia Dortmund',['#fde100','#111111']],['Eintracht Frankfurt',['#111111','#e1000f']],['Freiburg',['#ffffff','#e2001a']],['Mainz 05',['#c3141e','#ffffff']],['Werder Bremen',['#1d9053','#ffffff']],['Wolfsburg',['#65b32e','#ffffff']],['Augsburg',['#c8102e','#46733f']],['Hoffenheim',['#1c63b7','#ffffff']],['Union Berlin',['#eb1923','#ffe600']],['Mönchengladbach',['#ffffff','#111111']],['St. Pauli',['#5a3010','#ffffff']],['Heidenheim',['#e30613','#003d7c']],['Köln',['#ffffff','#e2001a']],['Hamburger SV',['#ffffff','#1c3f94']]],
  ale1:['Schalke 04','Hertha BSC','Fortuna Düsseldorf','Hannover 96','Karlsruher SC','1. FC Nürnberg','Kaiserslautern','Paderborn','Darmstadt 98','Magdeburg','Holstein Kiel','Elversberg','Eintracht Braunschweig','Greuther Fürth','Preußen Münster','SSV Ulm','VfL Bochum','Arminia Bielefeld'],
  bra1:['Botafogo','Internacional','Sport','Goiás','Ceará','Remo','Náutico','Criciúma','Cuiabá','Atlético-GO','Operário-PR','CRB','Chapecoense','Ferroviária','Botafogo-SP','São Bernardo','Santa Cruz','Athletic Club','Inter de Limeira','Maringá'],
- bra2:['Paysandu','Ponte Preta','América-MG','Avaí','Londrina','ABC','Figueirense','Amazonas','Volta Redonda','Ituano','Brusque','Caxias','Guarani-SP','Ypiranga-RS','Anápolis','Floresta','Gama','Nacional-AM','ASA','Botafogo-PB']};
+ bra2:['Paysandu','Ponte Preta','América-MG','Avaí','Londrina','ABC','Figueirense','Amazonas','Volta Redonda','Ituano','Brusque','Caxias','Guarani-SP','Ypiranga-RS','Anápolis','Floresta','Gama','Nacional-AM','ASA','Botafogo-PB'],
+ bra3:['Portuguesa','América-RN','Tocantinópolis','Humaitá','Rio Branco-AC','São Raimundo','Nova Iguaçu','Boavista','Trem','Fast Clube','Cametá','Águia de Marabá','Pouso Alegre','Ríver-PI','Altos','Sousa','Campinense','Treze','Brasil de Pelotas','Cianorte']};
 
 let G=null; // game state
 
@@ -283,7 +284,7 @@ function buildWorld(){
     });
     G.leagues.push({country:co.id,nome:co.nome,flag:co.flag,prest:co.prest,divs});
   });
-  brandLeague('bra',0,BRA_A); brandLeague('bra',1,REAL.bra1); brandLeague('bra',2,REAL.bra2);
+  brandLeague('bra',0,BRA_A); brandLeague('bra',1,REAL.bra1); brandLeague('bra',2,REAL.bra2); brandLeague('bra',3,REAL.bra3);
   brandLeague('eng',0,REAL.eng0); brandLeague('eng',1,REAL.eng1);
   brandLeague('esp',0,REAL.esp0); brandLeague('esp',1,REAL.esp1);
   brandLeague('ita',0,REAL.ita0); brandLeague('ita',1,REAL.ita1);
