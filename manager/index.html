@@ -108,7 +108,23 @@ const rnd=()=>Math.random();
 const ri=(a,b)=>a+Math.floor(rnd()*(b-a+1));
 const pick=a=>a[Math.floor(rnd()*a.length)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const money=m=>m>=1?('€'+(m>=100?Math.round(m):m.toFixed(1))+'M'):('€'+Math.round(m*1000)+'k');
+const money=m=>m>=1000?('€'+(m/1000).toFixed(2)+'B'):m>=1?('€'+(m>=100?Math.round(m):m.toFixed(1))+'M'):('€'+Math.round(m*1000)+'k');
+
+/* ---------- ECONOMY (Transfermarkt-like, realistic scale) ---------- */
+function playerValue(rating,age){
+  let v=Math.pow(Math.max(rating-50,2),3.2)/892;          // €M by rating (90≈150, 80≈60, 70≈16, 60≈1.8)
+  const m=age<=21?1.15:age<=27?1.0:age<=30?0.85:age<=32?0.6:0.42;
+  return Math.max(0.1,Math.round(v*m*10)/10);
+}
+function valOf(p){return playerValue(p.rating,p.age||26);}
+function squadValue(club){return Math.round(club.players.reduce((s,p)=>s+valOf(p),0)*10)/10;}
+function wageBill(club){return Math.round(squadValue(club)*0.15*10)/10;} // annual, ~15% of value
+function stars(ov){const v=clamp(Math.round((ov-48)/9*2)/2,0.5,5);let h='';
+  for(let i=1;i<=5;i++){
+    if(v>=i)h+='<span style="color:#ffd24a">★</span>';
+    else if(v>=i-0.5)h+='<span style="background:linear-gradient(90deg,#ffd24a 50%,#4a5468 50%);-webkit-background-clip:text;background-clip:text;color:transparent">★</span>';
+    else h+='<span style="color:#4a5468">★</span>';}
+  return `<span style="letter-spacing:1px;white-space:nowrap">${h}</span>`;}
 
 /* ---------- WORLD DATA ---------- */
 const COUNTRIES=[
@@ -182,7 +198,7 @@ const FIRST=['Lucas','Mateo','Gabriel','Léo','Thiago','Diego','Bruno','Marco','
 const LAST=['Silva','Rossi','Müller','Dubois','García','Santos','Costa','Nowak','Horta','Vidal','Lima','Moreno','Ferreira','Esposito','Lefevre','Petrov','Yılmaz','Okafor','Tanaka','Mendes','Cruz','Nunes','Baker','Fischer','Marchetti','Romero','Prado','Vargas','Salgado','Reis','Fontes','Cordeiro','Vilela','Teixeira','Lacerda'];
 
 const POS_LAYOUT=[['GK',2],['DEF',5],['MID',5],['ATT',4]];
-const TIER_STR=[1.0,0.86,0.74,0.64];
+const TIER_STR=[1.0,0.82,0.68,0.56];
 const TIER_BUD=[1,0.4,0.15,0.05];
 
 let G=null; // game state
@@ -192,7 +208,7 @@ function genPlayers(strength){
   const ps=[];
   POS_LAYOUT.forEach(([pos,n])=>{
     for(let i=0;i<n;i++){
-      ps.push({name:pick(FIRST)+' '+pick(LAST),pos,rating:clamp(strength+ri(-9,9),42,95)});
+      ps.push({name:pick(FIRST)+' '+pick(LAST),pos,rating:clamp(strength+ri(-15,6),40,95),age:ri(18,34)});
     }
   });
   return ps;
@@ -222,7 +238,9 @@ function genClub(country,tier){
   }
   const strength=clamp(Math.round(country.prest*TIER_STR[tier]+ri(-6,6)),45,93);
   const players=genPlayers(strength);
-  const budget=Math.max(0.5,Math.round(country.prest*TIER_BUD[tier]*(strength/70)*(0.7+rnd()*0.7)*10)/10);
+  const sv=players.reduce((s,p)=>s+playerValue(p.rating,p.age),0);
+  const floor=[20,5,1,0.3][tier]||0.3;
+  const budget=Math.max(floor,Math.round(sv*(0.15+rnd()*0.15)*10)/10); // transfer kitty ~15-30% of squad value
   const hues=[['#d12d2d','#ffffff'],['#1f4fd1','#ffffff'],['#1a9e55','#ffffff'],['#f2b705','#111111'],
     ['#111111','#f2b705'],['#6a1fd1','#ffffff'],['#d11f8f','#ffffff'],['#0b7d8f','#ffffff'],['#e2572b','#111111']];
   const kit=pick(hues);
@@ -460,8 +478,8 @@ function scrSelect(){
     const clubs=divClubs(tmp.selCountry,tmp.selTier).slice().sort((a,b)=>b.overall-a.overall);
     d.querySelector('#clubs').innerHTML=clubs.map(c=>`<div class="club-item ${tmp.selClub===c.id?'sel':''}" data-id="${c.id}">
       ${shirtSVG(c.kitP,c.kitS)}
-      <div style="flex:1"><b>${c.name}</b><div class="sub">Overall ${c.overall} · Orçamento ${money(c.budget)}</div></div>
-      <span class="pill">ATA ${c.atk} · MEI ${c.midr} · DEF ${c.def}</span></div>`).join('');
+      <div style="flex:1"><b>${c.name}</b><div class="sub">${stars(c.overall)} · Elenco ${money(squadValue(c))} · 💰 ${money(c.budget)}</div></div>
+      <span class="pill">DEF ${c.def} · MEI ${c.midr} · ATA ${c.atk}</span></div>`).join('');
     d.querySelectorAll('.club-item').forEach(it=>it.onclick=()=>{tmp.selClub=it.dataset.id;paintClubs();d.querySelector('#go').disabled=false;});
   };
   paintClubs();
@@ -520,8 +538,8 @@ function scrDash(){
 
     <div class="grid3">
       <div class="card center"><div class="sub">Posição</div><div class="big">${pos}º</div><div class="sub">${dv.name}</div></div>
-      <div class="card center"><div class="sub">Overall</div><div class="big">${c.overall}</div><div class="sub">ATA ${c.atk}·MEI ${c.midr}·DEF ${c.def}</div></div>
-      <div class="card center"><div class="sub">Orçamento</div><div class="big" style="font-size:1.25rem">${money(c.budget)}</div><div class="sub">${c.sponsor?('Patroc.: '+c.sponsor.nome):'Sem patrocínio'}</div></div>
+      <div class="card center"><div class="sub">Overall</div><div class="big">${c.overall}</div><div>${stars(c.overall)}</div><div class="sub">DEF ${c.def}·MEI ${c.midr}·ATA ${c.atk}</div></div>
+      <div class="card center"><div class="sub">Caixa</div><div class="big" style="font-size:1.25rem">${money(c.budget)}</div><div class="sub">Elenco ${money(squadValue(c))}</div></div>
     </div>
 
     <div class="card">
@@ -650,11 +668,12 @@ function scrSquad(){
   const ordered=c.players.slice().sort((a,b)=>({GK:0,DEF:1,MID:2,ATT:3}[a.pos]-{GK:0,DEF:1,MID:2,ATT:3}[b.pos])||b.rating-a.rating);
   const d=el(`<div><div class="card">
     <div class="crumbs">👥 <b>Elenco — ${c.name}</b> · ${c.players.length} jogadores</div>
-    <table class="players"><thead><tr><th class="nm">Jogador</th><th>Pos</th><th>Nota</th><th></th></tr></thead>
-    <tbody>${ordered.map(p=>`<tr><td class="nm">${starterIds.has(p.name)?'⭐ ':''}${p.name}</td><td>${p.pos}</td>
+    <div class="sub">Valor total do elenco: <b>${money(squadValue(c))}</b> · Folha salarial: <b>${money(wageBill(c))}/ano</b></div>
+    <table class="players" style="margin-top:8px"><thead><tr><th class="nm">Jogador</th><th>Pos</th><th>Idade</th><th>Nota</th><th>Valor</th></tr></thead>
+    <tbody>${ordered.map(p=>`<tr><td class="nm">${starterIds.has(p.name)?'⭐ ':''}${p.name}</td><td>${p.pos}</td><td>${p.age||26}</td>
       <td><span class="barmini"><i style="width:${p.rating}%"></i></span> ${p.rating}</td>
-      <td>${starterIds.has(p.name)?'<span class="pill">Titular</span>':''}</td></tr>`).join('')}</tbody></table>
-    <div class="note">⭐ = titular (os 11 melhores por posição formam o time). Compre reforços no mercado de transferências para subir essas notas.</div>
+      <td><b>${money(valOf(p))}</b></td></tr>`).join('')}</tbody></table>
+    <div class="note">⭐ = titular (os 11 melhores por posição formam o time). O valor de mercado sobe com a nota e cai com a idade — igual na vida real.</div>
     <div class="row" style="margin-top:12px"><button class="ghost" id="rn">✏️ Renomear elenco</button><button class="ghost" id="bk">← Voltar</button></div>
   </div></div>`);
   d.querySelector('#rn').onclick=()=>go('editSquad');
@@ -693,7 +712,9 @@ function scrFin(){
   if(!tmp.offers)tmp.offers=sponsorOffers(c);
   const d=el(`<div><div class="card">
     <div class="crumbs">💰 <b>Finanças — ${c.name}</b></div>
-    <div class="kv"><span>Orçamento disponível</span><b>${money(c.budget)}</b></div>
+    <div class="kv"><span>Caixa para transferências</span><b>${money(c.budget)}</b></div>
+    <div class="kv"><span>Valor do elenco</span><b>${money(squadValue(c))}</b></div>
+    <div class="kv"><span>Folha salarial (estimada)</span><b>${money(wageBill(c))}/ano</b></div>
     <div class="kv"><span>Patrocínio atual</span><b>${c.sponsor?c.sponsor.nome+' ('+money(c.sponsor.valor)+'/ano)':'Nenhum'}</b></div>
     <h3 style="margin-top:16px">Ofertas de patrocínio ${c.sponsor?'(já assinado nesta temporada)':''}</h3>
     <div class="grid3">${tmp.offers.map((o,i)=>`<div class="card" style="margin:0">
@@ -728,35 +749,37 @@ function scrKit(){
 }
 
 /* ---- TRANSFERS ---- */
-function priceOf(r){return Math.max(0.3,Math.round((Math.max(r-50,0)**2)*0.06*10)/10);}
 function scrTransfers(){
   const c=MC();
   if(!tmp.market){const lvl=c.strength; tmp.market=[];
     for(let i=0;i<8;i++){const pos=pick(['GK','DEF','MID','ATT']);
-      tmp.market.push({name:pick(FIRST)+' '+pick(LAST),pos,rating:clamp(lvl+ri(-6,12),50,94)});}}
+      tmp.market.push({name:pick(FIRST)+' '+pick(LAST),pos,rating:clamp(lvl+ri(-6,12),50,94),age:ri(18,33)});}}
   const bench=c.players.slice().sort((a,b)=>a.rating-b.rating);
+  const sellVal=p=>Math.round(valOf(p)*0.85*10)/10;
   const d=el(`<div>
-    <div class="card"><div class="crumbs">🔁 <b>Mercado</b> · Orçamento: <b>${money(c.budget)}</b> · Elenco: ${c.players.length}</div></div>
-    <div class="card"><h3>Contratar (reforços disponíveis)</h3>
-      <table class="players"><tbody>${tmp.market.map((p,i)=>`<tr><td class="nm">${p.name}</td><td>${p.pos}</td>
-        <td>${p.rating}</td><td><b>${money(priceOf(p.rating))}</b></td>
-        <td><button class="sm blue" id="by${i}" ${c.budget<priceOf(p.rating)||c.players.length>=22?'disabled':''}>Comprar</button></td></tr>`).join('')}</tbody></table>
-      ${c.players.length>=22?'<div class="sub">Elenco cheio (máx. 22). Venda alguém primeiro.</div>':''}
+    <div class="card"><div class="crumbs">🔁 <b>Mercado</b> · Caixa: <b>${money(c.budget)}</b> · Elenco: ${c.players.length} · Valor: ${money(squadValue(c))}</div></div>
+    <div class="card"><h3>Contratar (valor de mercado)</h3>
+      <table class="players"><thead><tr><th class="nm">Jogador</th><th>Pos</th><th>Id</th><th>Nota</th><th>Valor</th><th></th></tr></thead>
+      <tbody>${tmp.market.map((p,i)=>`<tr><td class="nm">${p.name}</td><td>${p.pos}</td><td>${p.age}</td>
+        <td>${p.rating}</td><td><b>${money(valOf(p))}</b></td>
+        <td><button class="sm blue" id="by${i}" ${c.budget<valOf(p)||c.players.length>=25?'disabled':''}>Comprar</button></td></tr>`).join('')}</tbody></table>
+      ${c.players.length>=25?'<div class="sub">Elenco cheio (máx. 25). Venda alguém primeiro.</div>':''}
     </div>
-    <div class="card"><h3>Vender (recebe ~60% do valor)</h3>
-      <table class="players"><tbody>${bench.slice(0,6).map((p,i)=>`<tr><td class="nm">${p.name}</td><td>${p.pos}</td><td>${p.rating}</td>
-        <td><b>${money(Math.round(priceOf(p.rating)*0.6*10)/10)}</b></td>
+    <div class="card"><h3>Vender (recebe ~85% do valor)</h3>
+      <table class="players"><thead><tr><th class="nm">Jogador</th><th>Pos</th><th>Id</th><th>Nota</th><th>Recebe</th><th></th></tr></thead>
+      <tbody>${bench.slice(0,8).map((p,i)=>`<tr><td class="nm">${p.name}</td><td>${p.pos}</td><td>${p.age||26}</td><td>${p.rating}</td>
+        <td><b>${money(sellVal(p))}</b></td>
         <td><button class="sm ghost" id="sl${i}" ${c.players.length<=14?'disabled':''}>Vender</button></td></tr>`).join('')}</tbody></table>
       ${c.players.length<=14?'<div class="sub">Elenco mínimo atingido (14).</div>':''}
     </div>
     <div class="row"><button class="ghost" id="bk">← Voltar</button></div>
   </div>`);
   tmp.market.forEach((p,i)=>{const b=d.querySelector('#by'+i);if(b&&!b.disabled)b.onclick=()=>{
-    c.budget=Math.round((c.budget-priceOf(p.rating))*10)/10; c.players.push({...p});
+    c.budget=Math.round((c.budget-valOf(p))*10)/10; c.players.push({...p});
     tmp.market.splice(i,1); computeOverall(c); c.strength=c.overall; save(); go('transfers');};});
-  bench.slice(0,6).forEach((p,i)=>{const b=d.querySelector('#sl'+i);if(b&&!b.disabled)b.onclick=()=>{
-    c.budget=Math.round((c.budget+priceOf(p.rating)*0.6)*10)/10;
-    c.players=c.players.filter(x=>x!==p); computeOverall(c); save(); go('transfers');};});
+  bench.slice(0,8).forEach((p,i)=>{const b=d.querySelector('#sl'+i);if(b&&!b.disabled)b.onclick=()=>{
+    c.budget=Math.round((c.budget+sellVal(p))*10)/10;
+    c.players=c.players.filter(x=>x!==p); computeOverall(c); c.strength=c.overall; save(); go('transfers');};});
   d.querySelector('#bk').onclick=()=>{tmp.market=null;go('dash');};
   return d;
 }
@@ -805,11 +828,15 @@ function scrSeasonEnd(){
     if(pos===1&&dv.tier===0) setupContinental();
     if(promoted)swapClubsBetweenDivs(c,-1);
     else if(relegated)swapClubsBetweenDivs(c,1);
-    // regenerate opponents freshness (small drift) + reset sponsor/offers for new season
+    // season finance: revenue (prize + TV by tier/prestige, better with higher finish) minus wages
+    const prize=Math.round((c.prest*TIER_BUD[c.tier]*1.8)*(1+(10-pos)/22)*10)/10;
+    const wages=wageBill(c);
+    c.budget=Math.max(0.3,Math.round((c.budget+prize-wages)*10)/10);
+    // reset sponsor/offers for new season
     c.sponsor=null; tmp.offers=null;
     G.year++;
-    // mild progression of squad
-    c.players.forEach(p=>p.rating=clamp(p.rating+ri(-1,1),42,95)); computeOverall(c); c.strength=c.overall;
+    // mild progression of squad + everyone ages one year
+    c.players.forEach(p=>{p.rating=clamp(p.rating+ri(-1,1),42,95);p.age=(p.age||26)+1;}); computeOverall(c); c.strength=c.overall;
     newSeasonSchedule(); save(); go('dash');
   };
   return d;
