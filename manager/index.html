@@ -362,7 +362,8 @@ function render(){
   app.appendChild(({
     start:scrStart, createMgr:scrCreate, selClub:scrSelect, dash:scrDash,
     match:scrMatchIntro, table:scrTable, squad:scrSquad, finances:scrFin,
-    kit:scrKit, transfers:scrTransfers, seasonEnd:scrSeasonEnd, continental:scrContinental
+    kit:scrKit, transfers:scrTransfers, seasonEnd:scrSeasonEnd, continental:scrContinental,
+    editLeague:scrEditLeague, editSquad:scrEditSquad
   }[screen]||scrStart)());
 }
 
@@ -452,7 +453,8 @@ function scrSelect(){
       <label>País</label><select id="co">${COUNTRIES.map(c=>`<option value="${c.id}" ${c.id===tmp.selCountry?'selected':''}>${c.flag} ${c.nome} — ${c.divs.length} divisões</option>`).join('')}</select>
       <label>Divisão</label><select id="dv">${lg.divs.map(dd=>`<option value="${dd.tier}" ${dd.tier===tmp.selTier?'selected':''}>${dd.name} (${dd.tier+1}ª divisão)</option>`).join('')}</select>
       <div id="clubs" style="margin-top:12px"></div>
-      <div class="row" style="margin-top:14px"><button id="go" disabled>Assumir o clube →</button><button class="ghost" id="bk">Voltar</button></div>
+      <div class="row" style="margin-top:14px"><button id="go" disabled>Assumir o clube →</button><button class="ghost" id="ed">✏️ Editar nomes</button><button class="ghost" id="bk">Voltar</button></div>
+      <div class="note">Quer os nomes reais? Clique em <b>Editar nomes</b> e deixe a liga do seu jeito — este jogo é seu.</div>
     </div></div>`);
   const paintClubs=()=>{
     const clubs=divClubs(tmp.selCountry,tmp.selTier).slice().sort((a,b)=>b.overall-a.overall);
@@ -470,7 +472,27 @@ function scrSelect(){
     G.managerClubId=tmp.selClub; G.managerClub=MC;
     newSeasonSchedule(); G.tactic='bal'; save(); go('dash');
   };
+  d.querySelector('#ed').onclick=()=>go('editLeague');
   d.querySelector('#bk').onclick=()=>go('createMgr');
+  return d;
+}
+
+/* ---- EDIT LEAGUE NAMES ---- */
+function scrEditLeague(){
+  const lg=leagueOf(tmp.selCountry), dv=lg.divs[tmp.selTier];
+  const ordered=divClubs(tmp.selCountry,tmp.selTier).slice().sort((a,b)=>b.overall-a.overall);
+  const d=el(`<div><div class="card">
+    <div class="crumbs">✏️ <b>Editar nomes dos times</b> · ${lg.flag} ${dv.name}</div>
+    <div class="sub">Um nome por linha, na mesma ordem da lista. Troque pelos nomes reais que você quiser — é o seu jogo.</div>
+    <textarea id="ta" style="min-height:280px;margin-top:10px">${ordered.map(c=>c.name).join('\n')}</textarea>
+    <div class="row" style="margin-top:12px"><button id="ap">Aplicar nomes</button><button class="ghost" id="bk">← Voltar</button></div>
+  </div></div>`);
+  d.querySelector('#ap').onclick=()=>{
+    const lines=d.querySelector('#ta').value.split('\n');
+    ordered.forEach((c,i)=>{const nm=(lines[i]||'').trim();if(nm){c.name=nm;c.short=nm.split(' ')[0].slice(0,3).toUpperCase();}});
+    save();go('selClub');
+  };
+  d.querySelector('#bk').onclick=()=>go('selClub');
   return d;
 }
 
@@ -633,9 +655,29 @@ function scrSquad(){
       <td><span class="barmini"><i style="width:${p.rating}%"></i></span> ${p.rating}</td>
       <td>${starterIds.has(p.name)?'<span class="pill">Titular</span>':''}</td></tr>`).join('')}</tbody></table>
     <div class="note">⭐ = titular (os 11 melhores por posição formam o time). Compre reforços no mercado de transferências para subir essas notas.</div>
-    <div class="row" style="margin-top:12px"><button class="ghost" id="bk">← Voltar</button></div>
+    <div class="row" style="margin-top:12px"><button class="ghost" id="rn">✏️ Renomear elenco</button><button class="ghost" id="bk">← Voltar</button></div>
   </div></div>`);
+  d.querySelector('#rn').onclick=()=>go('editSquad');
   d.querySelector('#bk').onclick=()=>go('dash');
+  return d;
+}
+
+/* ---- EDIT SQUAD NAMES ---- */
+function scrEditSquad(){
+  const c=MC(); const ord={GK:0,DEF:1,MID:2,ATT:3};
+  const ordered=c.players.slice().sort((a,b)=>ord[a.pos]-ord[b.pos]||b.rating-a.rating);
+  const d=el(`<div><div class="card">
+    <div class="crumbs">✏️ <b>Renomear elenco</b> · ${c.name}</div>
+    <div class="sub">Um jogador por linha, na ordem abaixo. A posição e a nota são mantidas — é só trocar o nome. Cole os nomes reais que quiser.</div>
+    <textarea id="ta" style="min-height:320px;margin-top:10px">${ordered.map(p=>p.pos+' | '+p.name).join('\n')}</textarea>
+    <div class="row" style="margin-top:12px"><button id="ap">Aplicar nomes</button><button class="ghost" id="bk">← Voltar</button></div>
+  </div></div>`);
+  d.querySelector('#ap').onclick=()=>{
+    const lines=d.querySelector('#ta').value.split('\n');
+    ordered.forEach((p,i)=>{let nm=(lines[i]||'');if(nm.includes('|'))nm=nm.split('|').slice(1).join('|');nm=nm.trim();if(nm)p.name=nm;});
+    save();go('squad');
+  };
+  d.querySelector('#bk').onclick=()=>go('squad');
   return d;
 }
 
