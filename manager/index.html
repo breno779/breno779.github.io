@@ -203,14 +203,14 @@ const TIER_BUD=[1,0.4,0.15,0.05];
 // real-ish team counts per division (default 20 where unspecified)
 const SIZES={eng:[20,24,24,24],esp:[20,22],ale:[18,18,20],ita:[20,20,20],fra:[18,18,18],bra:[20,20,20,20],por:[18,18],sco:[12,10,18],jpn:[20,20,20]};
 // 20 real Brazilian Série A clubs (names + kit colours only; representative current top flight, editable)
-const BRA_A=[
- ['Flamengo',['#c52613','#1a1a1a']],['Palmeiras',['#0a6b3b','#ffffff']],['Botafogo',['#111111','#ffffff']],
- ['Fluminense',['#7a1f3d','#0a6b3b']],['Corinthians',['#111111','#ffffff']],['São Paulo',['#ffffff','#c52613']],
- ['Atlético-MG',['#111111','#ffffff']],['Cruzeiro',['#1f4fd1','#ffffff']],['Grêmio',['#1a6fc4','#111111']],
- ['Internacional',['#c52613','#ffffff']],['Bahia',['#1f4fd1','#c52613']],['Fortaleza',['#1f4fd1','#c52613']],
- ['Athletico-PR',['#c52613','#111111']],['Santos',['#ffffff','#111111']],['RB Bragantino',['#ffffff','#c52613']],
- ['Vasco da Gama',['#111111','#ffffff']],['Vitória',['#c52613','#111111']],['Juventude',['#0a6b3b','#ffffff']],
- ['Ceará',['#111111','#ffffff']],['Mirassol',['#f2b705','#0a6b3b']]];
+const BRA_A=[ // Série A 2027 (real — 2026 season concluded)
+ ['Flamengo',['#c52613','#1a1a1a']],['Palmeiras',['#0a6b3b','#ffffff']],['Cruzeiro',['#1f4fd1','#ffffff']],
+ ['São Paulo',['#ffffff','#c52613']],['Fluminense',['#7a1f3d','#0a6b3b']],['Corinthians',['#111111','#ffffff']],
+ ['Atlético-MG',['#111111','#ffffff']],['Bahia',['#1f4fd1','#c52613']],['Grêmio',['#1a6fc4','#111111']],
+ ['Fortaleza',['#1f4fd1','#c52613']],['Vasco da Gama',['#111111','#ffffff']],['Santos',['#ffffff','#111111']],
+ ['RB Bragantino',['#ffffff','#c52613']],['Athletico-PR',['#c52613','#111111']],['Mirassol',['#f2b705','#0a6b3b']],
+ ['Vitória',['#c52613','#111111']],['Juventude',['#0a6b3b','#ffffff']],['Coritiba',['#0a6b3b','#ffffff']],
+ ['Novorizontino',['#f2b705','#111111']],['Vila Nova',['#c52613','#ffffff']]];
 // Real recent club names for top + second divisions (not the exact 2027 table — editable in-game).
 const REAL={
  eng0:[['Liverpool',['#c8102e','#ffffff']],['Arsenal',['#ef0107','#ffffff']],['Manchester City',['#6cabdd','#ffffff']],['Chelsea',['#034694','#ffffff']],['Newcastle United',['#111111','#ffffff']],['Aston Villa',['#95bfe5','#670e36']],['Tottenham Hotspur',['#ffffff','#132257']],['Manchester United',['#da020e','#ffffff']],['Nottingham Forest',['#dd0000','#ffffff']],['Brighton',['#0057b8','#ffffff']],['Bournemouth',['#da291c','#111111']],['Brentford',['#e30613','#ffffff']],['Fulham',['#ffffff','#111111']],['Crystal Palace',['#1b458f','#c4122e']],['Everton',['#003399','#ffffff']],['West Ham',['#7a263a','#1bb1e7']],['Wolverhampton',['#fdb913','#111111']],['Leeds United',['#ffffff','#1d428a']],['Burnley',['#6c1d45','#99d6ea']],['Sunderland',['#eb172b','#ffffff']]],
@@ -221,8 +221,8 @@ const REAL={
  ita1:['Palermo','Sampdoria','Bari','Spezia','Cesena','Venezia','Südtirol','Modena','Reggiana','Catanzaro','Frosinone','Salernitana','Cittadella','Carrarese','Cosenza','Juve Stabia','Mantova','Monza','Empoli','Brescia'],
  ale0:[['Bayern München',['#dc052d','#ffffff']],['Bayer Leverkusen',['#e32221','#111111']],['Stuttgart',['#ffffff','#e32219']],['RB Leipzig',['#ffffff','#dd0741']],['Borussia Dortmund',['#fde100','#111111']],['Eintracht Frankfurt',['#111111','#e1000f']],['Freiburg',['#ffffff','#e2001a']],['Mainz 05',['#c3141e','#ffffff']],['Werder Bremen',['#1d9053','#ffffff']],['Wolfsburg',['#65b32e','#ffffff']],['Augsburg',['#c8102e','#46733f']],['Hoffenheim',['#1c63b7','#ffffff']],['Union Berlin',['#eb1923','#ffe600']],['Mönchengladbach',['#ffffff','#111111']],['St. Pauli',['#5a3010','#ffffff']],['Heidenheim',['#e30613','#003d7c']],['Köln',['#ffffff','#e2001a']],['Hamburger SV',['#ffffff','#1c3f94']]],
  ale1:['Schalke 04','Hertha BSC','Fortuna Düsseldorf','Hannover 96','Karlsruher SC','1. FC Nürnberg','Kaiserslautern','Paderborn','Darmstadt 98','Magdeburg','Holstein Kiel','Elversberg','Eintracht Braunschweig','Greuther Fürth','Preußen Münster','SSV Ulm','VfL Bochum','Arminia Bielefeld'],
- bra1:['Goiás','Coritiba','Novorizontino','Operário-PR','Avaí','Chapecoense','América-MG','CRB','Criciúma','Athletic Club','Amazonas','Botafogo-SP','Ferroviária','Paysandu','Volta Redonda','Vila Nova','Guarani','Ponte Preta','Cuiabá','Atlético-GO'],
- bra2:['Remo','Náutico','Ypiranga-RS','São Bernardo','Londrina','Figueirense','ABC','Confiança','Brusque','Tombense','Ituano','Botafogo-PB','Caxias','São José-RS','Floresta','CSA','Sampaio Corrêa','Aparecidense','Portuguesa','Maringá']};
+ bra1:['Botafogo','Internacional','Sport','Goiás','Ceará','Remo','Náutico','Criciúma','Cuiabá','Atlético-GO','Operário-PR','CRB','Chapecoense','Ferroviária','Botafogo-SP','São Bernardo','Santa Cruz','Athletic Club','Inter de Limeira','Maringá'],
+ bra2:['Paysandu','Ponte Preta','América-MG','Avaí','Londrina','ABC','Figueirense','Amazonas','Volta Redonda','Ituano','Brusque','Caxias','Guarani-SP','Ypiranga-RS','Anápolis','Floresta','Gama','Nacional-AM','ASA','Botafogo-PB']};
 
 let G=null; // game state
 
