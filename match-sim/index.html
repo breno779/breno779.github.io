@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Motor de Simulação de Partida</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#121c2e; --panel2:#18243a; --line:#243049;
+    --txt:#e7edf6; --muted:#8fa0bd; --accent:#38e07b; --accent2:#2f81f7;
+    --home:#4f8bff; --away:#ff6b6b; --warn:#ffcf5c; --radius:14px;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#15223a,#0b1220 60%);
+       color:var(--txt);font-family:var(--sans);line-height:1.45;padding:18px;}
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:1.4rem;margin:0 0 2px;letter-spacing:.3px}
+  .sub{color:var(--muted);font-size:.85rem;margin-bottom:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+        padding:16px;margin-bottom:16px}
+  .teams-setup{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:620px){.teams-setup{grid-template-columns:1fr}}
+  .team-edit h3{margin:0 0 10px;font-size:.95rem;display:flex;align-items:center;gap:8px}
+  .dot{width:10px;height:10px;border-radius:50%}
+  label{display:block;font-size:.72rem;color:var(--muted);margin:10px 0 3px;text-transform:uppercase;letter-spacing:.5px}
+  input[type=text]{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    border-radius:8px;padding:9px 10px;font-size:.95rem;font-family:var(--sans)}
+  textarea{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    border-radius:8px;padding:9px 10px;font-size:.82rem;font-family:var(--mono);resize:vertical;min-height:86px}
+  .slider-row{display:flex;align-items:center;gap:10px;margin:7px 0}
+  .slider-row span.lbl{font-size:.75rem;color:var(--muted);width:78px;flex:none}
+  .slider-row span.val{font-family:var(--mono);font-size:.85rem;width:30px;text-align:right;flex:none}
+  input[type=range]{flex:1;accent-color:var(--accent)}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  button{background:var(--accent);color:#06241a;border:0;border-radius:10px;padding:11px 18px;
+    font-weight:700;font-size:.95rem;cursor:pointer;font-family:var(--sans)}
+  button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .speed{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:.8rem}
+  .speed button{padding:6px 10px;font-size:.8rem;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+  .speed button.on{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+
+  .scoreboard{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;
+    background:linear-gradient(180deg,#16233c,#101a2d);border:1px solid var(--line);
+    border-radius:var(--radius);padding:18px}
+  .sb-team{text-align:center}
+  .sb-team .nm{font-weight:700;font-size:1.02rem}
+  .sb-team .ov{font-size:.72rem;color:var(--muted);margin-top:2px}
+  .sb-mid{text-align:center}
+  .sb-score{font-size:2.6rem;font-weight:800;font-family:var(--mono);letter-spacing:2px;line-height:1}
+  .sb-clock{font-family:var(--mono);font-size:.95rem;color:var(--warn);margin-top:6px}
+  .bar{height:8px;border-radius:5px;background:var(--panel2);overflow:hidden;display:flex;margin-top:14px}
+  .bar .h{background:var(--home)}
+  .bar .a{background:var(--away)}
+  .bar-lab{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin-top:5px}
+
+  .stats{display:grid;grid-template-columns:1fr auto 1fr;gap:4px 12px;font-size:.85rem;margin-top:4px}
+  .stats .s-h{text-align:right;font-family:var(--mono)}
+  .stats .s-a{text-align:left;font-family:var(--mono)}
+  .stats .s-m{text-align:center;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.4px}
+
+  .feed{max-height:340px;overflow-y:auto;font-size:.9rem}
+  .ev{display:flex;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line)}
+  .ev:last-child{border-bottom:0}
+  .ev .min{font-family:var(--mono);color:var(--muted);width:40px;flex:none;font-size:.82rem;padding-top:1px}
+  .ev .txt{flex:1}
+  .ev.goal{background:rgba(56,224,123,.08);border-radius:8px;padding:9px 8px}
+  .ev.goal .txt{font-weight:700}
+  .ev.card .txt{color:var(--warn)}
+  .ev.big .txt{color:var(--txt)}
+  .tag{font-size:.65rem;font-weight:700;padding:2px 7px;border-radius:20px;vertical-align:middle;margin-right:6px}
+  .tag.gol{background:var(--accent);color:#06241a}
+  .emptyfeed{color:var(--muted);text-align:center;padding:30px 0;font-size:.9rem}
+  details summary{cursor:pointer;color:var(--muted);font-size:.85rem}
+  .how{font-size:.85rem;color:var(--muted)}
+  .how code{background:var(--panel2);padding:1px 5px;border-radius:4px;color:var(--txt);font-family:var(--mono)}
+  .how b{color:var(--txt)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚽ Motor de Simulação de Partida</h1>
+  <div class="sub">Ajuste os atributos, aperte <b>Simular</b> e veja o jogo acontecer minuto a minuto. Nomes fictícios e totalmente editáveis.</div>
+
+  <!-- SETUP -->
+  <div class="card">
+    <div class="teams-setup">
+      <div class="team-edit">
+        <h3><span class="dot" style="background:var(--home)"></span> Time da Casa</h3>
+        <input type="text" id="homeName" value="Atlético Litoral">
+        <div class="slider-row"><span class="lbl">Ataque</span><input type="range" id="homeAtk" min="40" max="95" value="78"><span class="val" id="homeAtkV">78</span></div>
+        <div class="slider-row"><span class="lbl">Meio-campo</span><input type="range" id="homeMid" min="40" max="95" value="74"><span class="val" id="homeMidV">74</span></div>
+        <div class="slider-row"><span class="lbl">Defesa</span><input type="range" id="homeDef" min="40" max="95" value="72"><span class="val" id="homeDefV">72</span></div>
+        <label>Jogadores (um por linha — usados como autores dos gols)</label>
+        <textarea id="homeSquad">Marcelo Dias
+Thiago Nunes
+Rafael Cordeiro
+Léo Prado
+Bruno Vilela
+Gabriel Moura</textarea>
+      </div>
+      <div class="team-edit">
+        <h3><span class="dot" style="background:var(--away)"></span> Time Visitante</h3>
+        <input type="text" id="awayName" value="Serra Verde FC">
+        <div class="slider-row"><span class="lbl">Ataque</span><input type="range" id="awayAtk" min="40" max="95" value="73"><span class="val" id="awayAtkV">73</span></div>
+        <div class="slider-row"><span class="lbl">Meio-campo</span><input type="range" id="awayMid" min="40" max="95" value="75"><span class="val" id="awayMidV">75</span></div>
+        <div class="slider-row"><span class="lbl">Defesa</span><input type="range" id="awayDef" min="40" max="95" value="76"><span class="val" id="awayDefV">76</span></div>
+        <label>Jogadores (um por linha)</label>
+        <textarea id="awaySquad">Daniel Rocha
+Igor Fontes
+Caio Teixeira
+Vini Salgado
+Pedro Lacerda
+André Siqueira</textarea>
+      </div>
+    </div>
+    <div class="controls" style="margin-top:16px">
+      <button id="playBtn">▶ Simular partida</button>
+      <button id="instantBtn" class="ghost">⏱ Resultado instantâneo</button>
+      <div class="speed">
+        Velocidade:
+        <button data-spd="320">Normal</button>
+        <button data-spd="120" class="on">Rápido</button>
+        <button data-spd="35">Turbo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCOREBOARD -->
+  <div class="scoreboard">
+    <div class="sb-team">
+      <div class="nm" id="sbHome">Atlético Litoral</div>
+      <div class="ov">Overall <span id="sbHomeOv">75</span></div>
+    </div>
+    <div class="sb-mid">
+      <div class="sb-score"><span id="scH">0</span> : <span id="scA">0</span></div>
+      <div class="sb-clock" id="clock">0'</div>
+    </div>
+    <div class="sb-team">
+      <div class="nm" id="sbAway">Serra Verde FC</div>
+      <div class="ov">Overall <span id="sbAwayOv">75</span></div>
+    </div>
+  </div>
+
+  <!-- POSSESSION + STATS -->
+  <div class="card">
+    <div class="bar"><div class="h" id="posH" style="width:50%"></div><div class="a" id="posA" style="width:50%"></div></div>
+    <div class="bar-lab"><span>Posse <span id="posHv">50%</span></span><span><span id="posAv">50%</span> Posse</span></div>
+    <div class="stats" style="margin-top:14px">
+      <div class="s-h" id="stShotsH">0</div><div class="s-m">Finalizações</div><div class="s-a" id="stShotsA">0</div>
+      <div class="s-h" id="stOnH">0</div><div class="s-m">No alvo</div><div class="s-a" id="stOnA">0</div>
+      <div class="s-h" id="stCornH">0</div><div class="s-m">Escanteios</div><div class="s-a" id="stCornA">0</div>
+      <div class="s-h" id="stCardH">0</div><div class="s-m">Cartões</div><div class="s-a" id="stCardA">0</div>
+    </div>
+  </div>
+
+  <!-- FEED -->
+  <div class="card">
+    <div id="feed" class="feed"><div class="emptyfeed">A narração aparece aqui quando você iniciar a simulação.</div></div>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <div class="card">
+    <details>
+      <summary>Como o motor decide o placar?</summary>
+      <div class="how" style="margin-top:10px">
+        <p>A cada minuto simulado, o motor:</p>
+        <p>1. <b>Decide a posse de bola</b> — probabilidade proporcional ao <code>meio-campo</code> de cada time.</p>
+        <p>2. <b>Testa se nasce uma chance</b> de gol. A probabilidade cresce com o <code>ataque</code> de quem tem a bola e cai com a <code>defesa</code> do adversário.</p>
+        <p>3. Virando chance, há uma finalização → chance de ir <b>no alvo</b> → chance de <b>virar gol</b> (o goleiro/defesa adversária pode salvar).</p>
+        <p>Também há escanteios e cartões aleatórios. Tudo é probabilístico: times fortes <i>tendem</i> a ganhar, mas o fator sorte existe — como no futebol real. Simule a mesma partida várias vezes e verá placares diferentes.</p>
+      </div>
+    </details>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const rnd=()=>Math.random();
+const pick=arr=>arr[Math.floor(rnd()*arr.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+let SPEED=120, running=false;
+
+// sliders live update + overall
+['home','away'].forEach(t=>{
+  ['Atk','Mid','Def'].forEach(a=>{
+    $(t+a).addEventListener('input',()=>{ $(t+a+'V').textContent=$(t+a).value; refreshOveralls(); });
+  });
+});
+$('homeName').addEventListener('input',refreshOveralls);
+$('awayName').addEventListener('input',refreshOveralls);
+function ovOf(t){ return Math.round((+$(t+'Atk').value*0.4 + +$(t+'Mid').value*0.3 + +$(t+'Def').value*0.3)); }
+function refreshOveralls(){
+  $('sbHome').textContent=$('homeName').value||'Casa';
+  $('sbAway').textContent=$('awayName').value||'Visitante';
+  $('sbHomeOv').textContent=ovOf('home');
+  $('sbAwayOv').textContent=ovOf('away');
+}
+refreshOveralls();
+
+// speed buttons
+document.querySelectorAll('.speed button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.speed button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on'); SPEED=+b.dataset.spd;
+  });
+});
+
+function readTeam(t,side){
+  const sq=$(t+'Squad').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  return {
+    name:$(t+'Name').value||(side==='H'?'Casa':'Visitante'),
+    atk:+$(t+'Atk').value, mid:+$(t+'Mid').value, def:+$(t+'Def').value,
+    squad: sq.length?sq:['Jogador 9','Jogador 10','Jogador 11'],
+    side
+  };
+}
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function addEvent(min,txt,cls=''){
+  const f=$('feed');
+  if(f.querySelector('.emptyfeed')) f.innerHTML='';
+  const d=document.createElement('div');
+  d.className='ev '+cls;
+  d.innerHTML=`<div class="min">${min}'</div><div class="txt">${txt}</div>`;
+  f.appendChild(d); f.scrollTop=f.scrollHeight;
+}
+
+function resetUI(home,away){
+  $('feed').innerHTML='';
+  $('scH').textContent=0; $('scA').textContent=0; $('clock').textContent="0'";
+  ['ShotsH','ShotsA','OnH','OnA','CornH','CornA','CardH','CardA'].forEach(k=>$('st'+k).textContent=0);
+  $('posH').style.width='50%'; $('posA').style.width='50%';
+  $('posHv').textContent='50%'; $('posAv').textContent='50%';
+  $('sbHome').textContent=home.name; $('sbAway').textContent=away.name;
+  $('sbHomeOv').textContent=ovOf('home'); $('sbAwayOv').textContent=ovOf('away');
+}
+
+// ---- core simulation producing a list of events + final stats ----
+function simulate(home,away){
+  const st={H:{shots:0,on:0,corn:0,card:0,goals:0,poss:0,scorers:[]},
+            A:{shots:0,on:0,corn:0,card:0,goals:0,poss:0,scorers:[]}};
+  const events=[];
+  const stoppage=1+Math.floor(rnd()*5);
+  const total=90+stoppage;
+
+  // possession tendency from midfield
+  const hm=home.mid, am=away.mid;
+  const pHome=hm/(hm+am);
+
+  for(let m=1;m<=total;m++){
+    const atkTeam = rnd()<pHome ? home : away;
+    const defTeam = atkTeam.side==='H'?away:home;
+    const aSt=st[atkTeam.side], dSt=st[defTeam.side];
+    aSt.poss++;
+
+    // chance creation: scaled by attacker atk vs defender def
+    const ratio = atkTeam.atk/(atkTeam.atk+defTeam.def);     // ~0.3..0.65
+    const chanceProb = 0.052 + (ratio-0.5)*0.11;             // base ~5% /min
+    if(rnd()<chanceProb){
+      aSt.shots++;
+      // on target?
+      const onProb = 0.34 + (atkTeam.atk-70)/350;
+      if(rnd()<onProb){
+        aSt.on++;
+        // goal? keeper/def saves scaled by defender def
+        const goalProb = clamp(0.30 - (defTeam.def-70)/260 + (atkTeam.atk-70)/360, 0.10, 0.55);
+        if(rnd()<goalProb){
+          aSt.goals++;
+          const scorer=pick(atkTeam.squad);
+          aSt.scorers.push({min:m,name:scorer});
+          events.push({min:m,cls:'goal',team:atkTeam.side,
+            txt:`<span class="tag gol">GOL</span> <b>${scorer}</b> marca para o <b>${atkTeam.name}</b>! Que finalização.`});
+        }else{
+          const kind=pick([
+            `Grande defesa do goleiro do ${defTeam.name}!`,
+            `${pick(atkTeam.squad)} finaliza, mas a bola passa raspando a trave.`,
+            `Chute perigoso do ${atkTeam.name}, defendido com segurança.`,
+            `${pick(atkTeam.squad)} obriga o goleiro a trabalhar.`
+          ]);
+          events.push({min:m,cls:'',team:atkTeam.side,txt:kind});
+        }
+      }else{
+        // off target / blocked
+        if(rnd()<0.45){ aSt.corn++;
+          events.push({min:m,cls:'',team:atkTeam.side,txt:`Finalização bloqueada — escanteio para o ${atkTeam.name}.`});
+        }else{
+          events.push({min:m,cls:'',team:atkTeam.side,
+            txt:pick([`${pick(atkTeam.squad)} manda para fora.`,
+                      `${atkTeam.name} chega com perigo, mas a bola sobe demais.`,
+                      `Boa jogada do ${atkTeam.name} que termina sem finalização no alvo.`])});
+        }
+      }
+    }
+
+    // random card (rare)
+    if(rnd()<0.012){
+      const cteam=rnd()<0.5?home:away; st[cteam.side].card++;
+      events.push({min:m,cls:'card',team:cteam.side,
+        txt:`🟨 Cartão amarelo para ${pick(cteam.squad)} (${cteam.name}).`});
+    }
+    // occasional corner from open play
+    if(rnd()<0.02){ const ct=atkTeam; st[ct.side].corn++;
+      events.push({min:m,cls:'',team:ct.side,txt:`Escanteio para o ${ct.name}.`}); }
+  }
+
+  // half-time / full-time markers
+  events.push({min:45,cls:'big',team:null,txt:`— Fim do primeiro tempo —`,marker:true});
+  events.push({min:90,cls:'big',team:null,txt:`— Fim de jogo —`,marker:true});
+  events.sort((a,b)=> a.min-b.min || (a.marker?1:0)-(b.marker?1:0));
+
+  const totalPoss=st.H.poss+st.A.poss;
+  st.possHome=Math.round(st.H.poss/totalPoss*100);
+  st.total=total; st.stoppage=stoppage;
+  return {events,st};
+}
+
+function renderStats(st){
+  $('stShotsH').textContent=st.H.shots; $('stShotsA').textContent=st.A.shots;
+  $('stOnH').textContent=st.H.on; $('stOnA').textContent=st.A.on;
+  $('stCornH').textContent=st.H.corn; $('stCornA').textContent=st.A.corn;
+  $('stCardH').textContent=st.H.card; $('stCardA').textContent=st.A.card;
+  $('posH').style.width=st.possHome+'%'; $('posA').style.width=(100-st.possHome)+'%';
+  $('posHv').textContent=st.possHome+'%'; $('posAv').textContent=(100-st.possHome)+'%';
+}
+
+function finalLine(home,away,st){
+  let r;
+  if(st.H.goals>st.A.goals) r=`Vitória do ${home.name}!`;
+  else if(st.A.goals>st.H.goals) r=`Vitória do ${away.name}!`;
+  else r=`Empate.`;
+  addEvent(90, `<b>${r}</b> Placar final: ${home.name} ${st.H.goals} x ${st.A.goals} ${away.name}.`, 'big');
+}
+
+async function playMatch(home,away,instant){
+  running=true; $('playBtn').disabled=true; $('instantBtn').disabled=true;
+  resetUI(home,away);
+  const {events,st}=simulate(home,away);
+  let gH=0,gA=0;
+
+  if(instant){
+    events.forEach(ev=>{
+      if(ev.cls==='goal'){ if(ev.team==='H')gH++; else gA++; }
+      addEvent(ev.min,ev.txt,ev.cls);
+    });
+    $('scH').textContent=st.H.goals; $('scA').textContent=st.A.goals;
+    $('clock').textContent=`90+${st.stoppage}'`;
+    renderStats(st); finalLine(home,away,st);
+    running=false; $('playBtn').disabled=false; $('instantBtn').disabled=false; return;
+  }
+
+  // animated: tick through minutes, reveal events, grow stats gradually
+  let ei=0;
+  const partial={H:{shots:0,on:0,corn:0,card:0},A:{shots:0,on:0,corn:0,card:0}};
+  for(let m=1;m<=st.total && running;m++){
+    $('clock').textContent = m<=90? m+"'" : `90+${m-90}'`;
+    // live possession drift toward final
+    const liveP=Math.round(50+(st.possHome-50)*(m/st.total));
+    $('posH').style.width=liveP+'%'; $('posA').style.width=(100-liveP)+'%';
+    $('posHv').textContent=liveP+'%'; $('posAv').textContent=(100-liveP)+'%';
+
+    while(ei<events.length && events[ei].min===m){
+      const ev=events[ei++];
+      if(ev.cls==='goal'){ if(ev.team==='H'){gH++;$('scH').textContent=gH;} else {gA++;$('scA').textContent=gA;} }
+      addEvent(ev.min,ev.txt,ev.cls);
+      await sleep(SPEED*2.2);
+    }
+    // nudge visible stats roughly in sync
+    const prog=m/st.total;
+    $('stShotsH').textContent=Math.round(st.H.shots*prog);
+    $('stShotsA').textContent=Math.round(st.A.shots*prog);
+    $('stOnH').textContent=Math.round(st.H.on*prog);
+    $('stOnA').textContent=Math.round(st.A.on*prog);
+    $('stCornH').textContent=Math.round(st.H.corn*prog);
+    $('stCornA').textContent=Math.round(st.A.corn*prog);
+    $('stCardH').textContent=Math.round(st.H.card*prog);
+    $('stCardA').textContent=Math.round(st.A.card*prog);
+    await sleep(SPEED);
+  }
+  renderStats(st); finalLine(home,away,st);
+  running=false; $('playBtn').disabled=false; $('instantBtn').disabled=false;
+}
+
+$('playBtn').addEventListener('click',()=>{
+  if(running) return;
+  playMatch(readTeam('home','H'),readTeam('away','A'),false);
+});
+$('instantBtn').addEventListener('click',()=>{
+  if(running) return;
+  playMatch(readTeam('home','H'),readTeam('away','A'),true);
+});
+</script>
+</body>
+</html>
