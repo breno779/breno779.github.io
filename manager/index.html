@@ -112,18 +112,31 @@ const money=m=>m>=1?('€'+(m>=100?Math.round(m):m.toFixed(1))+'M'):('€'+Math.
 
 /* ---------- WORLD DATA ---------- */
 const COUNTRIES=[
- {id:'eng',nome:'Inglaterra',flag:'🏴',prest:100,divs:['Premier League','Championship','League One','League Two']},
- {id:'esp',nome:'Espanha',flag:'🇪🇸',prest:97,divs:['LaLiga','LaLiga 2']},
- {id:'ale',nome:'Alemanha',flag:'🇩🇪',prest:95,divs:['Bundesliga','2. Bundesliga']},
- {id:'ita',nome:'Itália',flag:'🇮🇹',prest:94,divs:['Serie A','Serie B']},
- {id:'fra',nome:'França',flag:'🇫🇷',prest:90,divs:['Ligue 1','Ligue 2']},
- {id:'bra',nome:'Brasil',flag:'🇧🇷',prest:90,divs:['Brasileirão Série A','Série B','Série C','Série D']},
- {id:'por',nome:'Portugal',flag:'🇵🇹',prest:83,divs:['Primeira Liga','Liga Portugal 2']},
- {id:'arg',nome:'Argentina',flag:'🇦🇷',prest:85,divs:['Primera División','Primera Nacional']},
- {id:'hol',nome:'Holanda',flag:'🇳🇱',prest:82,divs:['Eredivisie','Eerste Divisie']},
- {id:'mex',nome:'México',flag:'🇲🇽',prest:80,divs:['Liga MX','Liga de Expansión']},
- {id:'usa',nome:'Estados Unidos',flag:'🇺🇸',prest:78,divs:['MLS','USL Championship']},
- {id:'tur',nome:'Turquia',flag:'🇹🇷',prest:78,divs:['Süper Lig','1. Lig']},
+ {id:'eng',nome:'Inglaterra',flag:'🏴',conf:'UEFA',prest:100,divs:['Premier League','Championship','League One','League Two']},
+ {id:'esp',nome:'Espanha',flag:'🇪🇸',conf:'UEFA',prest:97,divs:['LaLiga','LaLiga 2','Primera Federación','Segunda Federación']},
+ {id:'ale',nome:'Alemanha',flag:'🇩🇪',conf:'UEFA',prest:95,divs:['Bundesliga','2. Bundesliga','3. Liga']},
+ {id:'ita',nome:'Itália',flag:'🇮🇹',conf:'UEFA',prest:94,divs:['Serie A','Serie B','Serie C']},
+ {id:'fra',nome:'França',flag:'🇫🇷',conf:'UEFA',prest:90,divs:['Ligue 1','Ligue 2','National']},
+ {id:'bra',nome:'Brasil',flag:'🇧🇷',conf:'CONMEBOL',prest:90,divs:['Brasileirão Série A','Série B','Série C','Série D']},
+ {id:'por',nome:'Portugal',flag:'🇵🇹',conf:'UEFA',prest:83,divs:['Primeira Liga','Liga Portugal 2']},
+ {id:'arg',nome:'Argentina',flag:'🇦🇷',conf:'CONMEBOL',prest:85,divs:['Primera División','Primera Nacional','Primera B']},
+ {id:'hol',nome:'Holanda',flag:'🇳🇱',conf:'UEFA',prest:82,divs:['Eredivisie','Eerste Divisie']},
+ {id:'mex',nome:'México',flag:'🇲🇽',conf:'CONCACAF',prest:80,divs:['Liga MX','Liga de Expansión']},
+ {id:'usa',nome:'Estados Unidos',flag:'🇺🇸',conf:'CONCACAF',prest:78,divs:['MLS','USL Championship']},
+ {id:'tur',nome:'Turquia',flag:'🇹🇷',conf:'UEFA',prest:78,divs:['Süper Lig','1. Lig']},
+ {id:'bel',nome:'Bélgica',flag:'🇧🇪',conf:'UEFA',prest:79,divs:['Pro League','Challenger Pro League']},
+ {id:'sco',nome:'Escócia',flag:'🏴',conf:'UEFA',prest:72,divs:['Premiership','Championship','League One']},
+ {id:'rus',nome:'Rússia',flag:'🇷🇺',conf:'UEFA',prest:77,divs:['Premier Liga','First League']},
+ {id:'jpn',nome:'Japão',flag:'🇯🇵',conf:'AFC',prest:78,divs:['J1 League','J2 League','J3 League']},
+ {id:'kor',nome:'Coreia do Sul',flag:'🇰🇷',conf:'AFC',prest:75,divs:['K League 1','K League 2']},
+ {id:'ksa',nome:'Arábia Saudita',flag:'🇸🇦',conf:'AFC',prest:78,divs:['Saudi Pro League','First Division']},
+ {id:'col',nome:'Colômbia',flag:'🇨🇴',conf:'CONMEBOL',prest:79,divs:['Primera A','Primera B']},
+ {id:'chi',nome:'Chile',flag:'🇨🇱',conf:'CONMEBOL',prest:75,divs:['Primera División','Primera B']},
+ {id:'uru',nome:'Uruguai',flag:'🇺🇾',conf:'CONMEBOL',prest:75,divs:['Primera División','Segunda División']},
+ {id:'egy',nome:'Egito',flag:'🇪🇬',conf:'CAF',prest:71,divs:['Premier League','Second Division']},
+ {id:'mar',nome:'Marrocos',flag:'🇲🇦',conf:'CAF',prest:71,divs:['Botola Pro','Botola 2']},
+ {id:'aus',nome:'Austrália',flag:'🇦🇺',conf:'AFC',prest:70,divs:['A-League']},
+ {id:'nzl',nome:'Nova Zelândia',flag:'🇳🇿',conf:'OFC',prest:60,divs:['National League']},
 ];
 const CITIES={
  eng:['Ashford','Brighton','Carlton','Dover','Elmwood','Fenham','Granby','Hartley','Ironbridge','Kingsley','Langdon','Marsden','Norwood','Oakfield','Preston North','Redcliff','Shelton','Thornby','Westgate','Yardley'],
@@ -138,6 +151,19 @@ const CITIES={
  mex:['Aguazarca','Boca del Río','Córdoba Mx','Durango Sur','Ensenada','Fresnillo','Gómez','Huauchinango','Irapuato','Juchitán','Lerma','Matehuala','Nogales','Orizaba','Pátzcuaro','Querétaro Sur','Rosarito','Silao','Tecate','Uruapan'],
  usa:['Ashville','Bayport','Clearwater FC','Denton','Easton','Fairview','Glendale','Harbor City','Ironton','Jackson Hills','Kent','Lakeside','Madison Park','Newbury','Oakridge','Portland East','Quincy','Riverton','Springdale','Trenton'],
  tur:['Adapazarı','Bolu','Çorlu','Düzce','Edremit','Fethiye','Giresun Sur','Havza','Isparta','Kırşehir','Lüleburgaz','Manavgat','Niğde','Ödemiş','Polatlı','Rize Sur','Söke','Turgutlu','Uşak Sur','Yozgat'],
+ bel:['Aalst','Deinze','Eupen Sur','Genk Noord','Hasselt','Kortrijk Sur','Leuven Oost','Mechelen Sur','Namur Sur','Oostende Sur','Roeselare','Tienen','Lokeren Sur','Beveren Sur'],
+ sco:['Aberfeld','Bannock','Craigton','Dunmore','Elgin Sur','Falkirk Sur','Greenock','Kilwinning','Lanark','Montrose Sur','Paisley Sur','Stirling Sur','Ayrton','Dumbar'],
+ rus:['Arkadyevsk','Belgorsk','Chernov','Dubrava','Ezersk','Gorodets','Ivangrad','Kostroma Sur','Luzhny','Morozov','Novgrad','Pskov Sur','Ryazan Sur','Tverskoy'],
+ jpn:['Akano','Fujimi','Harima','Inari','Kurogane','Minato Sur','Nagano Sur','Oyama Sur','Sakura','Takase','Ueno Sur','Yamato','Kaido','Shirane'],
+ kor:['Ansong','Boryeong','Cheonan Sur','Daejeon Sur','Gimhae Sur','Hwaseong','Iksan','Jeonju Sur','Mokpo Sur','Namwon','Osan','Yangju','Gwangyang','Suncheon'],
+ ksa:['Al-Badi','Al-Faris','Al-Hazm Sur','Al-Kawthar','Al-Manar','Al-Noor','Al-Qadis','Al-Rabi','Al-Safa Sur','Al-Turath','Al-Waha','Al-Zahra','Al-Majd','Al-Sahil'],
+ col:['Armenia Sur','Bucaro','Cúcuta Sur','Duitama','Envigado Sur','Florencia Sur','Girardot','Ibagué Sur','Manizal','Neiva Sur','Pereira Sur','Tunja Sur','Sincelejo','Popayán Sur'],
+ chi:['Angol','Buin','Chillán Sur','Curicó Sur','Linares Sur','Melipilla','Osorno Sur','Quillota','Rancagua Sur','Talca Sur','Valdivia Sur','Yumbel','Coquimbo Sur','Ovalle'],
+ uru:['Artigas Sur','Canelón','Durazno Sur','Florida Sur','Melo Sur','Minas Sur','Paysandú Sur','Rivera Sur','Rocha Sur','Salto Sur','Tacuarembó','Treinta','Mercedes Sur','Trinidad Sur'],
+ egy:['Asyut Sur','Beni Sur','Damanhur','Fayoum Sur','Giza Sur','Luxor Sur','Mansoura','Minya Sur','Qena Sur','Sohag','Tanta Sur','Zagazig','Ismailia Sur','Aswan Sur'],
+ mar:['Agadir Sur','Berkane Sur','Kenitra Sur','Khouribga','Larache','Meknès Sur','Nador Sur','Oujda Sur','Safi Sur','Settat','Tetouan Sur','Taza','Beni Mellal','El Jadida Sur'],
+ aus:['Ballarat Sur','Bendigo Sur','Cairns Sur','Darwin Sur','Geelong Sur','Hobart Sur','Launceston','Mackay','Newcastle Sur','Toowoomba','Wagga','Wollongong Sur','Bunbury','Dubbo'],
+ nzl:['Ashburn','Blenheim Sur','Dunedin Sur','Gisborne','Hamilton Sur','Invercar','Napier Sur','Nelson Sur','Rotorua Sur','Taupo','Timaru','Whangarei','Palmerston Sur','Tauranga Sur'],
 };
 const SUF={
  eng:['United','City','Town','Athletic','Rovers','FC','Wanderers'], esp:['CF','CD','UD','Atlético','Deportivo'],
@@ -145,6 +171,11 @@ const SUF={
  bra:['FC','EC','SC','Atlético','Sport'], por:['FC','SC','GD','AD','União'], arg:['CA','Club','AC','Deportivo'],
  hol:['FC','SC','VV','AZ','Sparta'], mex:['FC','CD','Deportivo','Atlético','Club'], usa:['FC','SC','United','City','Athletic'],
  tur:['SK','FK','Spor','Gücü','Birlik'],
+ bel:['FC','KV','RC','Union','SK'], sco:['FC','United','City','Athletic','Rovers'], rus:['FK','FC','Torped','Metalurg','Sever'],
+ jpn:['FC','United','SC','City','Wings'], kor:['FC','United','SC','City','Motors'], ksa:['FC','SC','United','Club','Ahli'],
+ col:['FC','Deportivo','Atlético','Club','Independiente'], chi:['FC','Deportivo','Unión','Club','CD'],
+ uru:['FC','Club','Atlético','CA','Central'], egy:['SC','FC','Club','United','Ahly'],
+ mar:['FC','Club','AS','US','Olympic'], aus:['FC','United','City','SC','Wanderers'], nzl:['FC','United','City','AFC'],
 };
 const PRE={esp:['Real','Atlético','Deportivo'],fra:['Olympique','Racing'],arg:['Club Atlético','Racing'],por:['União','Académica']};
 const FIRST=['Lucas','Mateo','Gabriel','Léo','Thiago','Diego','Bruno','Marco','Pedro','Nico','Rafa','Dani','Tomás','Enzo','Samu','Iker','Nuno','Caio','Vini','Igor','Kai','Noah','Luca','Max','Omar','Yuki','Deniz','Kwame','Juan','Andrés','Felipe','Ravi','Oscar','Hugo','Theo'];
@@ -349,7 +380,7 @@ function scrStart(){
     </div>
     <div class="card">
       <h3>O que dá pra fazer nesta versão</h3>
-      <div class="sub">Criar seu técnico, escolher um clube entre 12 países (com 2 a 4 divisões),
+      <div class="sub">Criar seu técnico, escolher um clube entre 25 países de todos os continentes (com 1 a 4 divisões),
       disputar uma temporada completa com tabela, seus jogos ao vivo, acesso/rebaixamento, patrocínio,
       uniforme, mercado de transferências e uma competição continental.</div>
       <div class="note">Times e jogadores são <b>gerados e fictícios</b> (e editáveis no mercado). Nomes reais licenciados,
@@ -743,14 +774,21 @@ function scrSeasonEnd(){
 }
 
 /* ---- CONTINENTAL ---- */
+const CONF_CUP={UEFA:'UEFA Champions League',CONMEBOL:'Copa Libertadores da América',CONCACAF:'CONCACAF Champions Cup',
+  AFC:'AFC Champions League Elite',CAF:'CAF Champions League',OFC:'OFC Champions League'};
+function confOf(countryId){const c=COUNTRIES.find(x=>x.id===countryId);return c?c.conf:'UEFA';}
 function setupContinental(){
-  // gather 8 strong top-division clubs across leagues incl. player
-  const pool=[]; G.leagues.forEach(l=>{l.divs[0].clubIds.forEach(id=>{if(id!==G.managerClubId)pool.push(G.clubs[id]);});});
-  pool.sort((a,b)=>b.overall-a.overall);
-  const field=[MC(),...pool.slice(0,7)];
+  const myConf=confOf(MC().country);
+  // gather strong top-division clubs from the SAME confederation
+  const pool=[], extra=[];
+  G.leagues.forEach(l=>{const cf=confOf(l.country);
+    l.divs[0].clubIds.forEach(id=>{if(id===G.managerClubId)return;(cf===myConf?pool:extra).push(G.clubs[id]);});});
+  pool.sort((a,b)=>b.overall-a.overall); extra.sort((a,b)=>b.overall-a.overall);
+  let seven=pool.slice(0,7); if(seven.length<7)seven=seven.concat(extra.slice(0,7-seven.length));
+  const field=[MC(),...seven];
   // shuffle
   for(let i=field.length-1;i>0;i--){const j=ri(0,i);[field[i],field[j]]=[field[j],field[i]];}
-  G.continental={nome:'Copa Continental dos Campeões',round:0,roundName:'Quartas de final',
+  G.continental={nome:(CONF_CUP[myConf]||'Copa Continental'),round:0,roundName:'Quartas de final',
     teams:field.map(c=>c.id),alive:field.map(c=>c.id),done:false};
 }
 function scrContinental(){
