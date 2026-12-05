@@ -388,6 +388,22 @@ function avatarSVG(a,size=90){
     ${hair}
   </svg>`;
 }
+function contrastColor(hex){const h=(hex||'#888').replace('#','');const r=parseInt(h.slice(0,2),16)||136,g=parseInt(h.slice(2,4),16)||136,b=parseInt(h.slice(4,6),16)||136;return (0.299*r+0.587*g+0.114*b)>150?'#111111':'#ffffff';}
+// Original generated crest (NOT a real club logo): shield in the club's colours + initials.
+function crestSVG(c,size=34){
+  const p=c.kitP||'#1f4fd1', s=c.kitS||'#ffffff', ini=(c.short||c.name.slice(0,3)).toUpperCase().slice(0,3);
+  const tc=contrastColor(p), uid='g'+Math.random().toString(36).slice(2,7);
+  return `<svg class="shirt" viewBox="0 0 40 46" width="${size}" height="${Math.round(size*1.15)}" style="flex:none">
+    <defs><clipPath id="${uid}"><path d="M4 3 H36 V24 Q36 38 20 44 Q4 38 4 24 Z"/></clipPath></defs>
+    <g clip-path="url(#${uid})">
+      <rect x="0" y="0" width="40" height="46" fill="${p}"/>
+      <rect x="0" y="0" width="40" height="11" fill="${s}"/>
+      <path d="M0 22 Q20 31 40 22 L40 27 Q20 36 0 27 Z" fill="${s}" opacity="0.85"/>
+    </g>
+    <path d="M4 3 H36 V24 Q36 38 20 44 Q4 38 4 24 Z" fill="none" stroke="#0008" stroke-width="1.3"/>
+    <text x="20" y="30" font-size="10.5" font-weight="800" text-anchor="middle" fill="${tc}" font-family="system-ui,Arial">${ini}</text>
+  </svg>`;
+}
 function shirtSVG(p,s,size=34){
   return `<svg class="shirt" viewBox="0 0 40 40" width="${size}" height="${size}">
     <path d="M8 8 L14 5 Q20 10 26 5 L32 8 L36 14 L30 18 L30 36 L10 36 L10 18 L4 14 Z" fill="${p}" stroke="#0008"/>
@@ -516,7 +532,7 @@ function scrSelect(){
   const paintClubs=()=>{
     const clubs=divClubs(tmp.selCountry,tmp.selTier).slice().sort((a,b)=>b.overall-a.overall);
     d.querySelector('#clubs').innerHTML=clubs.map(c=>`<div class="club-item ${tmp.selClub===c.id?'sel':''}" data-id="${c.id}">
-      ${shirtSVG(c.kitP,c.kitS)}
+      ${crestSVG(c,36)}
       <div style="flex:1"><b>${c.name}</b><div class="sub">${stars(c.overall)} · Elenco ${money(squadValue(c))} · 💰 ${money(c.budget)}</div></div>
       <span class="pill">DEF ${c.def} · MEI ${c.midr} · ATA ${c.atk}</span></div>`).join('');
     d.querySelectorAll('.club-item').forEach(it=>it.onclick=()=>{tmp.selClub=it.dataset.id;paintClubs();d.querySelector('#go').disabled=false;});
@@ -572,7 +588,7 @@ function scrDash(){
         <div style="background:var(--panel2);border-radius:12px;padding:4px 8px">${avatarSVG(G.manager.avatar,56)}</div>
         <div><b>${G.manager.name}</b> ${G.manager.nat}<div class="sub">Temporada ${G.year}/${(G.year+1)%100}</div></div>
       </div>
-      <div class="center">${shirtSVG(c.kitP,c.kitS,44)}<div class="sub">${lg.flag} ${c.name}</div></div>
+      <div class="center">${crestSVG(c,46)}<div class="sub">${lg.flag} ${c.name}</div></div>
     </div></div>
 
     <div class="grid3">
@@ -585,9 +601,9 @@ function scrDash(){
       ${seasonDone?`<div class="center"><h3>Temporada encerrada</h3><button id="end">Ver resultado da temporada →</button></div>`:`
       <div class="row b"><h3 style="margin:0">Próximo jogo — Rodada ${G.season.matchday+1}/${G.season.rounds.length}</h3></div>
       <div class="scoreboard" style="margin-top:10px">
-        <div class="sb"><div class="nm">${home?c.name:opp.name}</div><div class="ov">Overall ${home?c.overall:opp.overall}</div></div>
+        <div class="sb">${crestSVG(home?c:opp,40)}<div class="nm">${home?c.name:opp.name}</div><div class="ov">Overall ${home?c.overall:opp.overall}</div></div>
         <div class="center"><div class="big">VS</div><div class="sub">${home?'🏟 Em casa':'✈ Fora'}</div></div>
-        <div class="sb"><div class="nm">${home?opp.name:c.name}</div><div class="ov">Overall ${home?opp.overall:c.overall}</div></div>
+        <div class="sb">${crestSVG(home?opp:c,40)}<div class="nm">${home?opp.name:c.name}</div><div class="ov">Overall ${home?opp.overall:c.overall}</div></div>
       </div>
       <label>Tática</label>
       <div class="opt-grid" id="tac">
@@ -636,9 +652,9 @@ function scrMatchIntro(){ // container that we then animate into
     <div class="card">
       <div class="crumbs"><b>${leagueOf(c.country).divs[c.tier].name}</b> · Rodada ${G.season.matchday+1}</div>
       <div class="scoreboard">
-        <div class="sb"><div class="nm">${hc.name}</div><div class="ov">Overall ${hc.overall}</div></div>
+        <div class="sb">${crestSVG(hc,40)}<div class="nm">${hc.name}</div><div class="ov">Overall ${hc.overall}</div></div>
         <div class="center"><div class="sb-score"><span id="sh">0</span> : <span id="sa">0</span></div><div class="sb-clock" id="clk">0'</div></div>
-        <div class="sb"><div class="nm">${ac.name}</div><div class="ov">Overall ${ac.overall}</div></div>
+        <div class="sb">${crestSVG(ac,40)}<div class="nm">${ac.name}</div><div class="ov">Overall ${ac.overall}</div></div>
       </div>
     </div>
     <div class="card"><div class="feed" id="feed"><div class="sub center" style="padding:20px">Apito inicial...</div></div></div>
@@ -690,7 +706,7 @@ function scrTable(){
     <table><thead><tr><th>#</th><th class="nm">Clube</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th><th>Pts</th></tr></thead>
     <tbody>${st.map((r,i)=>{const cl=G.clubs[r.id];
       let rc=''; if(nUp&&i<4)rc='promo'; if(nT&&i>=st.length-4)rc='releg';
-      return `<tr class="${r.id===c.id?'me':''} ${rc}"><td>${i+1}</td><td class="nm">${shirtSVG(cl.kitP,cl.kitS,16)} ${cl.name}</td>
+      return `<tr class="${r.id===c.id?'me':''} ${rc}"><td>${i+1}</td><td class="nm">${crestSVG(cl,16)} ${cl.name}</td>
       <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}</td><td>${r.ga}</td><td>${r.gf-r.ga}</td><td><b>${r.pts}</b></td></tr>`;}).join('')}
     </tbody></table>
     <div class="sub" style="margin-top:8px">${nUp?'<span style="color:var(--accent)">▌</span> Acesso ':''}${nT?'<span style="color:var(--bad)">▌</span> Rebaixamento':''}</div>
