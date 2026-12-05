@@ -211,6 +211,18 @@ const BRA_A=[
  ['Athletico-PR',['#c52613','#111111']],['Santos',['#ffffff','#111111']],['RB Bragantino',['#ffffff','#c52613']],
  ['Vasco da Gama',['#111111','#ffffff']],['Vitória',['#c52613','#111111']],['Juventude',['#0a6b3b','#ffffff']],
  ['Ceará',['#111111','#ffffff']],['Mirassol',['#f2b705','#0a6b3b']]];
+// Real recent club names for top + second divisions (not the exact 2027 table — editable in-game).
+const REAL={
+ eng0:[['Liverpool',['#c8102e','#ffffff']],['Arsenal',['#ef0107','#ffffff']],['Manchester City',['#6cabdd','#ffffff']],['Chelsea',['#034694','#ffffff']],['Newcastle United',['#111111','#ffffff']],['Aston Villa',['#95bfe5','#670e36']],['Tottenham Hotspur',['#ffffff','#132257']],['Manchester United',['#da020e','#ffffff']],['Nottingham Forest',['#dd0000','#ffffff']],['Brighton',['#0057b8','#ffffff']],['Bournemouth',['#da291c','#111111']],['Brentford',['#e30613','#ffffff']],['Fulham',['#ffffff','#111111']],['Crystal Palace',['#1b458f','#c4122e']],['Everton',['#003399','#ffffff']],['West Ham',['#7a263a','#1bb1e7']],['Wolverhampton',['#fdb913','#111111']],['Leeds United',['#ffffff','#1d428a']],['Burnley',['#6c1d45','#99d6ea']],['Sunderland',['#eb172b','#ffffff']]],
+ eng1:['Leicester City','Southampton','Ipswich Town','Sheffield United','West Bromwich','Middlesbrough','Coventry City','Norwich City','Hull City','Preston North End','Bristol City','Millwall','Watford','Swansea City','Stoke City','Blackburn Rovers','QPR','Sheffield Wednesday','Derby County','Oxford United','Portsmouth','Charlton Athletic','Wrexham','Birmingham City'],
+ esp0:[['Barcelona',['#a50044','#004d98']],['Real Madrid',['#ffffff','#febe10']],['Atlético Madrid',['#cb3524','#ffffff']],['Athletic Club',['#ee2523','#ffffff']],['Villarreal',['#ffe667','#005187']],['Real Betis',['#00954c','#ffffff']],['Real Sociedad',['#0067b1','#ffffff']],['Sevilla',['#ffffff','#d81920']],['Valencia',['#ffffff','#f18e00']],['Celta de Vigo',['#8ac3ee','#ffffff']],['Osasuna',['#0a346f','#d91a21']],['Getafe',['#005999','#ffffff']],['Rayo Vallecano',['#ffffff','#e53027']],['Espanyol',['#007fc8','#ffffff']],['Girona',['#d8001a','#ffffff']],['Mallorca',['#e20613','#ffffff']],['Alavés',['#0761af','#ffffff']],['Levante',['#9d2449','#004b9e']],['Elche',['#ffffff','#007a3d']],['Real Oviedo',['#0033a0','#ffffff']]],
+ esp1:['Almería','Granada','Las Palmas','Real Valladolid','Leganés','Cádiz','Eibar','Deportivo La Coruña','Racing Santander','Sporting Gijón','Real Zaragoza','Albacete','Burgos CF','Castellón','Córdoba','Huesca','Málaga','Mirandés','Racing Ferrol','Tenerife','Eldense','Andorra'],
+ ita0:[['Napoli',['#12a0d7','#ffffff']],['Inter',['#010e80','#111111']],['Milan',['#fb090b','#111111']],['Juventus',['#111111','#ffffff']],['Atalanta',['#1d71b8','#111111']],['Roma',['#8e1116','#f0bc42']],['Lazio',['#87d8f7','#ffffff']],['Fiorentina',['#592c82','#ffffff']],['Bologna',['#1a2f48','#d4213d']],['Como',['#0a3b8c','#ffffff']],['Torino',['#8a1538','#ffffff']],['Udinese',['#111111','#ffffff']],['Genoa',['#c8102e','#002856']],['Cagliari',['#0a3b8c','#b01e2e']],['Lecce',['#ffd400','#d2001e']],['Hellas Verona',['#ffd400','#002b5c']],['Parma',['#ffdb00','#003a70']],['Sassuolo',['#00a752','#111111']],['Pisa',['#003a70','#ffffff']],['Cremonese',['#a21c23','#808080']]],
+ ita1:['Palermo','Sampdoria','Bari','Spezia','Cesena','Venezia','Südtirol','Modena','Reggiana','Catanzaro','Frosinone','Salernitana','Cittadella','Carrarese','Cosenza','Juve Stabia','Mantova','Monza','Empoli','Brescia'],
+ ale0:[['Bayern München',['#dc052d','#ffffff']],['Bayer Leverkusen',['#e32221','#111111']],['Stuttgart',['#ffffff','#e32219']],['RB Leipzig',['#ffffff','#dd0741']],['Borussia Dortmund',['#fde100','#111111']],['Eintracht Frankfurt',['#111111','#e1000f']],['Freiburg',['#ffffff','#e2001a']],['Mainz 05',['#c3141e','#ffffff']],['Werder Bremen',['#1d9053','#ffffff']],['Wolfsburg',['#65b32e','#ffffff']],['Augsburg',['#c8102e','#46733f']],['Hoffenheim',['#1c63b7','#ffffff']],['Union Berlin',['#eb1923','#ffe600']],['Mönchengladbach',['#ffffff','#111111']],['St. Pauli',['#5a3010','#ffffff']],['Heidenheim',['#e30613','#003d7c']],['Köln',['#ffffff','#e2001a']],['Hamburger SV',['#ffffff','#1c3f94']]],
+ ale1:['Schalke 04','Hertha BSC','Fortuna Düsseldorf','Hannover 96','Karlsruher SC','1. FC Nürnberg','Kaiserslautern','Paderborn','Darmstadt 98','Magdeburg','Holstein Kiel','Elversberg','Eintracht Braunschweig','Greuther Fürth','Preußen Münster','SSV Ulm','VfL Bochum','Arminia Bielefeld'],
+ bra1:['Goiás','Coritiba','Novorizontino','Operário-PR','Avaí','Chapecoense','América-MG','CRB','Criciúma','Athletic Club','Amazonas','Botafogo-SP','Ferroviária','Paysandu','Volta Redonda','Vila Nova','Guarani','Ponte Preta','Cuiabá','Atlético-GO'],
+ bra2:['Remo','Náutico','Ypiranga-RS','São Bernardo','Londrina','Figueirense','ABC','Confiança','Brusque','Tombense','Ituano','Botafogo-PB','Caxias','São José-RS','Floresta','CSA','Sampaio Corrêa','Aparecidense','Portuguesa','Maringá']};
 
 let G=null; // game state
 
@@ -271,14 +283,19 @@ function buildWorld(){
     });
     G.leagues.push({country:co.id,nome:co.nome,flag:co.flag,prest:co.prest,divs});
   });
-  brandLeague('bra',0,BRA_A); // real Série A club names + colours
+  brandLeague('bra',0,BRA_A); brandLeague('bra',1,REAL.bra1); brandLeague('bra',2,REAL.bra2);
+  brandLeague('eng',0,REAL.eng0); brandLeague('eng',1,REAL.eng1);
+  brandLeague('esp',0,REAL.esp0); brandLeague('esp',1,REAL.esp1);
+  brandLeague('ita',0,REAL.ita0); brandLeague('ita',1,REAL.ita1);
+  brandLeague('ale',0,REAL.ale0); brandLeague('ale',1,REAL.ale1);
 }
 function brandLeague(countryId,tier,list){
   const lg=leagueOf(countryId); if(!lg||!lg.divs[tier])return;
   const clubs=divClubs(countryId,tier).slice().sort((a,b)=>b.overall-a.overall);
   for(let i=0;i<clubs.length&&i<list.length;i++){
-    clubs[i].name=list[i][0]; clubs[i].short=list[i][0].slice(0,3).toUpperCase();
-    clubs[i].kitP=list[i][1][0]; clubs[i].kitS=list[i][1][1]; G._names.add(list[i][0]);
+    const it=list[i], nm=Array.isArray(it)?it[0]:it;
+    clubs[i].name=nm; clubs[i].short=nm.replace(/[^A-Za-zÀ-ÿ]/g,'').slice(0,3).toUpperCase(); G._names.add(nm);
+    if(Array.isArray(it)&&it[1]){clubs[i].kitP=it[1][0];clubs[i].kitS=it[1][1];}
   }
 }
 function leagueOf(countryId){return G.leagues.find(l=>l.country===countryId);}
