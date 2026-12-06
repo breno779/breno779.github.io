@@ -73,7 +73,7 @@
     margin-bottom:7px;cursor:pointer;background:var(--panel2)}
   .club-item:hover{border-color:var(--accent)}
   .club-item.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-  .shirt{width:34px;height:34px;flex:none}
+  .shirt{flex:none;vertical-align:middle}
   .crumbs{font-size:.8rem;color:var(--muted);margin-bottom:10px}
   .crumbs b{color:var(--txt)}
   .opt-grid{display:flex;gap:7px;flex-wrap:wrap}
@@ -91,6 +91,17 @@
   .barmini>i{display:block;height:100%;background:var(--accent)}
   .note{font-size:.78rem;color:var(--muted);border-left:2px solid var(--line2);padding-left:10px;margin-top:10px}
   a.link{color:var(--accent2)}
+  @media(max-width:480px){
+    body{padding:10px}
+    .card{padding:12px}
+    h1{font-size:1.2rem}
+    th,td{padding:5px 3px;font-size:.76rem}
+    .players th,.players td{font-size:.76rem}
+    .grid3{grid-template-columns:1fr 1fr}
+    .big{font-size:1.35rem}
+    button{padding:11px 14px}
+    .club-item{padding:10px}
+  }
 </style>
 </head>
 <body>
@@ -443,22 +454,24 @@ function render(){
 /* ---- START ---- */
 function scrStart(){
   const d=el(`<div>
-    <div class="card center">
-      <div style="font-size:2.6rem">⚽</div>
-      <h1>Football Manager</h1>
-      <div class="sub">Modo Carreira — protótipo v1</div>
-      <div class="row" style="justify-content:center;margin-top:18px">
+    <div class="card center" style="background:linear-gradient(180deg,#16233c,#0e1829);padding:28px 16px">
+      <div style="font-size:3rem">⚽</div>
+      <h1 style="font-size:1.6rem;letter-spacing:.5px">FOOTBALL MANAGER</h1>
+      <div class="sub" style="margin-top:4px">Gestão + partidas · todos os clubes liberados desde o início</div>
+      <div class="row" style="justify-content:center;margin-top:20px">
         <button id="nw">▶ Nova Carreira</button>
         ${hasSave()?'<button class="ghost" id="ct">Continuar</button>':''}
       </div>
+      <div class="sub" style="margin-top:14px;font-size:.75rem">Roda no navegador — celular ou PC, sem baixar nada 📱💻</div>
     </div>
     <div class="card">
       <h3>O que dá pra fazer nesta versão</h3>
       <div class="sub">Criar seu técnico, escolher um clube entre 25 países de todos os continentes (com 1 a 4 divisões),
       disputar uma temporada completa com tabela, seus jogos ao vivo, acesso/rebaixamento, patrocínio,
       uniforme, mercado de transferências e uma competição continental.</div>
-      <div class="note">Times e jogadores são <b>gerados e fictícios</b> (e editáveis no mercado). Nomes reais licenciados,
-      todas as ligas do mundo, copas nacionais e o resto do ecossistema continental vêm nas próximas versões.</div>
+      <div class="note">Brasil (4 divisões) e as principais ligas europeias já vêm com <b>nomes e cores reais dos clubes</b>.
+      Os elencos e as demais ligas usam nomes gerados — tudo <b>editável</b> no jogo. Sem escudos oficiais (arte protegida):
+      cada clube tem um brasão próprio gerado nas suas cores.</div>
     </div>
   </div>`);
   d.querySelector('#nw').onclick=()=>{newGameState();tmp={avatar:{skin:'#e8b98f',hair:'curto',hairColor:'#2b2b2b',beard:false,shirt:'#1f4fd1'}};go('createMgr');};
@@ -532,9 +545,12 @@ function scrSelect(){
   const paintClubs=()=>{
     const clubs=divClubs(tmp.selCountry,tmp.selTier).slice().sort((a,b)=>b.overall-a.overall);
     d.querySelector('#clubs').innerHTML=clubs.map(c=>`<div class="club-item ${tmp.selClub===c.id?'sel':''}" data-id="${c.id}">
-      ${crestSVG(c,36)}
-      <div style="flex:1"><b>${c.name}</b><div class="sub">${stars(c.overall)} · Elenco ${money(squadValue(c))} · 💰 ${money(c.budget)}</div></div>
-      <span class="pill">DEF ${c.def} · MEI ${c.midr} · ATA ${c.atk}</span></div>`).join('');
+      ${crestSVG(c,38)}
+      <div style="flex:1;min-width:0">
+        <b>${c.name}</b>
+        <div class="sub" style="margin-top:2px">${stars(c.overall)}</div>
+        <div class="sub">DEF ${c.def} · MEI ${c.midr} · ATA ${c.atk} · Elenco ${money(squadValue(c))} · 💰 ${money(c.budget)}</div>
+      </div></div>`).join('');
     d.querySelectorAll('.club-item').forEach(it=>it.onclick=()=>{tmp.selClub=it.dataset.id;paintClubs();d.querySelector('#go').disabled=false;});
   };
   paintClubs();
