@@ -1,0 +1,33 @@
+{
+  "country": "Brasil",
+  "open_model": true,
+  "note": "Modelo aberto: todo clube é jogável desde o início, sem moedas ou bloqueios. Os arquivos de escudo (badge) são opcionais — se o PNG não existir em assets/images/clubs/, o ClubBadgeLoader usa default_shield.png.",
+  "leagues": [
+    {
+      "name": "Campeonato Brasileiro Série A",
+      "tier": 1,
+      "clubs": [
+        { "id": "flamengo", "name": "Flamengo", "badge": "flamengo.png", "colors": ["#c52613", "#1a1a1a"] },
+        { "id": "palmeiras", "name": "Palmeiras", "badge": "palmeiras.png", "colors": ["#0a6b3b", "#ffffff"] },
+        { "id": "cruzeiro", "name": "Cruzeiro", "badge": "cruzeiro.png", "colors": ["#1f4fd1", "#ffffff"] },
+        { "id": "sao_paulo", "name": "São Paulo", "badge": "sao_paulo.png", "colors": ["#ffffff", "#c52613"] },
+        { "id": "fluminense", "name": "Fluminense", "badge": "fluminense.png", "colors": ["#7a1f3d", "#0a6b3b"] },
+        { "id": "corinthians", "name": "Corinthians", "badge": "corinthians.png", "colors": ["#111111", "#ffffff"] },
+        { "id": "atletico_mg", "name": "Atlético-MG", "badge": "atletico_mg.png", "colors": ["#111111", "#ffffff"] },
+        { "id": "bahia", "name": "Bahia", "badge": "bahia.png", "colors": ["#1f4fd1", "#c52613"] },
+        { "id": "gremio", "name": "Grêmio", "badge": "gremio.png", "colors": ["#1a6fc4", "#111111"] },
+        { "id": "fortaleza", "name": "Fortaleza", "badge": "fortaleza.png", "colors": ["#1f4fd1", "#c52613"] },
+        { "id": "vasco_da_gama", "name": "Vasco da Gama", "badge": "vasco_da_gama.png", "colors": ["#111111", "#ffffff"] },
+        { "id": "santos", "name": "Santos", "badge": "santos.png", "colors": ["#ffffff", "#111111"] },
+        { "id": "rb_bragantino", "name": "RB Bragantino", "badge": "rb_bragantino.png", "colors": ["#ffffff", "#c52613"] },
+        { "id": "athletico_pr", "name": "Athletico-PR", "badge": "athletico_pr.png", "colors": ["#c52613", "#111111"] },
+        { "id": "mirassol", "name": "Mirassol", "badge": "mirassol.png", "colors": ["#f2b705", "#0a6b3b"] },
+        { "id": "vitoria", "name": "Vitória", "badge": "vitoria.png", "colors": ["#c52613", "#111111"] },
+        { "id": "juventude", "name": "Juventude", "badge": "juventude.png", "colors": ["#0a6b3b", "#ffffff"] },
+        { "id": "coritiba", "name": "Coritiba", "badge": "coritiba.png", "colors": ["#0a6b3b", "#ffffff"] },
+        { "id": "novorizontino", "name": "Novorizontino", "badge": "novorizontino.png", "colors": ["#f2b705", "#111111"] },
+        { "id": "vila_nova", "name": "Vila Nova", "badge": "vila_nova.png", "colors": ["#c52613", "#ffffff"] }
+      ]
+    }
+  ]
+}

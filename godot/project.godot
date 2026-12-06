@@ -1,0 +1,21 @@
+; Engine configuration file.
+; Projeto Godot 4.x — abra esta pasta com o editor da Godot.
+
+config_version=5
+
+[application]
+
+config/name="Football Manager — Modo Carreira"
+run/main_scene="res://scenes/MainMenu.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/handheld/orientation=1
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
