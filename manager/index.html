@@ -50,6 +50,10 @@
   td.nm,th.nm{text-align:left}
   tr.me td{background:rgba(56,224,123,.12);font-weight:700}
   tr.promo td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+  tr.lib td:first-child{box-shadow:inset 3px 0 0 #38e07b}
+  tr.prelib td:first-child{box-shadow:inset 3px 0 0 #1f9e5a}
+  tr.sula td:first-child{box-shadow:inset 3px 0 0 #2f81f7}
+  tr.playoff td:first-child{box-shadow:inset 3px 0 0 #ffcf5c}
   tr.releg td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
   .muted{color:var(--muted)}
   .big{font-size:1.5rem;font-weight:800;font-family:var(--mono)}
@@ -383,6 +387,23 @@ function standings(){
   return G.season.ids.map(id=>({id,...G.season.table[id]}))
     .sort((x,y)=>y.pts-x.pts||(y.gf-y.ga)-(x.gf-x.ga)||y.gf-x.gf||G.clubs[x.id].name.localeCompare(G.clubs[y.id].name));
 }
+/* ---------- DIVISION RULES (promotion/relegation/qualification zones) ---------- */
+function divRules(club){
+  const lg=leagueOf(club.country), tier=club.tier, last=lg.divs.length-1;
+  if(club.country==='bra'){
+    if(tier===0)return{releg:4,promoDirect:0,promoPlayoff:null,zones:'serieA'};
+    if(tier===1)return{releg:4,promoDirect:2,promoPlayoff:[3,6],zones:'serieB'};
+    return{releg:tier<last?4:0,promoDirect:tier>0?4:0,promoPlayoff:null,zones:'generic'};
+  }
+  return{releg:tier<last?4:0,promoDirect:tier>0?4:0,promoPlayoff:null,zones:'generic'};
+}
+function zoneClass(club,pos){
+  const r=divRules(club), lg=leagueOf(club.country), n=lg.divs[club.tier].clubIds.length, last=lg.divs.length-1;
+  if(r.zones==='serieA'){ if(pos<=4)return'lib'; if(pos<=6)return'prelib'; if(pos<=14)return'sula'; if(pos>=n-3)return'releg'; return''; }
+  if(r.zones==='serieB'){ if(pos<=2)return'promo'; if(pos<=6)return'playoff'; if(pos>=n-3)return'releg'; return''; }
+  if(r.promoDirect>0&&club.tier>0&&pos<=r.promoDirect)return'promo';
+  if(club.tier<last&&r.releg>0&&pos>n-r.releg)return'releg'; return'';
+}
 
 /* ---------- MATCH ENGINE ---------- */
 const FORMATIONS={'4-4-2':[4,4,2],'4-3-3':[4,3,3],'3-5-2':[3,5,2],'5-3-2':[5,3,2],'4-5-1':[4,5,1],'3-4-3':[3,4,3]};
@@ -518,7 +539,7 @@ function render(){
     start:scrStart, createMgr:scrCreate, selClub:scrSelect, dash:scrDash,
     match:scrMatchIntro, table:scrTable, squad:scrSquad, finances:scrFin,
     kit:scrKit, transfers:scrTransfers, seasonEnd:scrSeasonEnd, continental:scrContinental,
-    editLeague:scrEditLeague, editSquad:scrEditSquad, briefing:scrBriefing, assets:scrAssets, lineup:scrLineup
+    editLeague:scrEditLeague, editSquad:scrEditSquad, briefing:scrBriefing, assets:scrAssets, lineup:scrLineup, playoff:scrPlayoff
   }[screen]||scrStart)());
 }
 
@@ -547,7 +568,7 @@ function scrStart(){
     </div>
   </div>`);
   d.querySelector('#nw').onclick=()=>{newGameState();tmp={avatar:{skin:'#e8b98f',hair:'curto',hairColor:'#2b2b2b',beard:false,shirt:'#1f4fd1'}};go('createMgr');};
-  if(d.querySelector('#ct'))d.querySelector('#ct').onclick=()=>{if(load())go(G.managerClubId?'dash':'start');};
+  if(d.querySelector('#ct'))d.querySelector('#ct').onclick=()=>{if(load())go(G.managerClubId?(G.playoff?'playoff':'dash'):'start');};
   d.querySelector('#assets').onclick=()=>go('assets');
   return d;
 }
@@ -853,12 +874,13 @@ function playRoundOthers(exceptFix){
   });
 }
 function scrMatchIntro(){ // container that we then animate into
-  const nf=nextFixture();
-  const c=MC(); const home=nf.h===c.id;
-  const hc=G.clubs[nf.h], ac=G.clubs[nf.a];
+  const c=MC(); const ctx=tmp.matchCtx; let hc,ac,home,crumb;
+  if(ctx){ hc=ctx.hc; ac=ctx.ac; home=ctx.home; crumb=ctx.title||''; }
+  else { const nf=nextFixture(); home=nf.h===c.id; hc=G.clubs[nf.h]; ac=G.clubs[nf.a];
+    crumb=`<b>${leagueOf(c.country).divs[c.tier].name}</b> · Rodada ${G.season.matchday+1}`; ctx={nf}; }
   const d=el(`<div>
     <div class="card">
-      <div class="crumbs"><b>${leagueOf(c.country).divs[c.tier].name}</b> · Rodada ${G.season.matchday+1}</div>
+      <div class="crumbs">${crumb}</div>
       <div class="scoreboard">
         <div class="sb">${crestSVG(hc,40)}<div class="nm">${hc.name}</div><div class="ov">Overall ${hc.overall}</div></div>
         <div class="center"><div class="sb-score"><span id="sh">0</span> : <span id="sa">0</span></div><div class="sb-clock" id="clk">0'</div></div>
@@ -870,7 +892,7 @@ function scrMatchIntro(){ // container that we then animate into
     <div class="card"><div class="feed" id="feed"><div class="sub center" style="padding:20px">Apito inicial...</div></div></div>
     <div class="card" id="post" style="display:none"></div>
   </div>`);
-  setTimeout(()=>runMatch(d,nf,home,hc,ac),60);
+  setTimeout(()=>runMatch(d,ctx,home,hc,ac),60);
   return d;
 }
 const clk=m=>(m<=90?m:'90+'+(m-90))+"'";
@@ -890,8 +912,9 @@ function finishMatch(d,nf,home,hc,ac,gh,ga){
   post.querySelector('#tbl').onclick=()=>{save();go('table');};
   save();
 }
-async function runMatch(d,nf,home,hc,ac){
+async function runMatch(d,ctx,home,hc,ac){
   const c=MC();
+  const finish=(gh,ga)=>{ if(ctx&&ctx.onFinish){const lc=d.querySelector('#livectrl');if(lc)lc.innerHTML='';ctx.onFinish(d,gh,ga,home,hc,ac);} else finishMatch(d,ctx.nf,home,hc,ac,gh,ga); };
   const feed=d.querySelector('#feed'); feed.innerHTML='';
   const addEv=(e)=>{const n=el(`<div class="ev ${e.cls}"><div class="min">${e.min}'</div><div class="txt">${e.txt}</div></div>`);feed.appendChild(n);feed.scrollTop=feed.scrollHeight;};
   const setScore=(gh,ga)=>{d.querySelector('#sh').textContent=gh;d.querySelector('#sa').textContent=ga;};
@@ -904,7 +927,7 @@ async function runMatch(d,nf,home,hc,ac){
       while(ei<res.ev.length&&res.ev[ei].min===m){const e=res.ev[ei++];
         if(e.cls==='goal'){e.side==='H'?gh++:ga++;setScore(gh,ga);} addEv(e);}
       await sleep(6);}
-    finishMatch(d,nf,home,hc,ac,gh,ga); return;
+    finish(gh,ga); return;
   }
 
   // ---- LIVE: 2D pitch, interactive shots, subs, tactics, fatigue ----
@@ -986,7 +1009,7 @@ async function runMatch(d,nf,home,hc,ac){
     myXI.forEach(p=>p.condition=Math.max(0,condOf(p)-0.45)); // fatigue on the field
     await sleep(135);
   }
-  finishMatch(d,nf,home,hc,ac,gh,ga);
+  finish(gh,ga);
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* 2D pitch rendering + interactive shot */
@@ -1033,19 +1056,19 @@ function decisiveShot(q){return new Promise(resolve=>{
 
 /* ---- TABLE ---- */
 function scrTable(){
-  const c=MC(), lg=leagueOf(c.country), dv=lg.divs[c.tier];
+  const c=MC(), lg=leagueOf(c.country), dv=lg.divs[c.tier], r=divRules(c);
   const st=standings();
-  const nT=dv.tier<lg.divs.length-1; // has division below (relegation)
-  const nUp=dv.tier>0; // has division above (promotion)
+  const legend={lib:['#38e07b','Libertadores'],prelib:['#1f9e5a','Pré-Libertadores'],sula:['#2f81f7','Sul-Americana'],
+    promo:['#38e07b','Acesso'],playoff:['#ffcf5c','Playoff'],releg:['#ff6b6b','Rebaixamento']};
+  const used=new Set(st.map((x,i)=>zoneClass(c,i+1)).filter(Boolean));
   const d=el(`<div><div class="card">
     <div class="crumbs">${lg.flag} <b>${dv.name}</b> · Rodada ${Math.min(G.season.matchday,G.season.rounds.length)}/${G.season.rounds.length}</div>
     <table><thead><tr><th>#</th><th class="nm">Clube</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th><th>Pts</th></tr></thead>
-    <tbody>${st.map((r,i)=>{const cl=G.clubs[r.id];
-      let rc=''; if(nUp&&i<4)rc='promo'; if(nT&&i>=st.length-4)rc='releg';
-      return `<tr class="${r.id===c.id?'me':''} ${rc}"><td>${i+1}</td><td class="nm">${crestSVG(cl,16)} ${cl.name}</td>
-      <td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}</td><td>${r.ga}</td><td>${r.gf-r.ga}</td><td><b>${r.pts}</b></td></tr>`;}).join('')}
+    <tbody>${st.map((row,i)=>{const cl=G.clubs[row.id], rc=zoneClass(c,i+1);
+      return `<tr class="${row.id===c.id?'me':''} ${rc}"><td>${i+1}</td><td class="nm">${crestSVG(cl,16)} ${cl.name}</td>
+      <td>${row.p}</td><td>${row.w}</td><td>${row.d}</td><td>${row.l}</td><td>${row.gf}</td><td>${row.ga}</td><td>${row.gf-row.ga}</td><td><b>${row.pts}</b></td></tr>`;}).join('')}
     </tbody></table>
-    <div class="sub" style="margin-top:8px">${nUp?'<span style="color:var(--accent)">▌</span> Acesso ':''}${nT?'<span style="color:var(--bad)">▌</span> Rebaixamento':''}</div>
+    <div class="sub" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 12px">${[...used].map(z=>`<span><span style="color:${legend[z][0]}">▌</span> ${legend[z][1]}</span>`).join('')}</div>
     <div class="row" style="margin-top:12px"><button class="ghost" id="bk">← Voltar</button></div>
   </div></div>`);
   d.querySelector('#bk').onclick=()=>go('dash');
@@ -1189,29 +1212,43 @@ function swapClubsBetweenDivs(club,dir){ // dir -1 promote, +1 relegate
   club.tier=toT; swap.tier=fromT;
   return true;
 }
-function scrSeasonEnd(){
+function advanceSeason(promoted,relegated){
   const c=MC(), lg=leagueOf(c.country), dv=lg.divs[c.tier];
   const st=standings(); const pos=st.findIndex(x=>x.id===c.id)+1;
+  if(dv.tier===0&&pos<=4) setupContinental(); // Libertadores/Champions zone -> continental next season
+  if(promoted)swapClubsBetweenDivs(c,-1); else if(relegated)swapClubsBetweenDivs(c,1);
+  const prize=Math.round((c.prest*TIER_BUD[c.tier]*1.8)*(1+(10-pos)/22)*10)/10, wages=wageBill(c);
+  c.budget=Math.max(0.3,Math.round((c.budget+prize-wages)*10)/10);
+  c.sponsor=null; tmp.offers=null; G.year++;
+  c.players.forEach(p=>{p.rating=clamp(p.rating+ri(-1,1),42,95);p.age=(p.age||26)+1;}); computeOverall(c); c.strength=c.overall;
+  G.objective=clubObjective(c); G.playoff=null; newSeasonSchedule(); save(); go('dash');
+}
+function scrSeasonEnd(){
+  const c=MC(), lg=leagueOf(c.country), dv=lg.divs[c.tier], r=divRules(c), last=lg.divs.length-1;
+  const st=standings(); const pos=st.findIndex(x=>x.id===c.id)+1, n=st.length;
   const champ=G.clubs[st[0].id];
-  const nUp=dv.tier>0, nDown=dv.tier<lg.divs.length-1;
-  let promoted=false, relegated=false;
-  if(nUp&&pos<=4){promoted=true;} if(nDown&&pos>=st.length-3){relegated=true;}
+  const promotedDirect=r.promoDirect>0&&pos<=r.promoDirect;
+  const relegated=dv.tier<last&&r.releg>0&&pos>n-r.releg;
+  const inPlayoff=!!(r.promoPlayoff&&pos>=r.promoPlayoff[0]&&pos<=r.promoPlayoff[1]);
+  let qual=''; if(r.zones==='serieA'){ if(pos<=4)qual='Classificado à Libertadores 🏆'; else if(pos<=6)qual='Classificado à Pré-Libertadores'; else if(pos<=14)qual='Classificado à Sul-Americana'; }
   if(!G.objective)G.objective=clubObjective(c); if(G.boardConfidence==null)G.boardConfidence=72;
   const bv=boardVerdict(pos);
-  let delta=bv.delta; if(promoted||pos===1)delta=Math.max(delta,12);
+  let delta=bv.delta; if(promotedDirect||pos===1||inPlayoff)delta=Math.max(delta,10);
   const newConf=clamp(G.boardConfidence+delta,0,100);
-  const willSack=newConf<20 && !(promoted||pos===1);
+  const willSack=newConf<20 && !(promotedDirect||pos===1||inPlayoff);
   const toneCol=willSack?'var(--bad)':bv.tone==='good'?'var(--accent)':bv.tone==='warn'?'var(--warn)':'var(--bad)';
   const confCol=newConf>=50?'var(--accent)':newConf>=25?'var(--warn)':'var(--bad)';
   const d=el(`<div>
     <div class="card center">
-      <div class="trophy">${pos===1?'🏆':pos<=3?'🥇':promoted?'⬆️':relegated?'⬇️':'🏁'}</div>
+      <div class="trophy">${pos===1?'🏆':pos<=3?'🥇':promotedDirect?'⬆️':inPlayoff?'🎯':relegated?'⬇️':'🏁'}</div>
       <h2>Fim da temporada ${G.year}/${(G.year+1)%100}</h2>
       <div class="sub">${lg.flag} ${dv.name}</div>
       <div class="big" style="margin:10px 0">${pos}º lugar</div>
       <div class="kv"><span>Campeão</span><b>${champ.name}</b></div>
       ${pos===1?'<div class="kv"><span>Seu feito</span><b style="color:var(--gold)">Título da liga! 🏆</b></div>':''}
-      ${promoted?'<div class="kv"><span>Acesso</span><b style="color:var(--accent)">Subiu de divisão! ⬆️</b></div>':''}
+      ${promotedDirect?'<div class="kv"><span>Acesso</span><b style="color:var(--accent)">Acesso direto! ⬆️</b></div>':''}
+      ${inPlayoff?'<div class="kv"><span>Playoff</span><b style="color:var(--warn)">Classificado ao playoff de acesso 🎯</b></div>':''}
+      ${qual?`<div class="kv"><span>Vaga continental</span><b style="color:var(--accent)">${qual}</b></div>`:''}
       ${relegated?'<div class="kv"><span>Rebaixamento</span><b style="color:var(--bad)">Caiu de divisão ⬇️</b></div>':''}
     </div>
     <div class="card">
@@ -1222,27 +1259,55 @@ function scrSeasonEnd(){
       <div class="bar-lab"><span>Confiança ${delta>=0?'+'+delta:delta}</span><span>${Math.round(G.boardConfidence)}% → ${newConf}%</span></div>
       ${willSack?'<div class="note" style="border-color:var(--bad);color:var(--bad)">A diretoria perdeu a confiança em você. <b>Você foi demitido.</b> Mas seu histórico de técnico continua — procure outro clube.</div>':''}
     </div>
-    <div class="center"><button id="next">${willSack?'Procurar novo clube →':'Iniciar próxima temporada →'}</button></div>
+    <div class="center"><button id="next">${willSack?'Procurar novo clube →':inPlayoff?'Disputar playoff de acesso →':'Iniciar próxima temporada →'}</button></div>
   </div>`);
   d.querySelector('#next').onclick=()=>{
     G.boardConfidence=newConf;
     if(pos===1)G.honours.push({year:G.year,title:dv.name});
-    if(willSack){
-      G.managerClubId=null; G.objective=null; G.continental=null; G.season=null;
-      save(); go('selClub'); return;
-    }
-    if(pos===1&&dv.tier===0) setupContinental();
-    if(promoted)swapClubsBetweenDivs(c,-1);
-    else if(relegated)swapClubsBetweenDivs(c,1);
-    const prize=Math.round((c.prest*TIER_BUD[c.tier]*1.8)*(1+(10-pos)/22)*10)/10;
-    const wages=wageBill(c);
-    c.budget=Math.max(0.3,Math.round((c.budget+prize-wages)*10)/10);
-    c.sponsor=null; tmp.offers=null;
-    G.year++;
-    c.players.forEach(p=>{p.rating=clamp(p.rating+ri(-1,1),42,95);p.age=(p.age||26)+1;}); computeOverall(c); c.strength=c.overall;
-    G.objective=clubObjective(c);
-    newSeasonSchedule(); save(); go('dash');
+    if(willSack){ G.managerClubId=null; G.objective=null; G.continental=null; G.season=null; G.playoff=null; save(); go('selClub'); return; }
+    if(inPlayoff){ const oppPos=pos===3?6:pos===4?5:pos===5?4:3;
+      G.playoff={oppId:st[oppPos-1].id,leg:1,aggF:0,aggA:0,mySeed:pos,oppPos}; save(); go('playoff'); return; }
+    advanceSeason(promotedDirect,relegated);
   };
+  return d;
+}
+
+/* ---- PROMOTION PLAYOFF (Série B: 3x6, 4x5, two legs, aggregate) ---- */
+function scrPlayoff(){
+  const c=MC(), po=G.playoff, opp=G.clubs[po.oppId];
+  const d=el(`<div>
+    <div class="card center" style="background:linear-gradient(180deg,#2a2410,#0e1829)">
+      <h2>🎯 Playoff de Acesso</h2>
+      <div class="sub">${c.name} (${po.mySeed}º) × ${opp.name} (${po.oppPos}º) · ida e volta (agregado)</div>
+      <div class="scoreboard" style="margin-top:12px">
+        <div class="sb">${crestSVG(c,44)}<div class="nm">${c.name}</div></div>
+        <div class="center"><div class="big">${po.aggF} : ${po.aggA}</div><div class="sub">agregado</div></div>
+        <div class="sb">${crestSVG(opp,44)}<div class="nm">${opp.name}</div></div>
+      </div>
+    </div>
+    <div class="card center">
+      ${po.leg<=2?`<h3>${po.leg===1?'Jogo de IDA (fora)':'Jogo de VOLTA (em casa)'}</h3>
+        <div class="row" style="justify-content:center;margin-top:10px"><button id="play">▶ Jogar</button><button class="ghost" id="sim">⏩ Simular</button></div>`
+      :`<div class="trophy">${po.won?'🏆':'😞'}</div><h3>${po.won?'ACESSO CONQUISTADO!':'Fim da linha'}</h3>
+        <div class="sub">${po.won?'Você venceu o playoff e subiu de divisão!':'Eliminado no agregado — permanece na divisão.'}</div>
+        <button id="done" style="margin-top:12px">Continuar →</button>`}
+    </div></div>`);
+  if(po.leg<=2){
+    const home=po.leg===2; // ida fora, volta em casa
+    const setup=quick=>{ tmp.quick=quick;
+      tmp.matchCtx={hc:home?c:opp, ac:home?opp:c, home, title:`🎯 Playoff de Acesso — ${po.leg===1?'IDA':'VOLTA'}`,
+        onFinish:(dd,gh,ga)=>{ const myG=home?gh:ga, opG=home?ga:gh; po.aggF+=myG; po.aggA+=opG; po.leg++;
+          if(po.leg>2) po.won = po.aggF>po.aggA || (po.aggF===po.aggA && po.mySeed<po.oppPos);
+          tmp.matchCtx=null; save();
+          const post=dd.querySelector('#post'); post.style.display='block';
+          post.innerHTML=`<div class="center"><h3>${myG} x ${opG}</h3><button id="pc">Continuar →</button></div>`;
+          post.querySelector('#pc').onclick=()=>go('playoff'); } };
+      go('match'); };
+    d.querySelector('#play').onclick=()=>setup(false);
+    d.querySelector('#sim').onclick=()=>setup(true);
+  } else {
+    d.querySelector('#done').onclick=()=>{ const won=po.won; G.playoff=null; advanceSeason(won,false); };
+  }
   return d;
 }
 
