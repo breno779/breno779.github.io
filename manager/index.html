@@ -385,11 +385,42 @@ function standings(){
 }
 
 /* ---------- MATCH ENGINE ---------- */
-function effStats(club,isHome,tactic){
-  let atk=club.atk,def=club.def;
+const FORMATIONS={'4-4-2':[4,4,2],'4-3-3':[4,3,3],'3-5-2':[3,5,2],'5-3-2':[5,3,2],'4-5-1':[4,5,1],'3-4-3':[3,4,3]};
+function condOf(p){return p.condition==null?100:p.condition;}
+function xiStats(xi){
+  const eff=p=>p.rating*(0.80+0.20*(condOf(p)/100));
+  const by=pos=>xi.filter(p=>p.pos===pos), avg=a=>a.length?a.reduce((s,p)=>s+eff(p),0)/a.length:55;
+  const gk=by('GK')[0], defs=by('DEF'), mids=by('MID'), atts=by('ATT');
+  return {
+    atk:Math.round(0.75*avg(atts.length?atts:mids)+0.25*avg(mids.length?mids:atts)),
+    mid:Math.round(avg(mids.length?mids:defs)),
+    def:Math.round(0.3*(gk?eff(gk):55)+0.7*avg(defs.length?defs:mids))
+  };
+}
+function lineupXI(club){
+  if(club.starters&&club.starters.length===11){
+    const byName={}; club.players.forEach(p=>byName[p.name]=p);
+    const xi=club.starters.map(n=>byName[n]).filter(Boolean);
+    if(xi.length===11) return xi;
+  }
+  const x=bestXI(club.players); return [x.gk,...x.defs,...x.mids,...x.atts].filter(Boolean).slice(0,11);
+}
+function effStats(club,isHome,tactic,xiOverride){
+  const xi=xiOverride||lineupXI(club), s=xiStats(xi);
+  let atk=s.atk,def=s.def;
   if(isHome){atk+=3;def+=2;}
   if(tactic==='of'){atk+=5;def-=4;} else if(tactic==='df'){atk-=4;def+=5;}
-  return {name:club.name,atk,mid:club.midr,def,squad:club.players.map(p=>p.name)};
+  return {name:club.name,atk,mid:s.mid,def,squad:xi.map(p=>p.name),xi};
+}
+function preMatchReport(opp){
+  const o=effStats(opp,false,'bal');
+  const parts=[['o ataque',o.atk],['o meio-campo',o.mid],['a defesa',o.def]];
+  const strong=parts.slice().sort((a,b)=>b[1]-a[1])[0], weak=parts.slice().sort((a,b)=>a[1]-b[1])[0];
+  let advice;
+  if(weak[0]==='a defesa')advice='Defesa frágil — vá pra cima (Ofensiva).';
+  else if(strong[0]==='o ataque')advice='Ataque forte — cuidado atrás (considere Defensiva).';
+  else advice='Jogo equilibrado — o meio-campo decide.';
+  return {strongTxt:strong[0],weakTxt:weak[0],advice,atk:o.atk,mid:o.mid,def:o.def};
 }
 function poisson(l){let L=Math.exp(-l),k=0,p=1;do{k++;p*=rnd();}while(p>L);return k-1;}
 function quickSim(home,away){ // returns {gh,ga}
@@ -487,7 +518,7 @@ function render(){
     start:scrStart, createMgr:scrCreate, selClub:scrSelect, dash:scrDash,
     match:scrMatchIntro, table:scrTable, squad:scrSquad, finances:scrFin,
     kit:scrKit, transfers:scrTransfers, seasonEnd:scrSeasonEnd, continental:scrContinental,
-    editLeague:scrEditLeague, editSquad:scrEditSquad, briefing:scrBriefing, assets:scrAssets
+    editLeague:scrEditLeague, editSquad:scrEditSquad, briefing:scrBriefing, assets:scrAssets, lineup:scrLineup
   }[screen]||scrStart)());
 }
 
@@ -610,6 +641,46 @@ function scrSelect(){
   return d;
 }
 
+/* ---- LINEUP / FORMATIONS / PRESETS ---- */
+function condDot(p){const cd=condOf(p),col=cd>=70?'#38e07b':cd>=40?'#ffcf5c':'#ff6b6b';return ` <span style="color:${col};font-size:.7rem">●${Math.round(cd)}</span>`;}
+function applyLineup(c){c.formation=tmp.lu.formation;c.starters=[...tmp.lu.sel.GK,...tmp.lu.sel.DEF,...tmp.lu.sel.MID,...tmp.lu.sel.ATT];}
+function scrLineup(){
+  const c=MC();
+  if(!tmp.lu){const f=c.formation||'4-4-2';tmp.lu={formation:f,sel:{GK:[],DEF:[],MID:[],ATT:[]}};
+    lineupXI(c).forEach(p=>{if(tmp.lu.sel[p.pos])tmp.lu.sel[p.pos].push(p.name);});}
+  const f=tmp.lu.formation, counts={GK:1,DEF:FORMATIONS[f][0],MID:FORMATIONS[f][1],ATT:FORMATIONS[f][2]};
+  const byPos=pos=>c.players.filter(p=>p.pos===pos).sort((a,b)=>b.rating-a.rating);
+  const complete=['GK','DEF','MID','ATT'].every(p=>tmp.lu.sel[p].length===counts[p]);
+  const lbl={GK:'Goleiro',DEF:'Defesa',MID:'Meio-campo',ATT:'Ataque'};
+  const d=el(`<div>
+    <div class="card"><div class="crumbs">⚙️ <b>Escalação — ${c.name}</b></div>
+      <label>Formação</label>
+      <select id="form">${Object.keys(FORMATIONS).map(k=>`<option ${k===f?'selected':''}>${k}</option>`).join('')}</select>
+      ${['GK','DEF','MID','ATT'].map(pos=>`<div style="margin-top:12px"><div class="row b"><b>${lbl[pos]}</b><span class="pill">${tmp.lu.sel[pos].length}/${counts[pos]}</span></div>
+        <div class="opt-grid" style="margin-top:6px">${byPos(pos).map(p=>`<div class="opt ${tmp.lu.sel[pos].includes(p.name)?'on':''}" data-pos="${pos}" data-n="${p.name}">${p.name} <b>${p.rating}</b>${condDot(p)}</div>`).join('')||'<span class="sub">— nenhum —</span>'}</div></div>`).join('')}
+      <div class="row" style="margin-top:14px"><button id="save" ${complete?'':'disabled'}>Salvar escalação</button><button class="ghost" id="auto">Auto (melhores)</button><button class="ghost" id="bk">← Voltar</button></div>
+    </div>
+    <div class="card"><h3>Esquemas salvos</h3>
+      <div class="row" style="gap:8px"><input type="text" id="pname" placeholder="Nome (ex: Titular)" style="flex:1"><button class="sm" id="savep" ${complete?'':'disabled'}>Salvar esquema</button></div>
+      <div id="plist" style="margin-top:10px"></div>
+    </div></div>`);
+  d.querySelector('#form').onchange=e=>{tmp.lu.formation=e.target.value;const nc=FORMATIONS[e.target.value];
+    tmp.lu.sel.DEF=tmp.lu.sel.DEF.slice(0,nc[0]);tmp.lu.sel.MID=tmp.lu.sel.MID.slice(0,nc[1]);tmp.lu.sel.ATT=tmp.lu.sel.ATT.slice(0,nc[2]);go('lineup');};
+  d.querySelectorAll('.opt[data-pos]').forEach(o=>o.onclick=()=>{const pos=o.dataset.pos,n=o.dataset.n,arr=tmp.lu.sel[pos],i=arr.indexOf(n);
+    if(i>=0)arr.splice(i,1); else if(arr.length<counts[pos])arr.push(n); go('lineup');});
+  d.querySelector('#auto').onclick=()=>{c.starters=null;tmp.lu=null;go('lineup');};
+  d.querySelector('#save').onclick=()=>{applyLineup(c);save();go('dash');};
+  d.querySelector('#bk').onclick=()=>{tmp.lu=null;go('dash');};
+  const plist=d.querySelector('#plist');
+  const renderP=()=>{const ps=c.presets||[];plist.innerHTML=ps.length?ps.map((p,i)=>`<div class="club-item" style="padding:9px"><div style="flex:1"><b>${p.name}</b> <span class="sub">(${p.formation})</span></div><button class="sm ghost" data-load="${i}">Usar</button><button class="sm ghost" data-del="${i}">✕</button></div>`).join(''):'<div class="sub">Nenhum esquema salvo.</div>';
+    plist.querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>{const p=c.presets[+b.dataset.load];c.formation=p.formation;c.starters=p.starters.slice();tmp.lu=null;save();go('lineup');});
+    plist.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{c.presets.splice(+b.dataset.del,1);save();renderP();});};
+  renderP();
+  d.querySelector('#savep').onclick=()=>{if(!complete)return;applyLineup(c);const nm=(d.querySelector('#pname').value||('Esquema '+((c.presets||[]).length+1))).trim();
+    c.presets=c.presets||[];c.presets.push({name:nm,formation:c.formation,starters:c.starters.slice()});save();renderP();};
+  return d;
+}
+
 /* ---- CUSTOM CREST IMPORTER (local only) ---- */
 function scrAssets(){
   if(Object.keys(G.clubs).length===0) buildWorld();
@@ -706,6 +777,7 @@ function scrDash(){
   const opp=nf?G.clubs[nf.h===c.id?nf.a:nf.h]:null;
   const home=nf&&nf.h===c.id;
   const seasonDone=G.season.matchday>=G.season.rounds.length;
+  const rep=(!seasonDone&&opp)?preMatchReport(opp):null;
   if(!G.objective)G.objective=clubObjective(c); if(G.boardConfidence==null)G.boardConfidence=72;
   const conf=Math.round(G.boardConfidence), confCol=conf>=50?'var(--accent)':conf>=25?'var(--warn)':'var(--bad)';
   const d=el(`<div>
@@ -731,11 +803,12 @@ function scrDash(){
         <div class="center"><div class="big">VS</div><div class="sub">${home?'🏟 Em casa':'✈ Fora'}</div></div>
         <div class="sb">${crestSVG(home?opp:c,40)}<div class="nm">${home?opp.name:c.name}</div><div class="ov">Overall ${home?opp.overall:c.overall}</div></div>
       </div>
+      ${rep?`<div class="note" style="margin-top:10px">📋 <b>${opp.name}</b> — forte em <b>${rep.strongTxt}</b>, fraco n${rep.weakTxt==='a defesa'?'a':'o'} <b>${rep.weakTxt.replace(/^(a|o) /,'')}</b> (ATA ${rep.atk}·MEI ${rep.mid}·DEF ${rep.def}). ${rep.advice}</div>`:''}
       <label>Tática</label>
       <div class="opt-grid" id="tac">
         ${[['of','⚔ Ofensiva'],['bal','⚖ Equilibrada'],['df','🛡 Defensiva']].map(([v,l])=>`<div class="opt ${G.tactic===v?'on':''}" data-v="${v}">${l}</div>`).join('')}
       </div>
-      <div class="row" style="margin-top:14px"><button id="play">▶ Jogar partida (ao vivo)</button><button class="ghost" id="sim">⏩ Simular rodada</button></div>`}
+      <div class="row" style="margin-top:14px"><button id="play">▶ Jogar (ao vivo)</button><button class="ghost" id="sim">⏩ Simular</button><button class="ghost" id="lineupb">⚙️ Escalação</button></div>`}
     </div>
 
     ${G.continental?`<div class="card center" style="border-color:var(--gold)"><h3>🏆 ${G.continental.nome}</h3>
@@ -763,6 +836,7 @@ function scrDash(){
     d.querySelectorAll('#tac .opt').forEach(o=>o.onclick=()=>{G.tactic=o.dataset.v;d.querySelectorAll('#tac .opt').forEach(x=>x.classList.toggle('on',x===o));});
     d.querySelector('#play').onclick=()=>{tmp.quick=false;go('match');};
     d.querySelector('#sim').onclick=()=>{tmp.quick=true;go('match');};
+    d.querySelector('#lineupb').onclick=()=>go('lineup');
   } else d.querySelector('#end').onclick=()=>go('seasonEnd');
   if(G.continental)d.querySelector('#cont').onclick=()=>go('continental');
   const map={b1:'table',b2:'squad',b3:'finances',b4:'transfers',b5:'kit',b7:'assets',b6:'start'};
@@ -791,41 +865,100 @@ function scrMatchIntro(){ // container that we then animate into
         <div class="sb">${crestSVG(ac,40)}<div class="nm">${ac.name}</div><div class="ov">Overall ${ac.overall}</div></div>
       </div>
     </div>
+    <div id="livectrl"></div>
     <div class="card"><div class="feed" id="feed"><div class="sub center" style="padding:20px">Apito inicial...</div></div></div>
     <div class="card" id="post" style="display:none"></div>
   </div>`);
   setTimeout(()=>runMatch(d,nf,home,hc,ac),60);
   return d;
 }
-async function runMatch(d,nf,home,hc,ac){
-  const c=MC();
-  const h=effStats(hc,true,home?G.tactic:'bal');
-  const a=effStats(ac,false,home?'bal':G.tactic);
-  const res=simulateDetailed(h,a);
-  const feed=d.querySelector('#feed'); feed.innerHTML='';
-  const addEv=(e)=>{const n=el(`<div class="ev ${e.cls}"><div class="min">${e.min}'</div><div class="txt">${e.txt}</div></div>`);feed.appendChild(n);feed.scrollTop=feed.scrollHeight;};
-  let gh=0,ga=0,ei=0; const SPD=tmp.quick?6:140;
-  for(let m=1;m<=res.st.total;m++){
-    d.querySelector('#clk').textContent=(m<=90?m:90+'+'+(m-90))+"'";
-    while(ei<res.ev.length&&res.ev[ei].min===m){const e=res.ev[ei++];
-      if(e.cls==='goal'){if(e.side==='H'){gh++;d.querySelector('#sh').textContent=gh;}else{ga++;d.querySelector('#sa').textContent=ga;}}
-      addEv(e); if(!tmp.quick)await sleep(SPD*2);}
-    await sleep(SPD);
-  }
-  // apply results
-  applyResult(nf.h,nf.a,res.gh,res.ga);
-  G.season.results.push({md:G.season.matchday,h:nf.h,a:nf.a,gh:res.gh,ga:res.ga,played:true});
+const clk=m=>(m<=90?m:'90+'+(m-90))+"'";
+function finishMatch(d,nf,home,hc,ac,gh,ga){
+  applyResult(nf.h,nf.a,gh,ga);
+  G.season.results.push({md:G.season.matchday,h:nf.h,a:nf.a,gh,ga,played:true});
   playRoundOthers(nf);
   G.season.matchday++;
-  const myG=home?res.gh:res.ga, opG=home?res.ga:res.gh;
+  const myG=home?gh:ga, opG=home?ga:gh;
   const verd=myG>opG?'Vitória! 🎉':myG<opG?'Derrota 😞':'Empate 🤝';
   const post=d.querySelector('#post'); post.style.display='block';
-  post.innerHTML=`<div class="center"><h3>${verd}</h3><div class="sub">Placar: ${hc.name} ${res.gh} x ${res.ga} ${ac.name}</div>
+  const lc=d.querySelector('#livectrl'); if(lc)lc.innerHTML='';
+  post.innerHTML=`<div class="center"><h3>${verd}</h3><div class="sub">Placar: ${hc.name} ${gh} x ${ga} ${ac.name}</div>
     <div class="row" style="justify-content:center;margin-top:12px">
       <button id="cont">Continuar →</button><button class="ghost" id="tbl">Ver tabela</button></div></div>`;
   post.querySelector('#cont').onclick=()=>{save();go('dash');};
   post.querySelector('#tbl').onclick=()=>{save();go('table');};
   save();
+}
+async function runMatch(d,nf,home,hc,ac){
+  const c=MC();
+  const feed=d.querySelector('#feed'); feed.innerHTML='';
+  const addEv=(e)=>{const n=el(`<div class="ev ${e.cls}"><div class="min">${e.min}'</div><div class="txt">${e.txt}</div></div>`);feed.appendChild(n);feed.scrollTop=feed.scrollHeight;};
+  const setScore=(gh,ga)=>{d.querySelector('#sh').textContent=gh;d.querySelector('#sa').textContent=ga;};
+  let gh=0,ga=0;
+
+  if(tmp.quick){
+    const h=effStats(hc,true,home?G.tactic:'bal'), a=effStats(ac,false,home?'bal':G.tactic);
+    const res=simulateDetailed(h,a); let ei=0;
+    for(let m=1;m<=res.st.total;m++){ d.querySelector('#clk').textContent=clk(m);
+      while(ei<res.ev.length&&res.ev[ei].min===m){const e=res.ev[ei++];
+        if(e.cls==='goal'){e.side==='H'?gh++:ga++;setScore(gh,ga);} addEv(e);}
+      await sleep(6);}
+    finishMatch(d,nf,home,hc,ac,gh,ga); return;
+  }
+
+  // ---- LIVE incremental: substitutions, mid-match tactic, fatigue ----
+  c.players.forEach(p=>p.condition=Math.min(100,condOf(p)+28)); // recover before kickoff
+  const hXI=lineupXI(hc).slice(), aXI=lineupXI(ac).slice();
+  const mySide=home?'H':'A', myXI=mySide==='H'?hXI:aXI;
+  let matchTactic=G.tactic, subsLeft=3;
+  const total=90+ri(1,5);
+
+  const lc=d.querySelector('#livectrl');
+  const refreshSubUI=()=>{
+    const bench=c.players.filter(p=>!myXI.includes(p));
+    lc.querySelector('#subn').textContent='Trocas: '+subsLeft;
+    lc.querySelector('#sout').innerHTML=myXI.map(p=>`<option value="${p.name}">${p.name} (${p.pos} ${Math.round(condOf(p))})</option>`).join('');
+    lc.querySelector('#sin').innerHTML=bench.map(p=>`<option value="${p.name}">${p.name} (${p.pos} ${Math.round(condOf(p))})</option>`).join('')||'<option>— sem reservas —</option>';
+    lc.querySelector('#dosub').disabled=subsLeft<=0||bench.length===0;
+  };
+  lc.innerHTML=`<div class="card">
+    <div class="row b"><b style="font-size:.9rem">⚙️ Comandos</b><span class="pill" id="subn">Trocas: 3</span></div>
+    <div class="opt-grid" id="mtac" style="margin-top:8px">${[['of','⚔ Ofensiva'],['bal','⚖ Equilibrada'],['df','🛡 Defensiva']].map(([v,l])=>`<div class="opt ${matchTactic===v?'on':''}" data-v="${v}">${l}</div>`).join('')}</div>
+    <div class="row" style="margin-top:8px;gap:6px;align-items:center">
+      <select id="sout" style="flex:1"></select><span class="sub">→</span><select id="sin" style="flex:1"></select>
+      <button class="sm blue" id="dosub">🔄</button>
+    </div>
+  </div>`;
+  lc.querySelectorAll('#mtac .opt').forEach(o=>o.onclick=()=>{matchTactic=o.dataset.v;lc.querySelectorAll('#mtac .opt').forEach(x=>x.classList.toggle('on',x===o));});
+  lc.querySelector('#dosub').onclick=()=>{
+    if(subsLeft<=0)return; const outN=lc.querySelector('#sout').value, inN=lc.querySelector('#sin').value;
+    const outP=myXI.find(p=>p.name===outN), inP=c.players.find(p=>p.name===inN&&!myXI.includes(p));
+    if(!outP||!inP)return; myXI[myXI.indexOf(outP)]=inP; subsLeft--;
+    addEv({min:curMin,cls:'',txt:`🔄 Substituição no ${c.name}: <b>${inN}</b> entra, ${outN} sai.`});
+    refreshSubUI();
+  };
+  refreshSubUI();
+
+  let curMin=0;
+  for(let m=1;m<=total;m++){ curMin=m;
+    d.querySelector('#clk').textContent=clk(m);
+    const h=effStats(hc,true,home?matchTactic:'bal',hXI), a=effStats(ac,false,home?'bal':matchTactic,aXI);
+    const pHome=h.mid/(h.mid+a.mid), isH=rnd()<pHome, at=isH?h:a, df=isH?a:h, side=isH?'H':'A';
+    if(rnd()<0.052+((at.atk/(at.atk+df.def))-0.5)*0.11){
+      if(rnd()<0.34+(at.atk-70)/350){
+        if(rnd()<clamp(0.30-(df.def-70)/260+(at.atk-70)/360,0.1,0.55)){
+          side==='H'?gh++:ga++; setScore(gh,ga);
+          addEv({min:m,cls:'goal',txt:`<span class="tag gol">GOL</span> <b>${pick(at.squad)}</b> marca para o ${at.name}!`});
+        } else addEv({min:m,cls:'',txt:pick([`Defesaça do goleiro do ${df.name}!`,`${pick(at.squad)} para na trave!`,`Chute perigoso do ${at.name} defendido.`])});
+      } else if(rnd()<0.5) addEv({min:m,cls:'',txt:`Escanteio para o ${at.name}.`});
+      else addEv({min:m,cls:'',txt:pick([`${pick(at.squad)} manda pra fora.`,`${at.name} chega com perigo mas erra o alvo.`])});
+    }
+    if(rnd()<0.012){const cs=rnd()<0.5?h:a;addEv({min:m,cls:'card',txt:`🟨 Amarelo para ${pick(cs.squad)} (${cs.name}).`});}
+    if(m===45)addEv({min:45,cls:'big',txt:'— Intervalo —'});
+    myXI.forEach(p=>p.condition=Math.max(0,condOf(p)-0.45)); // fatigue on the field
+    await sleep(135);
+  }
+  finishMatch(d,nf,home,hc,ac,gh,ga);
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
