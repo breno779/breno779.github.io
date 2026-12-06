@@ -132,7 +132,7 @@ function playerValue(rating,age){
   const m=age<=21?1.15:age<=27?1.0:age<=30?0.85:age<=32?0.6:0.42;
   return Math.max(0.1,Math.round(v*m*10)/10);
 }
-function valOf(p){return playerValue(p.rating,p.age||26);}
+function valOf(p){return p.cval!=null?p.cval:playerValue(p.rating,p.age||26);}
 function squadValue(club){return Math.round(club.players.reduce((s,p)=>s+valOf(p),0)*10)/10;}
 function wageBill(club){return Math.round(squadValue(club)*0.15*10)/10;} // annual, ~15% of value
 function stars(ov){const v=clamp(Math.round((ov-48)/9*2)/2,0.5,5);let h='';
@@ -143,16 +143,46 @@ function stars(ov){const v=clamp(Math.round((ov-48)/9*2)/2,0.5,5);let h='';
   return `<span style="letter-spacing:1px;white-space:nowrap">${h}</span>`;}
 
 /* ---------- CUSTOM CREST IMAGES (user uploads, stored locally only) ---------- */
-let CUSTOM={}; // clubId -> dataURL, kept in this browser's IndexedDB; never published
-function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('fm_assets',1);
-  r.onupgradeneeded=()=>r.result.createObjectStore('crests');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
-async function idbLoadAll(){try{const db=await idbOpen();return await new Promise(res=>{const st=db.transaction('crests').objectStore('crests');const out={};
+let CUSTOM={}; // clubId -> dataURL (crests)
+let CUSTOM_SQUADS={}; // normalized club name -> [{name,pos,rating,age,value}] (rosters); both local-only, never published
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('fm_assets',2);
+  r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('crests'))db.createObjectStore('crests');if(!db.objectStoreNames.contains('squads'))db.createObjectStore('squads');};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbLoadAll(store){try{const db=await idbOpen();return await new Promise(res=>{const st=db.transaction(store).objectStore(store);const out={};
   st.openCursor().onsuccess=e=>{const c=e.target.result;if(c){out[c.key]=c.value;c.continue();}else res(out);};});}catch(e){return {};}}
-async function idbPut(k,v){try{const db=await idbOpen();await new Promise((res,rej)=>{const tx=db.transaction('crests','readwrite');tx.objectStore('crests').put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}catch(e){}}
-async function idbClear(){try{const db=await idbOpen();await new Promise(res=>{const tx=db.transaction('crests','readwrite');tx.objectStore('crests').clear();tx.oncomplete=res;});CUSTOM={};}catch(e){}}
+async function idbPut(store,k,v){try{const db=await idbOpen();await new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');tx.objectStore(store).put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}catch(e){}}
+async function idbClear(store){try{const db=await idbOpen();await new Promise(res=>{const tx=db.transaction(store,'readwrite');tx.objectStore(store).clear();tx.oncomplete=res;});}catch(e){}}
 const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
 function buildClubIndex(){const idx={};Object.values(G.clubs).forEach(c=>{idx[norm(c.name)]=c.id;const sh=norm(c.short);if(sh&&!(sh in idx))idx[sh]=c.id;});return idx;}
 function matchClub(base,idx){const k=norm(base);if(idx[k])return idx[k];for(const key in idx){if(key.length>=4&&(k.includes(key)||key.includes(k)))return idx[key];}return null;}
+/* custom roster import (local only): team,name,pos,rating,value[,age] as JSON or CSV */
+function mapPos(p){p=norm(p);if(/gol|gk|goleiro/.test(p))return'GK';if(/zag|lat|def|df|beque|zagueiro|lateral/.test(p))return'DEF';if(/vol|mei|mc|mid|meia|meio|volante/.test(p))return'MID';if(/ata|atk|att|^ca$|ponta|centroavante|atacante|cf/.test(p))return'ATT';return'MID';}
+function parseSquadFile(text){
+  text=text.trim(); let rows=[];
+  if(text[0]==='['||text[0]==='{'){ const j=JSON.parse(text); const arr=Array.isArray(j)?j:(j.players||j.rows||[]);
+    rows=arr.map(o=>({team:o.team||o.clube||o.time,name:o.name||o.nome,pos:o.pos||o.position||o.posicao,
+      rating:+(o.rating!=null?o.rating:o.nota!=null?o.nota:o.ovr),
+      value:(o.value!=null?+o.value:o.valor!=null?+o.valor:o.preco!=null?+o.preco:null),
+      age:(o.age!=null?+o.age:o.idade!=null?+o.idade:null)}));
+  } else { const lines=text.split(/\r?\n/).filter(l=>l.trim()); let start=0;
+    if(/team|clube|time|nome|name/i.test(lines[0])) start=1;
+    for(let i=start;i<lines.length;i++){const c=lines[i].split(/[,;\t]/).map(s=>s.trim());
+      rows.push({team:c[0],name:c[1],pos:c[2],rating:+c[3],value:(c[4]!==undefined&&c[4]!=='')?+c[4]:null,age:(c[5]!==undefined&&c[5]!=='')?+c[5]:null});}
+  }
+  return rows.filter(r=>r.team&&r.name);
+}
+function groupSquads(rows){const g={};rows.forEach(r=>{const k=norm(r.team);(g[k]=g[k]||[]).push({name:r.name,pos:mapPos(r.pos),
+  rating:clamp(Math.round(r.rating||60),30,99),value:(r.value!=null&&!isNaN(r.value))?r.value:null,age:(r.age!=null&&!isNaN(r.age))?r.age:null});});return g;}
+function padSquad(cl){const need={GK:2,DEF:5,MID:5,ATT:3};const base=Math.round(cl.players.reduce((s,p)=>s+p.rating,0)/(cl.players.length||1))||60;
+  ['GK','DEF','MID','ATT'].forEach(pos=>{let have=cl.players.filter(p=>p.pos===pos).length;
+    while(have<need[pos]){cl.players.push({name:pick(FIRST)+' '+pick(LAST),pos,rating:clamp(base+ri(-12,0),38,88),age:ri(18,33),condition:100});have++;}});}
+function applyCustomSquads(){ if(!CUSTOM_SQUADS)return; let n=0;
+  Object.values(G.clubs).forEach(cl=>{const sq=CUSTOM_SQUADS[norm(cl.name)];
+    if(sq&&sq.length){ cl.players=sq.map(x=>({name:x.name,pos:x.pos,rating:x.rating,age:x.age||26,condition:100,cval:x.value!=null?x.value:undefined}));
+      padSquad(cl); computeOverall(cl); cl.strength=cl.overall;
+      const floor=[20,5,1,0.3][cl.tier]||0.3; cl.budget=Math.max(floor,Math.round(squadValue(cl)*(0.15+rnd()*0.12)*10)/10);
+      cl.starters=null; n++; }});
+  return n; }
 function fileToCrest(file){return new Promise(res=>{const fr=new FileReader();
   fr.onload=()=>{const img=new Image();img.onload=()=>{const s=128,cv=document.createElement('canvas');cv.width=s;cv.height=s;const ctx=cv.getContext('2d');
     const r=Math.min(s/img.width,s/img.height),w=img.width*r,h=img.height*r;ctx.drawImage(img,(s-w)/2,(s-h)/2,w,h);res(cv.toDataURL('image/png'));};
@@ -321,6 +351,7 @@ function buildWorld(){
   brandLeague('esp',0,REAL.esp0); brandLeague('esp',1,REAL.esp1);
   brandLeague('ita',0,REAL.ita0); brandLeague('ita',1,REAL.ita1);
   brandLeague('ale',0,REAL.ale0); brandLeague('ale',1,REAL.ale1);
+  applyCustomSquads(); // user-imported rosters (local only), matched by club name
 }
 function brandLeague(countryId,tier,list){
   const lg=leagueOf(countryId); if(!lg||!lg.divs[tier])return;
@@ -715,6 +746,16 @@ function scrAssets(){
       <div class="row" style="margin-top:12px"><button class="ghost" id="clr">Remover todas</button><button class="ghost" id="bk">← Voltar</button></div>
     </div>
     <div class="card"><h3>Prévia (${Object.keys(CUSTOM).length} aplicadas)</h3><div id="prev" class="row" style="flex-wrap:wrap;gap:12px"></div></div>
+    <div class="card"><div class="crumbs">📥 <b>Importar elencos (nomes + preços)</b></div>
+      <div class="sub">Envie um arquivo <b>.json</b> ou <b>.csv</b> com os jogadores. Casa com cada clube pelo nome do time. Formato:</div>
+      <div class="note" style="margin-top:8px"><b>CSV:</b> <code>time,nome,posição,nota,preço</code><br>&nbsp;&nbsp;<code>Flamengo,Pedro,ATA,88,45</code><br>
+        <b>JSON:</b> <code>[{"team":"Flamengo","name":"Pedro","pos":"ATA","rating":88,"value":45}]</code><br>
+        Posição: GK/DEF/MID/ATT ou GOL/ZAG/MEI/ATA · nota 0-99 · preço em €M (opcional).</div>
+      <div class="note" style="margin-top:8px">🔒 Fica <b>só neste navegador</b> — não é publicado e eu não recebo. Aplica aos clubes ao começar/continuar a carreira.</div>
+      <input type="file" id="sqin" accept=".json,.csv,.txt" style="width:100%;color:var(--txt);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px;margin-top:8px">
+      <div id="sqstat" class="sub" style="margin-top:10px">${Object.keys(CUSTOM_SQUADS||{}).length?('✅ '+Object.keys(CUSTOM_SQUADS).length+' times com elenco importado.'):''}</div>
+      <div class="row" style="margin-top:12px"><button class="ghost" id="sqclr">Remover elencos</button></div>
+    </div>
   </div>`);
   const renderPrev=()=>{const keys=Object.keys(CUSTOM).filter(id=>G.clubs[id]);
     d.querySelector('#prev').innerHTML=keys.length?keys.slice(0,48).map(id=>`<div class="center" style="width:58px"><img src="${CUSTOM[id]}" width="42" height="42" style="object-fit:contain"><div class="sub" style="font-size:.58rem">${G.clubs[id].short}</div></div>`).join(''):'<div class="sub">Nenhuma imagem ainda.</div>';};
@@ -733,11 +774,22 @@ function scrAssets(){
     for(const f of imgs){ const base=(f.name||'').replace(/\.[^.]+$/,''); const cid=matchClub(base,idx);
       if(!cid){missed.push(f.name);continue;}
       const url=await fileToCrest(f); if(!url){missed.push(f.name);continue;}
-      CUSTOM[cid]=url; await idbPut(cid,url); matched++; }
+      CUSTOM[cid]=url; await idbPut('crests',cid,url); matched++; }
     stat.innerHTML=`✅ ${matched} aplicada(s).`+(missed.length?` ⚠️ ${missed.length} não casaram: ${missed.slice(0,6).join(', ')}${missed.length>6?'…':''}`:'');
     renderPrev();
   };
-  d.querySelector('#clr').onclick=async()=>{await idbClear();renderPrev();d.querySelector('#stat').textContent='Imagens removidas.';};
+  d.querySelector('#clr').onclick=async()=>{await idbClear('crests');CUSTOM={};renderPrev();d.querySelector('#stat').textContent='Imagens removidas.';};
+  // squad import
+  d.querySelector('#sqin').onchange=async e=>{
+    const f=e.target.files[0]; if(!f)return; const stat=d.querySelector('#sqstat'); stat.textContent='Processando...';
+    try{ const text=await f.text(); const rows=parseSquadFile(text); if(!rows.length){stat.textContent='⚠️ Arquivo vazio ou formato não reconhecido.';return;}
+      const grouped=groupSquads(rows);
+      for(const k in grouped){ CUSTOM_SQUADS[k]=grouped[k]; await idbPut('squads',k,grouped[k]); }
+      const applied=applyCustomSquads(); save&&(G.managerClubId&&save());
+      stat.innerHTML=`✅ ${rows.length} jogadores em ${Object.keys(grouped).length} times importados.`+(applied?` ${applied} clubes atualizados no jogo.`:' Aplicam ao começar a carreira.');
+    }catch(err){ stat.textContent='⚠️ Erro ao ler: '+err.message; }
+  };
+  d.querySelector('#sqclr').onclick=async()=>{await idbClear('squads');CUSTOM_SQUADS={};d.querySelector('#sqstat').textContent='Elencos removidos (reinicie a carreira para voltar aos gerados).';};
   d.querySelector('#bk').onclick=()=>go(G.managerClubId?'dash':'start');
   return d;
 }
@@ -1396,7 +1448,7 @@ async function runCont(d,c,opp){
 }
 
 /* ---------- BOOT ---------- */
-if(typeof indexedDB!=='undefined'){ idbLoadAll().then(m=>{CUSTOM=m||{};render();}); } else { render(); }
+if(typeof indexedDB!=='undefined'){ Promise.all([idbLoadAll('crests'),idbLoadAll('squads')]).then(([cr,sq])=>{CUSTOM=cr||{};CUSTOM_SQUADS=sq||{};render();}); } else { render(); }
 </script>
 </body>
 </html>
