@@ -312,6 +312,28 @@ function brandLeague(countryId,tier,list){
 }
 function leagueOf(countryId){return G.leagues.find(l=>l.country===countryId);}
 function divClubs(countryId,tier){return leagueOf(countryId).divs[tier].clubIds.map(id=>G.clubs[id]);}
+/* ---------- BOARD / OBJECTIVES (open model: pressure, not paywalls) ---------- */
+function relegCount(club){const lg=leagueOf(club.country);return club.tier<lg.divs.length-1?4:0;}
+function clubObjective(club){
+  const lg=leagueOf(club.country), dv=lg.divs[club.tier], n=dv.clubIds.length, nUp=club.tier>0;
+  const ranked=dv.clubIds.map(id=>G.clubs[id]).sort((a,b)=>b.overall-a.overall);
+  const rank=ranked.findIndex(x=>x.id===club.id)+1, frac=rank/n;
+  let targetPos,label,stature;
+  if(frac<=0.12){stature='Gigante';targetPos=nUp?4:2;label=nUp?'Conquistar o acesso':'Brigar pelo título';}
+  else if(frac<=0.30){stature='Grande';targetPos=Math.max(4,Math.ceil(n*0.2));label=nUp?'Lutar pelo acesso (G-4)':('Terminar no G-'+targetPos);}
+  else if(frac<=0.65){stature='Médio';targetPos=Math.ceil(n*0.5);label='Ficar na primeira metade da tabela';}
+  else{stature='Pequeno';targetPos=(club.tier<lg.divs.length-1)?n-relegCount(club):n;label=(club.tier<lg.divs.length-1)?'Escapar do rebaixamento':'Fazer uma campanha digna';}
+  return {targetPos,label,stature,n};
+}
+function boardVerdict(pos){
+  const o=G.objective, n=o.n||20; let delta,msg,tone;
+  if(pos<=Math.ceil(o.targetPos/2)){delta=18;msg='Temporada excelente! A diretoria está eufórica.';tone='good';}
+  else if(pos<=o.targetPos){delta=10;msg='Meta cumprida. A diretoria está satisfeita.';tone='good';}
+  else if(pos<=o.targetPos+Math.ceil(n*0.15)){delta=-12;msg='Abaixo do esperado. A diretoria cobra melhora.';tone='warn';}
+  else{delta=-28;msg='Fracasso. A diretoria está furiosa.';tone='bad';}
+  if(pos===1)delta=Math.max(delta,18);
+  return {delta,msg,tone};
+}
 
 /* ---------- SCHEDULE / TABLE ---------- */
 function roundRobin(ids){
@@ -447,7 +469,7 @@ function render(){
     start:scrStart, createMgr:scrCreate, selClub:scrSelect, dash:scrDash,
     match:scrMatchIntro, table:scrTable, squad:scrSquad, finances:scrFin,
     kit:scrKit, transfers:scrTransfers, seasonEnd:scrSeasonEnd, continental:scrContinental,
-    editLeague:scrEditLeague, editSquad:scrEditSquad
+    editLeague:scrEditLeague, editSquad:scrEditSquad, briefing:scrBriefing
   }[screen]||scrStart)());
 }
 
@@ -550,6 +572,7 @@ function scrSelect(){
         <b>${c.name}</b>
         <div class="sub" style="margin-top:2px">${stars(c.overall)}</div>
         <div class="sub">DEF ${c.def} · MEI ${c.midr} · ATA ${c.atk} · Elenco ${money(squadValue(c))} · 💰 ${money(c.budget)}</div>
+        <div class="sub">🎯 ${clubObjective(c).label}</div>
       </div></div>`).join('');
     d.querySelectorAll('.club-item').forEach(it=>it.onclick=()=>{tmp.selClub=it.dataset.id;paintClubs();d.querySelector('#go').disabled=false;});
   };
@@ -558,11 +581,36 @@ function scrSelect(){
   d.querySelector('#dv').onchange=e=>{tmp.selTier=+e.target.value;tmp.selClub=null;go('selClub');};
   d.querySelector('#go').onclick=()=>{
     G.manager={name:tmp.mname,nat:tmp.nat,avatar:tmp.avatar};
-    G.managerClubId=tmp.selClub; G.managerClub=MC;
-    newSeasonSchedule(); G.tactic='bal'; save(); go('dash');
+    G.managerClubId=tmp.selClub; G.managerClub=MC; G.tactic='bal';
+    G.objective=clubObjective(MC()); G.boardConfidence=72;
+    go('briefing');
   };
   d.querySelector('#ed').onclick=()=>go('editLeague');
   d.querySelector('#bk').onclick=()=>go('createMgr');
+  return d;
+}
+
+/* ---- BOARD BRIEFING (on taking a club) ---- */
+function scrBriefing(){
+  const c=MC(), o=G.objective, lg=leagueOf(c.country), dv=lg.divs[c.tier];
+  const pressure={Gigante:'Altíssima 🔥',Grande:'Alta',Médio:'Moderada',Pequeno:'Baixa (projeto de longo prazo)'}[o.stature];
+  const big=o.stature==='Gigante'||o.stature==='Grande';
+  const d=el(`<div>
+    <div class="card center" style="background:linear-gradient(180deg,#16233c,#0e1829)">
+      ${crestSVG(c,66)}<h2 style="margin-top:8px">${c.name}</h2>
+      <div class="sub">${lg.flag} ${dv.name} · Clube <b>${o.stature}</b></div>
+    </div>
+    <div class="card">
+      <h3>🎯 Reunião com a diretoria</h3>
+      <div class="sub">Sua apresentação como treinador. Veja o que esperam de você:</div>
+      <div class="kv" style="margin-top:10px"><span>Meta da temporada</span><b>${o.label}</b></div>
+      <div class="kv"><span>Posição-alvo</span><b>até ${o.targetPos}º</b></div>
+      <div class="kv"><span>Pressão</span><b>${pressure}</b></div>
+      <div class="note">${big?'Clube grande: cobrança imediata por resultados. Não entregar a meta custa o seu cargo.':'Clube em construção: a diretoria tem paciência para um projeto de longo prazo. Erre pouco e cresça aos poucos.'}</div>
+      <div class="row" style="margin-top:14px"><button id="go">Aceitar o desafio →</button><button class="ghost" id="bk">Escolher outro clube</button></div>
+    </div></div>`);
+  d.querySelector('#go').onclick=()=>{newSeasonSchedule();save();go('dash');};
+  d.querySelector('#bk').onclick=()=>go('selClub');
   return d;
 }
 
@@ -598,6 +646,8 @@ function scrDash(){
   const opp=nf?G.clubs[nf.h===c.id?nf.a:nf.h]:null;
   const home=nf&&nf.h===c.id;
   const seasonDone=G.season.matchday>=G.season.rounds.length;
+  if(!G.objective)G.objective=clubObjective(c); if(G.boardConfidence==null)G.boardConfidence=72;
+  const conf=Math.round(G.boardConfidence), confCol=conf>=50?'var(--accent)':conf>=25?'var(--warn)':'var(--bad)';
   const d=el(`<div>
     <div class="card"><div class="row b">
       <div class="row" style="align-items:center;gap:14px">
@@ -631,6 +681,13 @@ function scrDash(){
     ${G.continental?`<div class="card center" style="border-color:var(--gold)"><h3>🏆 ${G.continental.nome}</h3>
       <div class="sub">Você está classificado! Fase: ${G.continental.roundName}</div>
       <button class="blue" id="cont" style="margin-top:8px">Jogar fase continental →</button></div>`:''}
+
+    <div class="card">
+      <div class="row b"><h3 style="margin:0">🎯 Diretoria</h3><span class="pill">meta: até ${G.objective.targetPos}º</span></div>
+      <div class="sub" style="margin-top:4px">${G.objective.label} · você está em <b>${pos}º</b></div>
+      <div class="bar" style="margin-top:10px"><div style="width:${conf}%;background:${confCol}"></div></div>
+      <div class="bar-lab"><span>Confiança da diretoria</span><span>${conf}%</span></div>
+    </div>
 
     <div class="grid3">
       <button class="ghost" id="b1">📋 Tabela</button>
@@ -874,11 +931,15 @@ function scrSeasonEnd(){
   const st=standings(); const pos=st.findIndex(x=>x.id===c.id)+1;
   const champ=G.clubs[st[0].id];
   const nUp=dv.tier>0, nDown=dv.tier<lg.divs.length-1;
-  let outcome='Permanece na divisão.'; let moved=null;
-  if(pos===1)outcome='🏆 CAMPEÃO!';
-  // promotion
   let promoted=false, relegated=false;
   if(nUp&&pos<=4){promoted=true;} if(nDown&&pos>=st.length-3){relegated=true;}
+  if(!G.objective)G.objective=clubObjective(c); if(G.boardConfidence==null)G.boardConfidence=72;
+  const bv=boardVerdict(pos);
+  let delta=bv.delta; if(promoted||pos===1)delta=Math.max(delta,12);
+  const newConf=clamp(G.boardConfidence+delta,0,100);
+  const willSack=newConf<20 && !(promoted||pos===1);
+  const toneCol=willSack?'var(--bad)':bv.tone==='good'?'var(--accent)':bv.tone==='warn'?'var(--warn)':'var(--bad)';
+  const confCol=newConf>=50?'var(--accent)':newConf>=25?'var(--warn)':'var(--bad)';
   const d=el(`<div>
     <div class="card center">
       <div class="trophy">${pos===1?'🏆':pos<=3?'🥇':promoted?'⬆️':relegated?'⬇️':'🏁'}</div>
@@ -889,25 +950,34 @@ function scrSeasonEnd(){
       ${pos===1?'<div class="kv"><span>Seu feito</span><b style="color:var(--gold)">Título da liga! 🏆</b></div>':''}
       ${promoted?'<div class="kv"><span>Acesso</span><b style="color:var(--accent)">Subiu de divisão! ⬆️</b></div>':''}
       ${relegated?'<div class="kv"><span>Rebaixamento</span><b style="color:var(--bad)">Caiu de divisão ⬇️</b></div>':''}
-      ${(!promoted&&!relegated&&pos!==1)?'<div class="kv"><span>Situação</span><b>Permanece na divisão</b></div>':''}
-      <button id="next" style="margin-top:16px">Iniciar próxima temporada →</button>
     </div>
+    <div class="card">
+      <h3>🎯 Veredito da diretoria</h3>
+      <div class="kv"><span>Meta</span><b>${G.objective.label} (até ${G.objective.targetPos}º)</b></div>
+      <div class="sub" style="margin-top:6px;color:${toneCol}">${bv.msg}</div>
+      <div class="bar" style="margin-top:10px"><div style="width:${newConf}%;background:${confCol}"></div></div>
+      <div class="bar-lab"><span>Confiança ${delta>=0?'+'+delta:delta}</span><span>${Math.round(G.boardConfidence)}% → ${newConf}%</span></div>
+      ${willSack?'<div class="note" style="border-color:var(--bad);color:var(--bad)">A diretoria perdeu a confiança em você. <b>Você foi demitido.</b> Mas seu histórico de técnico continua — procure outro clube.</div>':''}
+    </div>
+    <div class="center"><button id="next">${willSack?'Procurar novo clube →':'Iniciar próxima temporada →'}</button></div>
   </div>`);
   d.querySelector('#next').onclick=()=>{
+    G.boardConfidence=newConf;
     if(pos===1)G.honours.push({year:G.year,title:dv.name});
-    // continental qualification: champion of a top division
+    if(willSack){
+      G.managerClubId=null; G.objective=null; G.continental=null; G.season=null;
+      save(); go('selClub'); return;
+    }
     if(pos===1&&dv.tier===0) setupContinental();
     if(promoted)swapClubsBetweenDivs(c,-1);
     else if(relegated)swapClubsBetweenDivs(c,1);
-    // season finance: revenue (prize + TV by tier/prestige, better with higher finish) minus wages
     const prize=Math.round((c.prest*TIER_BUD[c.tier]*1.8)*(1+(10-pos)/22)*10)/10;
     const wages=wageBill(c);
     c.budget=Math.max(0.3,Math.round((c.budget+prize-wages)*10)/10);
-    // reset sponsor/offers for new season
     c.sponsor=null; tmp.offers=null;
     G.year++;
-    // mild progression of squad + everyone ages one year
     c.players.forEach(p=>{p.rating=clamp(p.rating+ri(-1,1),42,95);p.age=(p.age||26)+1;}); computeOverall(c); c.strength=c.overall;
+    G.objective=clubObjective(c);
     newSeasonSchedule(); save(); go('dash');
   };
   return d;
