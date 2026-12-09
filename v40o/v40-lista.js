@@ -264,28 +264,59 @@
     try { if (V40.linkOn()) propagate(false); } catch (e) {}
     return r;
   };
-  // 🔄 v40.8.49 — notas sempre iguais nas 2 listas (pedido em 09/12/2026): mudou nota, nota acima de
-  // 10, ♥ favorito, notas dos episódios ou notas detalhadas numa lista → a mesma mudança vai pra outra,
-  // sozinha. Só o que MUDOU passa (marcar como visto continua separado em cada lista).
-  const SF = ['rating', 'plus', 'favorite', 'epRatings', 'subRatings'];
-  const sfSig = it => JSON.stringify(SF.map(f => it[f] === undefined || it[f] === null || it[f] === false || it[f] === 0 ? null : it[f]));
-  const sfAll = () => { const o = {}; items.forEach(it => { if (it.key) o[it.key] = sfSig(it); }); return o; };
-  const sfCopy = (from, to) => SF.forEach(f => { if (from[f] === undefined || from[f] === null || from[f] === false) delete to[f]; else to[f] = JSON.parse(JSON.stringify(from[f])); });
+  // 🔄 v40.8.49/50 — notas iguais nas 2 listas (pedido em 09/12/2026), só pro que foi VISTO nas duas:
+  //  · mudou nota / 10,1–10,5 / ♥ / notas detalhadas de um título → vai pra outra lista se lá ele
+  //    também já está marcado como visto; nota de episódio → só nos episódios vistos lá também
+  //  · marcou como visto (título ou episódio) sem nota → puxa a nota que está na outra lista
+  //  (marcar como visto em si continua separado em cada lista)
+  const SF = ['rating', 'plus', 'favorite', 'subRatings'];
+  const empty = v => v === undefined || v === null || v === false || v === 0;
+  // série com nota por episódio: a nota geral é a média automática — não passa direto (vêm os episódios)
+  const autoR = it => !!(it && (it.ratingAuto || (Array.isArray(it.epRatings) && it.epRatings.some(v => typeof v === 'number'))));
+  const fieldsOf = (...xs) => xs.some(autoR) ? SF.filter(f => f !== 'rating' && f !== 'plus') : SF;
+  const fSig = it => JSON.stringify(fieldsOf(it).map(f => empty(it[f]) ? null : it[f]));
+  const epArr = it => Array.isArray(it.epRatings) ? it.epRatings : [];
+  const epD = (it, e) => !!(it.done || (Array.isArray(it.epDone) && it.epDone[e]));
+  const snapOf = () => { const o = {}; items.forEach(it => { if (it.key) o[it.key] = { f: fSig(it), e: epArr(it).map(v => typeof v === 'number' ? v : null), d: !!it.done, ed: Array.isArray(it.epDone) ? it.epDone.map(Boolean) : [] }; }); return o; };
+  const copyF = (from, to) => fieldsOf(from, to).forEach(f => { if (empty(from[f])) delete to[f]; else to[f] = JSON.parse(JSON.stringify(from[f])); });
+  const readOther = () => { const ok = otherKey(); if (!ok) return null; try { const o = JSON.parse(localStorage.getItem(ok) || 'null'); return o && Array.isArray(o.items) ? { ok, o } : null; } catch (e) { return null; } };
+  let syncBusy = false;
   function syncOut() {
-    const now = sfAll();
+    if (syncBusy) return;
+    const now = snapOf();
     const snap = V40.get('sync-snap', null);
     V40.set('sync-snap', now);
-    if (!snap) return;
-    const changed = Object.keys(now).filter(k => snap[k] !== undefined && snap[k] !== now[k]);
-    if (!changed.length) return;
-    const ok = otherKey(); if (!ok) return;
-    let other = null;
-    try { other = JSON.parse(localStorage.getItem(ok) || 'null'); } catch (e) {}
-    if (!other || !Array.isArray(other.items)) return;
-    const mine = {}; items.forEach(it => { if (it.key) mine[it.key] = it; });
-    let n = 0;
-    other.items.forEach(o => { if (changed.includes(o.key) && mine[o.key] && sfSig(o) !== now[o.key]) { sfCopy(mine[o.key], o); n++; } });
-    if (n) { try { localStorage.setItem(ok, JSON.stringify(other)); } catch (e) {} }
+    if (!snap || typeof Object.values(snap)[0] !== 'object') return;   // 1ª vez (ou formato antigo): só grava
+    const R = readOther(); if (!R) return;
+    const oby = {}; R.o.items.forEach(x => { if (x.key) oby[x.key] = x; });
+    let nOut = 0, nIn = 0;
+    items.forEach(it => {
+      const k = it.key, S = snap[k], N = now[k], o = oby[k];
+      if (!k || !S || !N || !o) return;
+      // ➡️ mudanças daqui → lá (só se lá também foi visto)
+      if (S.f !== N.f && o.done && fSig(o) !== N.f) { copyF(it, o); nOut++; }
+      const n = Math.max(S.e.length, N.e.length);
+      for (let e = 0; e < n; e++) {
+        if (S.e[e] === N.e[e]) continue;
+        if (!epD(o, e)) continue;
+        const v = N.e[e];
+        const oe = Array.isArray(o.epRatings) ? o.epRatings : (o.epRatings = []);
+        if (oe[e] !== v) { oe[e] = v; nOut++; }
+      }
+      // ⬅️ acabou de marcar como visto aqui, sem nota → puxa a de lá
+      if (it.done && !S.d && o.done !== undefined) {
+        if (!autoR(it) && !autoR(o) && empty(it.rating) && !empty(o.rating)) { copyF(o, it); nIn++; }
+        else if (empty(it.favorite) && o.favorite) { it.favorite = true; nIn++; }
+      }
+      const oe = epArr(o);
+      for (let e = 0; e < oe.length; e++) {
+        if (typeof oe[e] !== 'number') continue;
+        const nowDone = epD(it, e), wasDone = !!(S.d || S.ed[e]);
+        if (nowDone && !wasDone && typeof epArr(it)[e] !== 'number') { if (!Array.isArray(it.epRatings)) it.epRatings = []; it.epRatings[e] = oe[e]; nIn++; }
+      }
+    });
+    if (nOut) { try { localStorage.setItem(R.ok, JSON.stringify(R.o)); } catch (e) {} }
+    if (nIn) { syncBusy = true; try { save(); render(); V40.toast(`🔄 Nota trazida da outra lista`); } finally { syncBusy = false; } V40.set('sync-snap', snapOf()); }
   }
   // a outra lista (aberta na outra aba do app) mandou notas novas: junta na memória e salva
   window.addEventListener('storage', ev => {
@@ -296,27 +327,35 @@
       const by = {}; d.items.forEach(x => { if (x.key) by[x.key] = x; });
       let ch = 0;
       items.forEach(it => {
-        const x = by[it.key]; if (!x) return;
-        const cur = sfSig(it), inc = sfSig(x);
-        if (cur !== inc && (snap[it.key] === undefined || snap[it.key] === cur)) { sfCopy(x, it); snap[it.key] = inc; ch++; }
+        const x = by[it.key], S0 = snap[it.key], S = S0 && typeof S0 === 'object' ? S0 : null; if (!x) return;
+        if (it.done && fSig(it) !== fSig(x) && (!S || S.f === fSig(it))) { copyF(x, it); ch++; }
+        const xe = epArr(x);
+        for (let e = 0; e < xe.length; e++) {
+          const cur = typeof epArr(it)[e] === 'number' ? epArr(it)[e] : null, inc = typeof xe[e] === 'number' ? xe[e] : null;
+          if (cur === inc || !epD(it, e)) continue;
+          if (S && S.e && (S.e[e] === undefined ? null : S.e[e]) !== cur) continue;   // mexido aqui: fica o daqui
+          if (!Array.isArray(it.epRatings)) it.epRatings = [];
+          it.epRatings[e] = inc; ch++;
+        }
       });
-      if (ch) { V40.set('sync-snap', snap); save(); render(); }
+      if (ch) { V40.set('sync-snap', snapOf()); syncBusy = true; try { save(); render(); } finally { syncBusy = false; } }
     } catch (e) {}
   });
   const save1 = window.save;
   window.save = function () { const r = save1.apply(this, arguments); try { syncOut(); } catch (e) {} return r; };
   setTimeout(() => {
     try {
-      if (!V40.get('sync-snap', null)) V40.set('sync-snap', sfAll());
+      { const sn = V40.get('sync-snap', null); const any = sn && Object.values(sn)[0]; if (!sn || typeof any === 'string') V40.set('sync-snap', snapOf()); }
       // uma vez: o que já tinha ♥ ou nota acima de 10 numa lista vai pra outra (se lá não tiver)
-      if (!V40.get('sync-init-1209', false)) {
-        V40.set('sync-init-1209', true);
+      if (!V40.get('sync-init-1209b', false)) {
+        V40.set('sync-init-1209b', true);
         const ok = otherKey(); let other = null;
         try { other = ok && JSON.parse(localStorage.getItem(ok) || 'null'); } catch (e) {}
         if (other && Array.isArray(other.items)) {
           const mine = {}; items.forEach(it => { if (it.key) mine[it.key] = it; });
           let n = 0;
           other.items.forEach(o => { const m = mine[o.key]; if (!m) return;
+            if (!o.done) return;
             if (m.favorite && !o.favorite) { o.favorite = true; n++; }
             if (typeof m.plus === 'number' && m.plus > 0 && o.rating === 10 && !(o.plus > 0)) { o.plus = m.plus; n++; } });
           if (n) localStorage.setItem(ok, JSON.stringify(other));
