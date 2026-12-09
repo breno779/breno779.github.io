@@ -19,7 +19,9 @@
     recomputeSchedule(first.id, start);
   };
   V40.endDate = function () {
-    const pending = items.filter(i => !i.done && i.watchEnd && i.key !== 'k166');
+    const fx = (typeof FIXED_DATES !== 'undefined') ? FIXED_DATES : {};
+    // marcos de data fixa (estreia real, sessão de cinema…) não contam como fim da lista
+    const pending = items.filter(i => !i.done && i.watchEnd && i.key !== 'k166' && !(i.key === 'k165' && fx.k165));
     if (!pending.length) return null;
     return pending.reduce((m, i) => (i.watchEnd > m ? i.watchEnd : m), pending[0].watchEnd);
   };

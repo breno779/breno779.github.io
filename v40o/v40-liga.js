@@ -624,6 +624,139 @@
       </div>
       <button class="big-action v40-share-btn" id="v40ShareLiga">📤 Compartilhar a tabela como imagem</button>`;
   }
+
+  // linha de um jogo já disputado (a mesma de "Últimos resultados")
+  function l4ResultRow(k, by, st) {
+    const [a, b] = k.split('§');
+    const A = by[a], B = by[b];
+    if (!A || !B) return '';
+    const r = st.res[k];
+    const sc = (st.score || {})[k];
+    const res = (sc ? `<b>${V40.futTxt(sc)}</b> · ` : '') + (r === 'd' ? 'empate' : (r === 'a' ? 'venceu ' + V40.esc(A.name) : 'venceu ' + V40.esc(B.name)));
+    return `<div class="v40-row"><span style="flex:1">${V40.isClassic(A, B) ? `<small class="v40-classic-tag" style="--c1:${A.franchise.c[0]};--c2:${A.franchise.c[1]}">${A.franchise.emoji} clássico</small> ` : ''}${A.icon} ${V40.esc(A.name)} <b>×</b> ${B.icon} ${V40.esc(B.name)}<br><small class="v40-muted">${res}</small></span>${V40.futReplayBtn('l4|' + k, A, B, sc, r)}</div>`;
+  }
+  // =====================================================================
+  // 🔎 v40.8.45 — procurar um confronto (time 1 × time 2). Jogo feito: placar + 📺 rever.
+  // Jogo que ainda não aconteceu: data prevista, calculada pelo cronograma da lista (quando cada
+  // time entra) e pelo ritmo da Liga. Recalcula sozinha a cada vez que a tela abre — se a lista
+  // atrasar ou adiantar, a data muda junto.
+  // =====================================================================
+  const FKEY = 'l4-filtro';
+  function teamEntry(t) {
+    if (t.special) { const x = SPECIAL_TEAMS.find(z => 'T:x:' + z.key === t.pid); return x ? x.from : null; }
+    let d = '';
+    for (const u of t.units) {
+      const it = u.it;
+      if (it.done) continue;
+      let e = null;
+      if (u.to != null && Array.isArray(it.epDates)) e = it.epDates[u.to - 1] || null;
+      if (!e && Array.isArray(it.epDates) && it.epDates.length) e = it.epDates.filter(Boolean).sort().pop() || null;
+      e = e || it.watchEnd || null;
+      if (!e) return null;
+      if (e > d) d = e;
+    }
+    return d || V40.today();
+  }
+  let projMemo = { sig: '', map: null };
+  function projectDates(allTeams, nowSet) {
+    const st = l4();
+    const today = V40.today();
+    const entry = {};
+    allTeams.forEach(t => { entry[t.pid] = nowSet.has(t.pid) ? today : teamEntry(t); });
+    const sig = st.log.length + '|' + today + '|' + allTeams.map(t => t.pid + '@' + entry[t.pid]).join(',');
+    if (projMemo.sig === sig) return projMemo.map;
+    const J = {};
+    allTeams.forEach(t => { J[t.pid] = 0; });
+    const played = new Set();
+    Object.keys(st.res).forEach(k => { played.add(k); const [a, b] = k.split('§'); if (a in J) J[a]++; if (b in J) J[b]++; });
+    const valid = allTeams.filter(t => entry[t.pid]);
+    const total = valid.length * (valid.length - 1) / 2;
+    let left = 0;
+    for (let i = 0; i < valid.length; i++) for (let j = i + 1; j < valid.length; j++) if (!played.has(pairKey(valid[i].pid, valid[j].pid))) left++;
+    const fin = V40.finals && V40.finals();
+    const ligaEnd = fin ? fin.liga : null;
+    const todayDone = st.day && st.day.d === today ? st.day.keys.length : 0;
+    const out = {};
+    let day = today, guard = 0;
+    while (left > 0 && guard++ < 800) {
+      const avail = valid.filter(t => entry[t.pid] <= day);
+      const rod = Math.max(1, Math.floor(avail.length / 2));
+      const daysLeft = ligaEnd && ligaEnd >= day ? V40.daysBetween(day, ligaEnd) + 1 : 1;
+      let budget = Math.min(3 * rod, Math.max(rod, Math.ceil(left / daysLeft)));
+      if (day === today) budget = Math.max(0, budget - todayDone);
+      if (budget > 0 && avail.length >= 2) {
+        const cand = [];
+        for (let i = 0; i < avail.length; i++) for (let j = i + 1; j < avail.length; j++) {
+          const a = avail[i].pid, b = avail[j].pid, k = pairKey(a, b);
+          if (played.has(k)) continue;
+          cand.push([(J[a] + J[b]) * 100000 + Math.max(J[a], J[b]) * 1000 + ((i * 131 + j * 977) % 997), k, a, b]);
+        }
+        cand.sort((x, y) => x[0] - y[0]);
+        const used = new Set();
+        let n = 0;
+        for (let pass = 0; pass < 2 && n < budget; pass++) {
+          for (const c of cand) {
+            if (n >= budget) break;
+            if (played.has(c[1])) continue;
+            if (pass === 0 && (used.has(c[2]) || used.has(c[3]))) continue;
+            played.add(c[1]); used.add(c[2]); used.add(c[3]); J[c[2]]++; J[c[3]]++;
+            out[c[1]] = day; n++; left--;
+          }
+        }
+      }
+      day = V40.addDays(day, 1);
+    }
+    projMemo = { sig, map: out };
+    return out;
+  }
+  function l4FinderHtml(teams) {
+    let all = [];
+    try { all = V40.ligaTeams(true); } catch (e) { all = []; }
+    const nowSet = new Set(teams.map(t => t.pid));
+    const seen = new Set(all.map(t => t.pid));
+    teams.forEach(t => { if (!seen.has(t.pid)) all.push(t); });
+    if (all.length < 2) return '';
+    const by = {}; all.forEach(t => { by[t.pid] = t; });
+    const sel = V40.get(FKEY, { a: '', b: '' }) || { a: '', b: '' };
+    const opts = cur => '<option value="">— escolha —</option>' + all.slice().sort((x, y) => x.name.localeCompare(y.name, 'pt')).map(t =>
+      `<option value="${V40.esc(t.pid)}" ${t.pid === cur ? 'selected' : ''}>${t.icon} ${V40.esc(t.name)}${nowSet.has(t.pid) ? '' : ' ⏳'}</option>`).join('');
+    let res = '';
+    if (sel.a && sel.b && sel.a !== sel.b && by[sel.a] && by[sel.b]) {
+      const st = l4();
+      const k = pairKey(sel.a, sel.b);
+      const A = by[sel.a], B = by[sel.b];
+      if (st.res[k]) {
+        res = l4ResultRow(k, by, st);
+      } else {
+        let when = '';
+        try {
+          const nm = nowSet.has(A.pid) && nowSet.has(B.pid) ? nextMatch(teams) : null;
+          if (nm && pairKey(nm[0].pid, nm[1].pid) === k && V40.ligaDaily(teams).left > 0) when = '⚽ é o próximo jogo!';
+          else {
+            const d = projectDates(all, nowSet)[k];
+            const fz = V40.finals && V40.finals();
+            when = d ? `📅 previsto pra <b>${d === V40.today() ? 'hoje' : V40.fmtBR(d, true)}</b>${fz && d > fz.liga ? '<br><span class="v40-muted">(depois do fim previsto da Liga)</span>' : ''}` : '📅 sem data prevista ainda (depende de quando os times entram na lista)';
+          }
+        } catch (e) { when = '📅 sem data prevista'; }
+        const notIn = [A, B].filter(t => !nowSet.has(t.pid)).map(t => { const e = teamEntry(t); return `${V40.esc(t.name)} entra ${e ? 'em ' + V40.fmtBR(e, true) : 'mais pra frente'}`; });
+        res = `<div class="v40-row"><span style="flex:1">${V40.isClassic(A, B) ? `<small class="v40-classic-tag" style="--c1:${A.franchise.c[0]};--c2:${A.franchise.c[1]}">${A.franchise.emoji} clássico</small> ` : ''}${A.icon} ${V40.esc(A.name)} <b>×</b> ${B.icon} ${V40.esc(B.name)}<br><small class="v40-muted">ainda não aconteceu${notIn.length ? ' · ' + notIn.join(' · ') : ''}</small></span><small style="text-align:right;max-width:9.5em;">${when}</small></div>`;
+      }
+    } else if (sel.a && sel.a === sel.b) res = '<p class="v40-muted">Escolha dois times diferentes.</p>';
+    return `<div class="stat-card v40-finder"><h4>🔎 Procurar jogo</h4>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <select id="v40FindA" style="flex:1;min-width:9em;">${opts(sel.a)}</select><b>×</b><select id="v40FindB" style="flex:1;min-width:9em;">${opts(sel.b)}</select>
+        ${sel.a || sel.b ? '<button id="v40FindClr" title="Limpar">✕</button>' : ''}
+      </div>${res ? `<div style="margin-top:8px;">${res}</div>` : ''}
+      <p class="v40-muted" style="margin:6px 0 0;font-size:.72rem;">⏳ = ainda não entrou na Liga. A data prevista acompanha o cronograma da lista e o ritmo da Liga: se atrasar ou adiantar algo, ela muda sozinha.</p></div>`;
+  }
+  function wireFinder(root) {
+    const a = root.querySelector('#v40FindA'), b = root.querySelector('#v40FindB'), c = root.querySelector('#v40FindClr');
+    const upd = () => { V40.set(FKEY, { a: a.value, b: b.value }); V40.renderLiga(); };
+    if (a) a.addEventListener('change', upd);
+    if (b) b.addEventListener('change', upd);
+    if (c) c.addEventListener('click', () => { V40.set(FKEY, { a: '', b: '' }); V40.renderLiga(); });
+  }
+  V40.ligaProjectDates = () => { const t = V40.ligaTeams(); let all = V40.ligaTeams(true); const s = new Set(all.map(x => x.pid)); t.forEach(x => { if (!s.has(x.pid)) all.push(x); }); return projectDates(all, new Set(t.map(x => x.pid))); };
   function l4GamesHtml(teams, prog) {
     const st = l4();
     const by = {};
@@ -631,15 +764,7 @@
     const daily = V40.ligaDaily(teams);
     const tieTitle = V40.ligaTitleTie(V40.ligaStandings(teams), prog);
     const m = teams.length >= 2 && daily.left > 0 ? nextMatch(teams) : null;
-    const last = st.log.slice(-12).reverse().map(k => {
-      const [a, b] = k.split('§');
-      const A = by[a], B = by[b];
-      if (!A || !B) return '';
-      const r = st.res[k];
-      const sc = (st.score || {})[k];
-      const res = (sc ? `<b>${V40.futTxt(sc)}</b> · ` : '') + (r === 'd' ? 'empate' : (r === 'a' ? 'venceu ' + V40.esc(A.name) : 'venceu ' + V40.esc(B.name)));
-      return `<div class="v40-row"><span style="flex:1">${V40.isClassic(A, B) ? `<small class="v40-classic-tag" style="--c1:${A.franchise.c[0]};--c2:${A.franchise.c[1]}">${A.franchise.emoji} clássico</small> ` : ''}${A.icon} ${V40.esc(A.name)} <b>×</b> ${B.icon} ${V40.esc(B.name)}<br><small class="v40-muted">${res}</small></span>${V40.futReplayBtn('l4|' + k, k.split('§')[0] === A.pid ? A : B, k.split('§')[0] === A.pid ? B : A, sc, r)}</div>`;
-    }).join('');
+    const last = st.log.slice(-12).reverse().map(k => l4ResultRow(k, by, st)).join('');
     const extraHtml = tieTitle ? `<div class="stat-card v40-champ-card"><h4>🏆 Jogo extra pelo título</h4>
         <p class="v40-muted">O campeonato acabou com ${tieTitle.length} times empatados em tudo na liderança. ${tieTitle.length === 2 ? 'Toque no campeão (sem empate):' : 'Escolha o campeão:'}</p>
         <div class="${tieTitle.length === 2 ? 'v40-l4-match' : 'v40-l4-many'}">${tieTitle.map((t, k) => (k === 1 && tieTitle.length === 2 ? '<div class="v40-vs">VS</div>' : '') + teamCard(t, `data-l4extra="${V40.esc(t.pid)}"`)).join('')}</div></div>` : '';
@@ -673,6 +798,7 @@
         <div class="v40-l4-bar" style="margin-top:10px;"><i style="width:${prog.played / Math.max(1, prog.total) * 100}%"></i></div>
         <p class="v40-muted">Rodada ${prog.rodada} · ${prog.n} times · cada time enfrenta todos os outros uma vez. Quem jogou menos entra em campo primeiro. Por dia (desde 14/11/2026): 1 rodada obrigatória (metade dos times), podendo jogar até 3 rodadas. Time novo (temporada ou filme que você concluir) entra com 0 pontos e os jogos dele vão aparecendo.</p>
       </div>
+      ${l4FinderHtml(teams)}
       ${last ? `<div class="stat-card"><h4>🗒 Últimos resultados</h4>${last}</div>` : ''}`;
   }
   // ---------- 📊 números do campeonato ----------
@@ -1044,6 +1170,7 @@
       V40.toast(`⚽ ${n} jogo(s) simulado(s)! Veja os placares em "Últimos resultados".`);
       V40.renderLiga();
     }));
+    try { wireFinder(el); } catch (e) {}
     const sk = document.getElementById('v40L4Skip');
     if (sk) sk.addEventListener('click', () => { skipped.add(sk.dataset.k); V40.renderLiga(); });
     const un = document.getElementById('v40L4Undo');
@@ -1719,7 +1846,7 @@
     try { Object.keys(localStorage).filter(k => /backup-redo-\d+$/.test(k)).sort().slice(0, -3).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     const names = T.map(t => t.name).slice(0, 3).join(', ');
     V40.toast(`🔁 ${why || 'Nota mudou'}: ${gone.length} jogo${gone.length > 1 ? 's' : ''} de ${names} volta${gone.length > 1 ? 'm' : ''} pra simular`);
-    try { if (document.getElementById('v40L4') || document.querySelector('#tabLiga.active, #tabLiga:not([hidden])')) V40.renderLiga(); } catch (e) {}
+    try { if (document.getElementById('v40L4') || document.querySelector('#tabLiga.tab-visible')) V40.renderLiga(); } catch (e) {}
     return gone.length;
   };
   function rateWatch() {
