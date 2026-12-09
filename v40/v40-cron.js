@@ -196,13 +196,30 @@
   };
 
   // ---------- 31 📝 modo resumo ----------
+  // 09/12/2026: virou "📝 Vou ver resumo" — o título (filme ou série) passa a ocupar 1 dia só no
+  // cronograma, e as datas de tudo depois se ajustam sozinhas. Depois de visto fica o selo "resumo".
   V40.toggleResumo = function (it) {
     if (!V40.guard()) return;
-    if (!it.resumo && !confirm(`Marcar "${V40.cleanName ? V40.cleanName(it) : it.text}" como "vi só o resumo"? (é só um selo, dá pra tirar depois)`)) return;
+    const nm = V40.cleanName ? V40.cleanName(it) : it.text;
+    const msg = it.resumo
+      ? `Tirar o "resumo" de "${nm}"?${it.done ? '' : ' Ele volta a ocupar os dias normais (as datas da lista mudam).'}`
+      : (it.done ? `Marcar "${nm}" como "vi só o resumo"?` : `Vou ver só o resumo de "${nm}"? Ele passa a ocupar 1 dia só e as datas da lista se ajustam.`);
+    if (!confirm(msg)) return;
     it.resumo = !it.resumo;
+    if (!it.done) {
+      try {
+        const pend = sortItems(items.filter(i => !i.done));
+        const idx = pend.findIndex(i => i.id === it.id);
+        const prevEnd = pend.slice(0, idx).reduce((m, i) => (i.watchEnd && i.watchEnd > m ? i.watchEnd : m), '');
+        let start = it.watchStart || V40.today();
+        if (prevEnd) { const nx = V40.addDays(prevEnd, 1); if (nx < start) start = nx; }
+        if (start < V40.today()) start = V40.today();
+        recomputeSchedule(it.id, start);
+      } catch (e) { try { recomputeSchedule(it.id); } catch (e2) {} }
+    }
     save(); render();
-    V40.cronLog(`${it.resumo ? '📝 Só resumo' : '↺ Tirou "só resumo"'}: ${V40.cleanName ? V40.cleanName(it) : it.text}`);
-    V40.toast(it.resumo ? '📝 Marcado: vi só o resumo' : '↺ Volta a contar como visto normal');
+    V40.cronLog(`${it.resumo ? '📝 Vai ver resumo' : '↺ Tirou "resumo"'}: ${nm}`);
+    V40.toast(it.resumo ? (it.done ? '📝 Marcado: vi só o resumo' : `📝 Resumo: fica em ${V40.fmtBR(it.watchStart, true)} · datas atualizadas`) : (it.done ? '↺ Volta a contar como visto normal' : '↺ Volta a ser completo · datas atualizadas'));
   };
 
   // 30/11/2026: o "📝 Vi só o resumo" do Ultimate foi tocado sem querer — desfaz 1x
@@ -297,7 +314,7 @@
       if (extra && !extra.querySelector('[data-act="resumo"]')) {
         const b = document.createElement('button');
         b.dataset.act = 'resumo';
-        b.textContent = it.resumo ? '📝 Tirar "só resumo"' : '📝 Vi só o resumo';
+        b.textContent = it.resumo ? (it.done ? '📝 Tirar "só resumo"' : '↺ Vou ver completo') : (it.done ? '📝 Vi só o resumo' : '📝 Vou ver resumo');
         b.addEventListener('click', ev => { ev.stopPropagation(); V40.toggleResumo(it); });
         extra.appendChild(b);
       }

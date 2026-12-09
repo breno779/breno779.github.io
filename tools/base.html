@@ -4825,6 +4825,8 @@ function fmtDateISO(d) {
 // preservando o ritmo original (filmes 1/dia, séries ~2,2 eps/dia, jogos 11 dias,
 // janeiro/2027 mais devagar, one-shots/what-if avulsos agrupados com o próximo item).
 function scheduleKind(it) {
+  // 📝 "vou ver resumo" (pedido em 09/12/2026): o título pendente vira 1 sessão só, como um filme
+  if (it.resumo && !it.done) return 'filme';
   if (it.text.includes('🎮')) return 'jogo';
   if (it.text.includes('🎨')) return 'anim';
   if (it.text.includes('📺')) return 'live';
@@ -5156,6 +5158,7 @@ function recomputeSchedule(anchorItemId, forceStartDate) {
       let d0 = new Date(current);
       while (isPauseDay(d0)) d0.setDate(d0.getDate() + 1);
       it.watchStart = fmtDateISO(d0); it.watchEnd = fmtDateISO(d0); it.watchKind = kind;
+      if (it.resumo) delete it.epDates;
       current = new Date(d0); current.setDate(current.getDate() + 1);
     } else {
       const normalRate = kind === 'anim' ? RATE_ANIM : RATE_LIVE;

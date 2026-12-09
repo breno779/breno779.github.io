@@ -918,7 +918,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="v40o/v40.css?b=202612092021">
+<link rel="stylesheet" href="v40o/v40.css?b=202612092026">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -4318,7 +4318,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.51';
+const APP_VERSION = 'v40.8.52';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4873,6 +4873,8 @@ function fmtDateISO(d) {
 // preservando o ritmo original (filmes 1/dia, séries ~2,2 eps/dia, jogos 11 dias,
 // janeiro/2027 mais devagar, one-shots/what-if avulsos agrupados com o próximo item).
 function scheduleKind(it) {
+  // 📝 "vou ver resumo" (pedido em 09/12/2026): o título pendente vira 1 sessão só, como um filme
+  if (it.resumo && !it.done) return 'filme';
   if (it.text.includes('🎮')) return 'jogo';
   if (it.text.includes('🎨')) return 'anim';
   if (it.text.includes('📺')) return 'live';
@@ -5204,6 +5206,7 @@ function recomputeSchedule(anchorItemId, forceStartDate) {
       let d0 = new Date(current);
       while (isPauseDay(d0)) d0.setDate(d0.getDate() + 1);
       it.watchStart = fmtDateISO(d0); it.watchEnd = fmtDateISO(d0); it.watchKind = kind;
+      if (it.resumo) delete it.epDates;
       current = new Date(d0); current.setDate(current.getDate() + 1);
     } else {
       const normalRate = kind === 'anim' ? RATE_ANIM : RATE_LIVE;
@@ -5302,31 +5305,31 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="v40o/v40-catalog.js?b=202612092021"></script>
-<script src="v40o/v40-core.js?b=202612092021"></script>
-<script src="v40o/v40-futcast.js?b=202612092021"></script>
-<script src="v40o/v40-futebol.js?b=202612092021"></script>
-<script src="v40o/v40-fut2.js?b=202612092021"></script>
-<script src="v40o/v40-liga.js?b=202612092021"></script>
-<script src="v40o/v40-stats.js?b=202612092021"></script>
-<script src="v40o/v40-fun.js?b=202612092021"></script>
-<script src="v40o/v40-data.js?b=202612092021"></script>
-<script src="v40o/v40-content.js?b=202612092021"></script>
-<script src="v40o/v40-sync.js?b=202612092021"></script>
-<script src="v40o/v40-pedidos.js?b=202612092021"></script>
-<script src="v40o/v40-eps.js?b=202612092021"></script>
-<script src="v40o/v40-mundial.js?b=202612092021"></script>
-<script src="v40o/v40-artilharia.js?b=202612092021"></script>
-<script src="v40o/v40-numeros.js?b=202612092021"></script>
-<script src="v40o/v40-copas.js?b=202612092021"></script>
-<script src="v40o/v40-diversao.js?b=202612092021"></script>
-<script src="v40o/v40-cron.js?b=202612092021"></script>
-<script src="v40o/v40-lista.js?b=202612092021"></script>
-<script src="v40o/v40-telas.js?b=202612092021"></script>
-<script src="v40o/v40-guard.js?b=202612092021"></script>
-<script src="v40o/v40-extra.js?b=202612092021"></script>
-<script src="v40o/v40-system.js?b=202612092021"></script>
-<script src="v40o/v40-faxina.js?b=202612092021"></script>
-<script src="v40o/v40-ponte.js?b=202612092021"></script>
+<script src="v40o/v40-catalog.js?b=202612092026"></script>
+<script src="v40o/v40-core.js?b=202612092026"></script>
+<script src="v40o/v40-futcast.js?b=202612092026"></script>
+<script src="v40o/v40-futebol.js?b=202612092026"></script>
+<script src="v40o/v40-fut2.js?b=202612092026"></script>
+<script src="v40o/v40-liga.js?b=202612092026"></script>
+<script src="v40o/v40-stats.js?b=202612092026"></script>
+<script src="v40o/v40-fun.js?b=202612092026"></script>
+<script src="v40o/v40-data.js?b=202612092026"></script>
+<script src="v40o/v40-content.js?b=202612092026"></script>
+<script src="v40o/v40-sync.js?b=202612092026"></script>
+<script src="v40o/v40-pedidos.js?b=202612092026"></script>
+<script src="v40o/v40-eps.js?b=202612092026"></script>
+<script src="v40o/v40-mundial.js?b=202612092026"></script>
+<script src="v40o/v40-artilharia.js?b=202612092026"></script>
+<script src="v40o/v40-numeros.js?b=202612092026"></script>
+<script src="v40o/v40-copas.js?b=202612092026"></script>
+<script src="v40o/v40-diversao.js?b=202612092026"></script>
+<script src="v40o/v40-cron.js?b=202612092026"></script>
+<script src="v40o/v40-lista.js?b=202612092026"></script>
+<script src="v40o/v40-telas.js?b=202612092026"></script>
+<script src="v40o/v40-guard.js?b=202612092026"></script>
+<script src="v40o/v40-extra.js?b=202612092026"></script>
+<script src="v40o/v40-system.js?b=202612092026"></script>
+<script src="v40o/v40-faxina.js?b=202612092026"></script>
+<script src="v40o/v40-ponte.js?b=202612092026"></script>
 </body>
 </html>
