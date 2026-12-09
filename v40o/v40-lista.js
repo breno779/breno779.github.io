@@ -264,6 +264,66 @@
     try { if (V40.linkOn()) propagate(false); } catch (e) {}
     return r;
   };
+  // 🔄 v40.8.49 — notas sempre iguais nas 2 listas (pedido em 09/12/2026): mudou nota, nota acima de
+  // 10, ♥ favorito, notas dos episódios ou notas detalhadas numa lista → a mesma mudança vai pra outra,
+  // sozinha. Só o que MUDOU passa (marcar como visto continua separado em cada lista).
+  const SF = ['rating', 'plus', 'favorite', 'epRatings', 'subRatings'];
+  const sfSig = it => JSON.stringify(SF.map(f => it[f] === undefined || it[f] === null || it[f] === false || it[f] === 0 ? null : it[f]));
+  const sfAll = () => { const o = {}; items.forEach(it => { if (it.key) o[it.key] = sfSig(it); }); return o; };
+  const sfCopy = (from, to) => SF.forEach(f => { if (from[f] === undefined || from[f] === null || from[f] === false) delete to[f]; else to[f] = JSON.parse(JSON.stringify(from[f])); });
+  function syncOut() {
+    const now = sfAll();
+    const snap = V40.get('sync-snap', null);
+    V40.set('sync-snap', now);
+    if (!snap) return;
+    const changed = Object.keys(now).filter(k => snap[k] !== undefined && snap[k] !== now[k]);
+    if (!changed.length) return;
+    const ok = otherKey(); if (!ok) return;
+    let other = null;
+    try { other = JSON.parse(localStorage.getItem(ok) || 'null'); } catch (e) {}
+    if (!other || !Array.isArray(other.items)) return;
+    const mine = {}; items.forEach(it => { if (it.key) mine[it.key] = it; });
+    let n = 0;
+    other.items.forEach(o => { if (changed.includes(o.key) && mine[o.key] && sfSig(o) !== now[o.key]) { sfCopy(mine[o.key], o); n++; } });
+    if (n) { try { localStorage.setItem(ok, JSON.stringify(other)); } catch (e) {} }
+  }
+  // a outra lista (aberta na outra aba do app) mandou notas novas: junta na memória e salva
+  window.addEventListener('storage', ev => {
+    try {
+      if (ev.key !== STORAGE_KEY || !ev.newValue) return;
+      const d = JSON.parse(ev.newValue); if (!d || !Array.isArray(d.items)) return;
+      const snap = V40.get('sync-snap', {}) || {};
+      const by = {}; d.items.forEach(x => { if (x.key) by[x.key] = x; });
+      let ch = 0;
+      items.forEach(it => {
+        const x = by[it.key]; if (!x) return;
+        const cur = sfSig(it), inc = sfSig(x);
+        if (cur !== inc && (snap[it.key] === undefined || snap[it.key] === cur)) { sfCopy(x, it); snap[it.key] = inc; ch++; }
+      });
+      if (ch) { V40.set('sync-snap', snap); save(); render(); }
+    } catch (e) {}
+  });
+  const save1 = window.save;
+  window.save = function () { const r = save1.apply(this, arguments); try { syncOut(); } catch (e) {} return r; };
+  setTimeout(() => {
+    try {
+      if (!V40.get('sync-snap', null)) V40.set('sync-snap', sfAll());
+      // uma vez: o que já tinha ♥ ou nota acima de 10 numa lista vai pra outra (se lá não tiver)
+      if (!V40.get('sync-init-1209', false)) {
+        V40.set('sync-init-1209', true);
+        const ok = otherKey(); let other = null;
+        try { other = ok && JSON.parse(localStorage.getItem(ok) || 'null'); } catch (e) {}
+        if (other && Array.isArray(other.items)) {
+          const mine = {}; items.forEach(it => { if (it.key) mine[it.key] = it; });
+          let n = 0;
+          other.items.forEach(o => { const m = mine[o.key]; if (!m) return;
+            if (m.favorite && !o.favorite) { o.favorite = true; n++; }
+            if (typeof m.plus === 'number' && m.plus > 0 && o.rating === 10 && !(o.plus > 0)) { o.plus = m.plus; n++; } });
+          if (n) localStorage.setItem(ok, JSON.stringify(other));
+        }
+      }
+    } catch (e) {}
+  }, 1200);
   V40.openLinkLists = function () {
     const ok = otherKey();
     const n = ok ? propagate(true) : 0;
