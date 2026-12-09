@@ -744,7 +744,7 @@
     } else if (sel.a && sel.a === sel.b) res = '<p class="v40-muted">Escolha dois times diferentes.</p>';
     return `<div class="stat-card v40-finder"><h4>🔎 Procurar jogo</h4>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-        <select id="v40FindA" style="flex:1;min-width:9em;">${opts(sel.a)}</select><b>×</b><select id="v40FindB" style="flex:1;min-width:9em;">${opts(sel.b)}</select>
+        <div style="flex:1;min-width:9em;display:flex;flex-direction:column;gap:4px;"><input type="search" class="v40-find-q" data-for="v40FindA" placeholder="🔍 Digite o nome…" autocomplete="off" style="width:100%;box-sizing:border-box;"><select id="v40FindA" style="width:100%;">${opts(sel.a)}</select></div><b>×</b><div style="flex:1;min-width:9em;display:flex;flex-direction:column;gap:4px;"><input type="search" class="v40-find-q" data-for="v40FindB" placeholder="🔍 Digite o nome…" autocomplete="off" style="width:100%;box-sizing:border-box;"><select id="v40FindB" style="width:100%;">${opts(sel.b)}</select></div>
         ${sel.a || sel.b ? '<button id="v40FindClr" title="Limpar">✕</button>' : ''}
       </div>${res ? `<div style="margin-top:8px;">${res}</div>` : ''}
       <p class="v40-muted" style="margin:6px 0 0;font-size:.72rem;">⏳ = ainda não entrou na Liga. A data prevista acompanha o cronograma da lista e o ritmo da Liga: se atrasar ou adiantar algo, ela muda sozinha.</p></div>`;
@@ -755,6 +755,22 @@
     if (a) a.addEventListener('change', upd);
     if (b) b.addEventListener('change', upd);
     if (c) c.addEventListener('click', () => { V40.set(FKEY, { a: '', b: '' }); V40.renderLiga(); });
+    // 🔍 digitar o nome: filtra a lista do menu; se sobrar 1 time só, ele já é escolhido
+    const norm = x => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    root.querySelectorAll('.v40-find-q').forEach(q => {
+      const sl = root.querySelector('#' + q.dataset.for);
+      if (!sl) return;
+      const all = [...sl.options].map(o => { const n = norm(o.textContent); return { v: o.value, t: o.textContent, n, c: n.replace(/ /g, '') }; });
+      q.addEventListener('input', () => {
+        const words = norm(q.value).split(' ').filter(Boolean);
+        const cur = sl.value;
+        const hit = all.filter(o => !o.v || words.every(w => o.n.includes(w) || o.c.includes(w)));
+        sl.innerHTML = hit.map(o => `<option value="${V40.esc(o.v)}">${V40.esc(o.t)}</option>`).join('');
+        const real = hit.filter(o => o.v);
+        if (words.length && real.length === 1) { sl.value = real[0].v; if (real[0].v !== cur) upd(); }
+        else sl.value = hit.some(o => o.v === cur) ? cur : '';
+      });
+    });
   }
   V40.ligaProjectDates = () => { const t = V40.ligaTeams(); let all = V40.ligaTeams(true); const s = new Set(all.map(x => x.pid)); t.forEach(x => { if (!s.has(x.pid)) all.push(x); }); return projectDates(all, new Set(t.map(x => x.pid))); };
   function l4GamesHtml(teams, prog) {
