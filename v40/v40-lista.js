@@ -281,6 +281,26 @@
   const copyF = (from, to) => fieldsOf(from, to).forEach(f => { if (empty(from[f])) delete to[f]; else to[f] = JSON.parse(JSON.stringify(from[f])); });
   const readOther = () => { const ok = otherKey(); if (!ok) return null; try { const o = JSON.parse(localStorage.getItem(ok) || 'null'); return o && Array.isArray(o.items) ? { ok, o } : null; } catch (e) { return null; } };
   let syncBusy = false;
+  // ⬅️ visto aqui e sem nota (título ou episódio), mas com nota na outra lista → puxa a de lá
+  function fillFromOther(other) {
+    if (!other) { const R = readOther(); if (!R) return 0; other = R.o; }
+    const oby = {}; other.items.forEach(x => { if (x.key) oby[x.key] = x; });
+    let n = 0;
+    items.forEach(it => {
+      const o = oby[it.key]; if (!o) return;
+      if (it.done && o.done) {
+        if (!autoR(it) && !autoR(o) && empty(it.rating) && !empty(o.rating)) { copyF(o, it); n++; }
+        else if (!it.favorite && o.favorite) { it.favorite = true; n++; }
+      }
+      const oe = epArr(o);
+      for (let e = 0; e < oe.length; e++) {
+        if (typeof oe[e] !== 'number' || !epD(o, e) || !epD(it, e) || typeof epArr(it)[e] === 'number') continue;
+        if (!Array.isArray(it.epRatings)) it.epRatings = [];
+        it.epRatings[e] = oe[e]; n++;
+      }
+    });
+    return n;
+  }
   function syncOut() {
     if (syncBusy) return;
     const now = snapOf();
@@ -303,19 +323,9 @@
         const oe = Array.isArray(o.epRatings) ? o.epRatings : (o.epRatings = []);
         if (oe[e] !== v) { oe[e] = v; nOut++; }
       }
-      // ⬅️ acabou de marcar como visto aqui, sem nota → puxa a de lá
-      if (it.done && !S.d && o.done !== undefined) {
-        if (!autoR(it) && !autoR(o) && empty(it.rating) && !empty(o.rating)) { copyF(o, it); nIn++; }
-        else if (empty(it.favorite) && o.favorite) { it.favorite = true; nIn++; }
-      }
-      const oe = epArr(o);
-      for (let e = 0; e < oe.length; e++) {
-        if (typeof oe[e] !== 'number') continue;
-        const nowDone = epD(it, e), wasDone = !!(S.d || S.ed[e]);
-        if (nowDone && !wasDone && typeof epArr(it)[e] !== 'number') { if (!Array.isArray(it.epRatings)) it.epRatings = []; it.epRatings[e] = oe[e]; nIn++; }
-      }
     });
     if (nOut) { try { localStorage.setItem(R.ok, JSON.stringify(R.o)); } catch (e) {} }
+    nIn += fillFromOther(R.o);
     if (nIn) { syncBusy = true; try { save(); render(); V40.toast(`🔄 Nota trazida da outra lista`); } finally { syncBusy = false; } V40.set('sync-snap', snapOf()); }
   }
   // a outra lista (aberta na outra aba do app) mandou notas novas: junta na memória e salva
@@ -345,6 +355,7 @@
   window.save = function () { const r = save1.apply(this, arguments); try { syncOut(); } catch (e) {} return r; };
   setTimeout(() => {
     try {
+      { const k = fillFromOther(); if (k) { syncBusy = true; try { save(); render(); } finally { syncBusy = false; } V40.toast(`🔄 ${k} nota(s) trazida(s) da outra lista`); } }
       { const sn = V40.get('sync-snap', null); const any = sn && Object.values(sn)[0]; if (!sn || typeof any === 'string') V40.set('sync-snap', snapOf()); }
       // uma vez: o que já tinha ♥ ou nota acima de 10 numa lista vai pra outra (se lá não tiver)
       if (!V40.get('sync-init-1209b', false)) {
