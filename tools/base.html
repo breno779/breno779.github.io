@@ -2374,7 +2374,7 @@ function buildItemRow(it) {
       const autoRating = simpleKind(it) === 'serie' && seriesHasEpRatings(it) && seriesFullyWatched(it);
       const numSpan = document.createElement('span');
       numSpan.className = 'rating-num';
-      numSpan.textContent = it.rating || 0;
+      numSpan.textContent = (it.rating === 10 && it.plus > 0) ? String(Math.round((10 + it.plus) * 10) / 10) : (it.rating || 0);
       if (autoRating) {
         // série com notas por episódio: nota geral é a média, automática (sem ▲▼ nem edição)
         numSpan.style.cursor = 'default';
@@ -3618,7 +3618,13 @@ function adjustRating(id, delta) {
   const it = items.find(i => i.id === id);
   if (!it) return;
   const current = it.rating || 0;
+  // acima de 10 (pedido em 09/12/2026): no 10, ▲ sobe de 0,1 em 0,1 até 10,5 (desempate entre os
+  // 10); ▼ desce igual até o 10. Fica guardado à parte (it.plus), a nota continua 10.
+  const pl = typeof it.plus === 'number' ? it.plus : 0;
+  if (delta > 0 && current >= 10) { if (pl < 0.5) { it.plus = Math.round((pl + 0.1) * 10) / 10; save(); render(); } return; }
+  if (delta < 0 && pl > 0) { const np = Math.round((pl - 0.1) * 10) / 10; if (np > 0) it.plus = np; else delete it.plus; save(); render(); return; }
   it.rating = Math.round(Math.max(0, Math.min(10, current + delta)) * 10) / 10;
+  if (it.rating !== 10) delete it.plus;
   save();
   render();
 }
@@ -3630,8 +3636,8 @@ function startRatingEdit(id, spanEl) {
   input.type = 'number';
   input.step = '0.1';
   input.min = '0';
-  input.max = '10';
-  input.value = it.rating || 0;
+  input.max = '10.5';
+  input.value = (it.rating === 10 && it.plus > 0) ? Math.round((10 + it.plus) * 10) / 10 : (it.rating || 0);
   input.className = 'rating-input';
   spanEl.replaceWith(input);
   input.focus();
@@ -3639,8 +3645,10 @@ function startRatingEdit(id, spanEl) {
   function commit() {
     let val = parseFloat(input.value);
     if (isNaN(val)) val = 0;
+    const plus = Math.round(Math.max(0, Math.min(0.5, val - 10)) * 10) / 10;   // 10,1 a 10,5
     val = Math.round(Math.max(0, Math.min(10, val)) * 10) / 10;
     it.rating = val;
+    if (plus > 0 && val === 10) it.plus = plus; else delete it.plus;
     save();
     render();
   }

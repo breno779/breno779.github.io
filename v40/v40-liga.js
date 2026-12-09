@@ -1840,7 +1840,7 @@
   //   (pedido em 01/12/2026). Vale pras 2 listas, cada uma com a sua liga.
   // =====================================================================
   const RSNAP = 'rate-snap';
-  const rateSig = it => JSON.stringify([typeof it.rating === 'number' ? it.rating : 0, Array.isArray(it.epRatings) ? it.epRatings : null]);
+  const rateSig = it => JSON.stringify([typeof it.rating === 'number' ? it.rating : 0, Array.isArray(it.epRatings) ? it.epRatings : null].concat(it.plus || it.favorite ? [!!it.plus, !!it.favorite] : []));
   const curSigs = () => { const o = {}; (typeof items !== 'undefined' ? items : []).forEach(it => { if (it && it.key) o[it.key] = rateSig(it); }); return o; };
   V40.ligaRedoKeys = function (keys, why) {
     const ks = new Set(keys);
@@ -1869,6 +1869,8 @@
     const now = curSigs();
     const snap = V40.get(RSNAP, null);
     V40.set(RSNAP, now);
+    // v40.8.48: a assinatura passou a incluir ♥/10+ — na 1ª vez só regrava, sem refazer jogos
+    if (!V40.get('rate-snap-v2', false)) { V40.set('rate-snap-v2', true); return; }
     if (!snap) return;
     const changed = Object.keys(now).filter(k => snap[k] !== undefined && snap[k] !== now[k]);
     if (changed.length) V40.ligaRedoKeys(changed);
@@ -1880,7 +1882,7 @@
     try {
       // uma vez: X-Men, X-Men 2 e Loki T1 tiveram a nota mudada em 01/12/2026, antes disso existir
       if (!V40.get('redo-1201', false)) { V40.set('redo-1201', true); V40.ligaRedoKeys(['k26', 'k30', 'k121'], 'Notas novas'); }
-      if (!V40.get(RSNAP, null)) V40.set(RSNAP, curSigs());
+      if (!V40.get(RSNAP, null) || !V40.get('rate-snap-v2', false)) { V40.set(RSNAP, curSigs()); V40.set('rate-snap-v2', true); }
     } catch (e) {}
   }, 1500);
 

@@ -597,12 +597,13 @@
     if (!t || !t.units) return null;
     const vals = [];
     // filme: nota do filme · série: nota da série no geral (se já tiver), senão média dos episódios
+    // desempate (pedido em 09/12/2026): ♥ favorito +0,3 · nota acima de 10 (10,1 a 10,5)
     t.units.forEach(u => {
       const it = u.it || {};
-      if (typeof it.rating === 'number' && it.rating > 0) { vals.push(it.rating); return; }
+      const bonus = it.favorite ? 0.3 : 0;
+      if (typeof it.rating === 'number' && it.rating > 0) { vals.push(it.rating + (it.rating >= 10 && typeof it.plus === 'number' ? Math.min(0.5, it.plus) : 0) + bonus); return; }
       const eps = Array.isArray(it.epRatings) ? it.epRatings.slice(u.from || 0, u.to == null ? undefined : u.to).filter(v => typeof v === 'number') : [];
-      if (eps.length) vals.push(eps.reduce((a, b) => a + b, 0) / eps.length);
-      else if (typeof it.rating === 'number' && it.rating > 0) vals.push(it.rating);
+      if (eps.length) vals.push(eps.reduce((a, b) => a + b, 0) / eps.length + bonus);
     });
     return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
   };

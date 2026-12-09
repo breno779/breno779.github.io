@@ -55,7 +55,7 @@
   V40.teamStrength = function (t) {
     const r = str0.apply(this, arguments);
     if (r == null || !t || !t.pid) return r;
-    return Math.max(1, Math.min(10.5, r + V40.futForm(t.pid).adj));
+    return Math.max(1, Math.min(11.2, r + V40.futForm(t.pid).adj));
   };
 
   // ---------- suspensões (vermelho) e lesões ----------
