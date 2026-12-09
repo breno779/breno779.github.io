@@ -353,7 +353,7 @@
       add('coruja', '🌙', 'Coruja', 'marcar algo depois da meia-noite', () => (V40.activity || []).some(e => e.t && e.t < '04:00' && (e.type === 'ep' || e.type === 'title')));
       add('madruga', '🌅', 'Madrugador', 'marcar algo antes das 8h', () => (V40.activity || []).some(e => e.t && e.t >= '04:00' && e.t < '08:00' && (e.type === 'ep' || e.type === 'title')));
       add('natal', '🎄', 'Natal no Multiverso', 'ver um título 🎄 no Natal', () => items.some(i => i.done && /🎄/.test(i.text) && /-12-2[45]$/.test(i.completedAt || '')));
-      add('maratona', '🍿', 'Maratona Concluída', 'terminar a Maratona Doomsday até 16/12/2026', () => { try { const m = JSON.parse(localStorage.getItem('ucm-doomsday-essenciais-items-v1') || 'null'); return !!(m && m.items && m.items.length && m.items.every(i => i.done && (!i.completedAt || i.completedAt <= '2026-12-16'))); } catch (e) { return false; } });
+      add('maratona', '🍿', 'Maratona Concluída', 'terminar a Maratona Doomsday até 16/12/2026', () => { try { const m = JSON.parse(localStorage.getItem('ucm-doomsday-essenciais-items-v1') || 'null'); return !!(m && m.items && m.items.length && m.items.filter(i => i.key !== 'k165').every(i => i.done && (!i.completedAt || i.completedAt <= '2026-12-16'))); } catch (e) { return false; } });
       add('resumo', '📝', 'Direto ao Ponto', 'marcar um título como "vi só o resumo"', () => items.some(i => i.resumo));
       add('cinema', '🎟', 'Tela Grande', 'marcar um filme como visto no cinema', () => items.some(i => i.cinema));
       add('diario', '📓', 'Querido Diário', 'escrever no diário de 5 títulos', () => items.filter(i => (i.diary || []).length).length >= 5);

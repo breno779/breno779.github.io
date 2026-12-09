@@ -918,7 +918,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="v40o/v40.css?b=202612011533">
+<link rel="stylesheet" href="v40o/v40.css?b=202612090413">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -946,7 +946,7 @@ if ('serviceWorker' in navigator) {
   <div class="badges">
     <span class="badge start">INÍCIO 04/08/2026</span>
     <span class="badge end" id="badgeEnd">TÉRMINO —</span>
-    <span class="badge deadline">DOOMSDAY 16/12/2026</span>
+    <span class="badge deadline">🎟️ DOOMSDAY 17/12 · 21:30</span>
   </div>
   <div class="delay-counter" id="delayCounter"></div>
   <div class="delay-counter" id="delayCounterDetail" style="font-size:0.68rem;"></div>
@@ -1068,7 +1068,7 @@ if ('serviceWorker' in navigator) {
 
 <script>
 const LIST_VERSION = 30;
-const DEFAULT_ITEMS = [{"id": 7, "key": "k7", "phase": "1845–1945 (Wolverine e as origens da S.H.I.E.L.D.)", "text": "🎬 Capitão América: O Primeiro Vingador (1942–1945)", "done": true}, {"id": 14, "key": "k14", "phase": "1962–1997 (era clássica dos X-Men)", "text": "🎬 Quarteto Fantástico: Primeiros Passos (1964, Terra-828)", "done": false, "watchStart": "2026-12-01", "watchEnd": "2026-12-01", "watchKind": "filme"}, {"id": 26, "key": "k26", "phase": "1998–2007 (pré-Homem de Ferro)", "text": "🎬 X-Men (2000)", "done": false, "watchStart": "2026-12-02", "watchEnd": "2026-12-02", "watchKind": "filme"}, {"id": 30, "key": "k30", "phase": "1998–2007 (pré-Homem de Ferro)", "text": "🎬 X-Men 2 (2003)", "done": false, "watchStart": "2026-12-03", "watchEnd": "2026-12-03", "watchKind": "filme"}, {"id": 51, "key": "k51", "phase": "2008–2012: NASCE O UCM", "text": "🎬 Os Vingadores (2012)", "done": false, "watchStart": "2026-12-04", "watchEnd": "2026-12-04", "watchKind": "filme"}, {"id": 112, "key": "k112", "phase": "2016–2018: GUERRA CIVIL AO ESTALO", "text": "🎬 Vingadores: Guerra Infinita (2018)", "done": false, "watchStart": "2026-12-05", "watchEnd": "2026-12-05", "watchKind": "filme"}, {"id": 120, "key": "k120", "phase": "2016–2018: GUERRA CIVIL AO ESTALO", "text": "🎬 Vingadores: Ultimato (2018 → 2023)", "done": false, "watchStart": "2026-12-06", "watchEnd": "2026-12-06", "watchKind": "filme"}, {"id": 121, "key": "k121", "phase": "2016–2018: GUERRA CIVIL AO ESTALO", "text": "📺 Loki T1 (ramifica do Loki de 2012; TVA fora do tempo) — 6 eps ⭐️⭐️⭐️", "done": true}, {"id": 122, "key": "k122", "phase": "2016–2018: GUERRA CIVIL AO ESTALO", "text": "📺 Loki T2 — 6 eps", "done": false, "watchStart": "2026-12-07", "watchEnd": "2026-12-09", "watchKind": "live", "epDates": ["2026-12-07", "2026-12-07", "2026-12-08", "2026-12-08", "2026-12-09", "2026-12-09"]}, {"id": 130, "key": "k130", "phase": "2023–2024: PÓS-BLIP", "text": "🎬 Shang-Chi e a Lenda dos Dez Anéis (2023)", "done": false, "watchStart": "2026-12-10", "watchEnd": "2026-12-10", "watchKind": "filme"}, {"id": 136, "key": "k136", "phase": "2023–2024: PÓS-BLIP", "text": "🎬 Homem-Aranha: Sem Volta Para Casa (outono de 2024) — Tobey, Andrew e o Venom nos pós-créditos", "done": false, "watchStart": "2026-12-11", "watchEnd": "2026-12-11", "watchKind": "filme"}, {"id": 141, "key": "k141", "phase": "2023–2024: PÓS-BLIP", "text": "🎬 Deadpool & Wolverine (2024) — Blade, Elektra e Tocha Humana aparecem aqui", "done": false, "watchStart": "2026-12-12", "watchEnd": "2026-12-12", "watchKind": "filme"}, {"id": 144, "key": "k144", "phase": "2025–2026 (Saga do Multiverso se aprofunda)", "text": "🎬 Doutor Estranho no Multiverso da Loucura (2025) — Professor X estilo '97", "done": false, "watchStart": "2026-12-13", "watchEnd": "2026-12-13", "watchKind": "filme"}, {"id": 148, "key": "k148", "phase": "2025–2026 (Saga do Multiverso se aprofunda)", "text": "🎬 Pantera Negra: Wakanda Para Sempre (2025)", "done": false, "watchStart": "2026-12-14", "watchEnd": "2026-12-14", "watchKind": "filme"}, {"id": 156, "key": "k156", "phase": "2025–2026 (Saga do Multiverso se aprofunda)", "text": "🎬 Capitão América: Admirável Mundo Novo (~2025–2026)", "done": false, "watchStart": "2026-12-15", "watchEnd": "2026-12-15", "watchKind": "filme"}, {"id": 161, "key": "k161", "phase": "FUTURO DA LINHA DO TEMPO", "text": "🎬 Thunderbolts* / Novos Vingadores (~2027, 14 meses após o nº 156)", "done": false, "watchStart": "2026-12-16", "watchEnd": "2026-12-16", "watchKind": "filme"}, {"id": 162, "key": "k162", "phase": "FUTURO DA LINHA DO TEMPO", "text": "📺 VisionQuest (estreia 14/10/2026) — fecha WandaVision → Agatha — 8 eps", "done": false, "watchKind": "live"}];
+const DEFAULT_ITEMS = [{"id": 7, "key": "k7", "phase": "1845–1945 (Wolverine e as origens da S.H.I.E.L.D.)", "text": "🎬 Capitão América: O Primeiro Vingador (1942–1945)", "done": true}, {"id": 14, "key": "k14", "phase": "1962–1997 (era clássica dos X-Men)", "text": "🎬 Quarteto Fantástico: Primeiros Passos (1964, Terra-828)", "done": false, "watchStart": "2026-12-01", "watchEnd": "2026-12-01", "watchKind": "filme"}, {"id": 26, "key": "k26", "phase": "1998–2007 (pré-Homem de Ferro)", "text": "🎬 X-Men (2000)", "done": false, "watchStart": "2026-12-02", "watchEnd": "2026-12-02", "watchKind": "filme"}, {"id": 30, "key": "k30", "phase": "1998–2007 (pré-Homem de Ferro)", "text": "🎬 X-Men 2 (2003)", "done": false, "watchStart": "2026-12-03", "watchEnd": "2026-12-03", "watchKind": "filme"}, {"id": 51, "key": "k51", "phase": "2008–2012: NASCE O UCM", "text": "🎬 Os Vingadores (2012)", "done": false, "watchStart": "2026-12-04", "watchEnd": "2026-12-04", "watchKind": "filme"}, {"id": 112, "key": "k112", "phase": "2016–2018: GUERRA CIVIL AO ESTALO", "text": "🎬 Vingadores: Guerra Infinita (2018)", "done": false, "watchStart": "2026-12-05", "watchEnd": "2026-12-05", "watchKind": "filme"}, {"id": 120, "key": "k120", "phase": "2016–2018: GUERRA CIVIL AO ESTALO", "text": "🎬 Vingadores: Ultimato (2018 → 2023)", "done": false, "watchStart": "2026-12-06", "watchEnd": "2026-12-06", "watchKind": "filme"}, {"id": 121, "key": "k121", "phase": "2016–2018: GUERRA CIVIL AO ESTALO", "text": "📺 Loki T1 (ramifica do Loki de 2012; TVA fora do tempo) — 6 eps ⭐️⭐️⭐️", "done": true}, {"id": 122, "key": "k122", "phase": "2016–2018: GUERRA CIVIL AO ESTALO", "text": "📺 Loki T2 — 6 eps", "done": false, "watchStart": "2026-12-07", "watchEnd": "2026-12-09", "watchKind": "live", "epDates": ["2026-12-07", "2026-12-07", "2026-12-08", "2026-12-08", "2026-12-09", "2026-12-09"]}, {"id": 130, "key": "k130", "phase": "2023–2024: PÓS-BLIP", "text": "🎬 Shang-Chi e a Lenda dos Dez Anéis (2023)", "done": false, "watchStart": "2026-12-10", "watchEnd": "2026-12-10", "watchKind": "filme"}, {"id": 136, "key": "k136", "phase": "2023–2024: PÓS-BLIP", "text": "🎬 Homem-Aranha: Sem Volta Para Casa (outono de 2024) — Tobey, Andrew e o Venom nos pós-créditos", "done": false, "watchStart": "2026-12-11", "watchEnd": "2026-12-11", "watchKind": "filme"}, {"id": 141, "key": "k141", "phase": "2023–2024: PÓS-BLIP", "text": "🎬 Deadpool & Wolverine (2024) — Blade, Elektra e Tocha Humana aparecem aqui", "done": false, "watchStart": "2026-12-12", "watchEnd": "2026-12-12", "watchKind": "filme"}, {"id": 144, "key": "k144", "phase": "2025–2026 (Saga do Multiverso se aprofunda)", "text": "🎬 Doutor Estranho no Multiverso da Loucura (2025) — Professor X estilo '97", "done": false, "watchStart": "2026-12-13", "watchEnd": "2026-12-13", "watchKind": "filme"}, {"id": 148, "key": "k148", "phase": "2025–2026 (Saga do Multiverso se aprofunda)", "text": "🎬 Pantera Negra: Wakanda Para Sempre (2025)", "done": false, "watchStart": "2026-12-14", "watchEnd": "2026-12-14", "watchKind": "filme"}, {"id": 156, "key": "k156", "phase": "2025–2026 (Saga do Multiverso se aprofunda)", "text": "🎬 Capitão América: Admirável Mundo Novo (~2025–2026)", "done": false, "watchStart": "2026-12-15", "watchEnd": "2026-12-15", "watchKind": "filme"}, {"id": 161, "key": "k161", "phase": "FUTURO DA LINHA DO TEMPO", "text": "🎬 Thunderbolts* / Novos Vingadores (~2027, 14 meses após o nº 156)", "done": false, "watchStart": "2026-12-16", "watchEnd": "2026-12-16", "watchKind": "filme"}, {"id": 162, "key": "k162", "phase": "FUTURO DA LINHA DO TEMPO", "text": "📺 VisionQuest (estreia 14/10/2026) — fecha WandaVision → Agatha — 8 eps", "done": false, "watchKind": "live"}, {"id": 165, "key": "k165", "phase": "FUTURO DA LINHA DO TEMPO", "text": "🎬 Vingadores: Doomsday — 🎟️ no cinema, 17/12/2026 às 21:30 (encerramento da maratona)", "done": false, "watchStart": "2026-12-17", "watchEnd": "2026-12-17", "watchKind": "filme"}];
 const STORAGE_KEY = 'ucm-doomsday-essenciais-items-v1';
 let items = [];
 let nextId = 1;
@@ -1642,6 +1642,19 @@ function load() {
     try { localStorage.setItem('ucm-ess-add-k162-v1', '1'); } catch(e) {}
   }
 
+  // Vingadores: Doomsday entra como encerramento (cinema 17/12/2026 às 21:30) — uma vez por aparelho
+  let ddAdded = false;
+  try { ddAdded = localStorage.getItem('ucm-ess-add-k165-v1') === '1'; } catch(e) {}
+  if (!ddAdded) {
+    if (!items.some(i => i.key === 'k165') && !(trash || []).some(t => t && t.key === 'k165')) {
+      const def = DEFAULT_ITEMS.find(d => d.key === 'k165');
+      const maxOrder = items.filter(i => i.phase === def.phase).reduce((m, i) => Math.max(m, typeof i.order === 'number' ? i.order : -1), -1);
+      const newId = items.reduce((m, i) => Math.max(m, i.id || 0), 0) + 1;
+      items.push({ ...def, id: newId, order: maxOrder + 1 });
+    }
+    try { localStorage.setItem('ucm-ess-add-k165-v1', '1'); } catch(e) {}
+  }
+
   // correção definitiva #3: garante que o trio intercalado sempre comece em 21/09/2026 de
   // verdade. Roda em TODO load (não só uma vez), porque dados vindos de outro aparelho pela
   // sincronização podem trazer essa data errada de volta — não dá pra confiar só no flag local.
@@ -1715,6 +1728,8 @@ function copyRatingsFromMain() {
   return n;
 }
 const MARATONA_START = '2026-12-01', MARATONA_END = '2026-12-16';
+// marco com data fixa: Vingadores: Doomsday no cinema, 17/12/2026 às 21:30 (pedido em 09/12/2026)
+const FIXED_DATES = { k165: ['2026-12-17', '2026-12-17'] };
 function enforceTrioAnchor() {
   try { copyRatingsFromMain(); } catch (e) {}
   // nada da maratona fica antes de 01/12: se algum pendente estiver marcado antes, recalcula a partir de 01/12
@@ -2389,10 +2404,11 @@ function updateCountdownDoomsday() {
   const el = document.getElementById('countdownDoomsday');
   if (!el) return;
   const t = todayIso();
-  const finalDate = '2026-12-16';
+  const finalDate = '2026-12-17';
   const days = Math.round((new Date(finalDate) - new Date(t)) / 86400000);
-  if (days < 0) { el.textContent = '🎬 Vingadores: Doomsday já estreou!'; return; }
-  el.textContent = `🚀 faltam ${days} dia${days===1?'':'s'} até Vingadores: Doomsday (16/12/2026)`;
+  if (days < 0) { el.textContent = '🎬 Vingadores: Doomsday já foi! 🎟️'; return; }
+  if (days === 0) { el.textContent = '🎟️ HOJE: Vingadores: Doomsday no cinema às 21:30!'; return; }
+  el.textContent = `🚀 faltam ${days} dia${days===1?'':'s'} até Vingadores: Doomsday no cinema (17/12 às 21:30)`;
 }
 
 function showToast(msg, undoFn) {
@@ -3968,7 +3984,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.43';
+const APP_VERSION = 'v40.8.44';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4669,6 +4685,7 @@ function recomputeSchedule(anchorItemId, forceStartDate) {
   for (let idx = startIdx; idx < pending.length; idx++) {
     const it = pending[idx];
     if (it._skip) { delete it._skip; continue; }
+    if (FIXED_DATES[it.key]) { it.watchStart = FIXED_DATES[it.key][0]; it.watchEnd = FIXED_DATES[it.key][1]; it.watchKind = 'filme'; continue; }
 
     // só a primeiríssima iteração, quando ela cai exatamente na âncora forçada, deve ter
     // permissão de sobrescrever um watchStart antigo/errado do trio — as iterações seguintes
@@ -4815,31 +4832,31 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="v40o/v40-catalog.js?b=202612011533"></script>
-<script src="v40o/v40-core.js?b=202612011533"></script>
-<script src="v40o/v40-futcast.js?b=202612011533"></script>
-<script src="v40o/v40-futebol.js?b=202612011533"></script>
-<script src="v40o/v40-fut2.js?b=202612011533"></script>
-<script src="v40o/v40-liga.js?b=202612011533"></script>
-<script src="v40o/v40-stats.js?b=202612011533"></script>
-<script src="v40o/v40-fun.js?b=202612011533"></script>
-<script src="v40o/v40-data.js?b=202612011533"></script>
-<script src="v40o/v40-content.js?b=202612011533"></script>
-<script src="v40o/v40-sync.js?b=202612011533"></script>
-<script src="v40o/v40-pedidos.js?b=202612011533"></script>
-<script src="v40o/v40-eps.js?b=202612011533"></script>
-<script src="v40o/v40-mundial.js?b=202612011533"></script>
-<script src="v40o/v40-artilharia.js?b=202612011533"></script>
-<script src="v40o/v40-numeros.js?b=202612011533"></script>
-<script src="v40o/v40-copas.js?b=202612011533"></script>
-<script src="v40o/v40-diversao.js?b=202612011533"></script>
-<script src="v40o/v40-cron.js?b=202612011533"></script>
-<script src="v40o/v40-lista.js?b=202612011533"></script>
-<script src="v40o/v40-telas.js?b=202612011533"></script>
-<script src="v40o/v40-guard.js?b=202612011533"></script>
-<script src="v40o/v40-extra.js?b=202612011533"></script>
-<script src="v40o/v40-system.js?b=202612011533"></script>
-<script src="v40o/v40-faxina.js?b=202612011533"></script>
-<script src="v40o/v40-ponte.js?b=202612011533"></script>
+<script src="v40o/v40-catalog.js?b=202612090413"></script>
+<script src="v40o/v40-core.js?b=202612090413"></script>
+<script src="v40o/v40-futcast.js?b=202612090413"></script>
+<script src="v40o/v40-futebol.js?b=202612090413"></script>
+<script src="v40o/v40-fut2.js?b=202612090413"></script>
+<script src="v40o/v40-liga.js?b=202612090413"></script>
+<script src="v40o/v40-stats.js?b=202612090413"></script>
+<script src="v40o/v40-fun.js?b=202612090413"></script>
+<script src="v40o/v40-data.js?b=202612090413"></script>
+<script src="v40o/v40-content.js?b=202612090413"></script>
+<script src="v40o/v40-sync.js?b=202612090413"></script>
+<script src="v40o/v40-pedidos.js?b=202612090413"></script>
+<script src="v40o/v40-eps.js?b=202612090413"></script>
+<script src="v40o/v40-mundial.js?b=202612090413"></script>
+<script src="v40o/v40-artilharia.js?b=202612090413"></script>
+<script src="v40o/v40-numeros.js?b=202612090413"></script>
+<script src="v40o/v40-copas.js?b=202612090413"></script>
+<script src="v40o/v40-diversao.js?b=202612090413"></script>
+<script src="v40o/v40-cron.js?b=202612090413"></script>
+<script src="v40o/v40-lista.js?b=202612090413"></script>
+<script src="v40o/v40-telas.js?b=202612090413"></script>
+<script src="v40o/v40-guard.js?b=202612090413"></script>
+<script src="v40o/v40-extra.js?b=202612090413"></script>
+<script src="v40o/v40-system.js?b=202612090413"></script>
+<script src="v40o/v40-faxina.js?b=202612090413"></script>
+<script src="v40o/v40-ponte.js?b=202612090413"></script>
 </body>
 </html>
