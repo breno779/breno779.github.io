@@ -603,7 +603,7 @@
     const leader = table[0];
     const rows = table.map(t => `<div class="v40-l4row ${t.zone === 'liberta' ? 'lib' : ''}">
         <span class="lpos">${t.pos}º</span>
-        <span class="lname">${t.pos === 1 && t.J ? '👑 ' : ''}${t.icon} ${V40.esc(t.name)}${t.special ? ` <small class="v40-prog">${t.special}</small>` : ''}${t.inProgress ? ' <small class="v40-prog">em andamento</small>' : ''} ${moveHtml(prev && prev.titles[t.pid], t.pos)}</span>
+        <span class="lname">${t.pos === 1 && t.J ? '👑 ' : ''}${t.icon} ${V40.teamLink(t)}${t.special ? ` <small class="v40-prog">${t.special}</small>` : ''}${t.inProgress ? ' <small class="v40-prog">em andamento</small>' : ''} ${moveHtml(prev && prev.titles[t.pid], t.pos)}</span>
         <span>${t.J}</span><span>${t.V}</span><span>${t.E}</span><span>${t.D}</span><span>${t.SG > 0 ? '+' : ''}${t.SG}</span>
         <span class="lpts">${t.P}</span>
       </div>`).join('');
@@ -633,7 +633,7 @@
     const r = st.res[k];
     const sc = (st.score || {})[k];
     const res = (sc ? `<b>${V40.futTxt(sc)}</b> · ` : '') + (r === 'd' ? 'empate' : (r === 'a' ? 'venceu ' + V40.esc(A.name) : 'venceu ' + V40.esc(B.name)));
-    return `<div class="v40-row"><span style="flex:1">${V40.isClassic(A, B) ? `<small class="v40-classic-tag" style="--c1:${A.franchise.c[0]};--c2:${A.franchise.c[1]}">${A.franchise.emoji} clássico</small> ` : ''}${A.icon} ${V40.esc(A.name)} <b>×</b> ${B.icon} ${V40.esc(B.name)}<br><small class="v40-muted">${res}</small></span>${V40.futReplayBtn('l4|' + k, A, B, sc, r)}</div>`;
+    return `<div class="v40-row"><span style="flex:1">${V40.isClassic(A, B) ? `<small class="v40-classic-tag" style="--c1:${A.franchise.c[0]};--c2:${A.franchise.c[1]}">${A.franchise.emoji} clássico</small> ` : ''}${A.icon} ${V40.teamLink(A)} <b>×</b> ${B.icon} ${V40.teamLink(B)}<br><small class="v40-muted">${res}</small></span>${V40.futReplayBtn('l4|' + k, A, B, sc, r)}</div>`;
   }
   // =====================================================================
   // 🔎 v40.8.45 — procurar um confronto (time 1 × time 2). Jogo feito: placar + 📺 rever.
@@ -739,7 +739,7 @@
           }
         } catch (e) { when = '📅 sem data prevista'; }
         const notIn = [A, B].filter(t => !nowSet.has(t.pid)).map(t => { const e = teamEntry(t); return `${V40.esc(t.name)} entra ${e ? 'em ' + V40.fmtBR(e, true) : 'mais pra frente'}`; });
-        res = `<div class="v40-row"><span style="flex:1">${V40.isClassic(A, B) ? `<small class="v40-classic-tag" style="--c1:${A.franchise.c[0]};--c2:${A.franchise.c[1]}">${A.franchise.emoji} clássico</small> ` : ''}${A.icon} ${V40.esc(A.name)} <b>×</b> ${B.icon} ${V40.esc(B.name)}<br><small class="v40-muted">ainda não aconteceu${notIn.length ? ' · ' + notIn.join(' · ') : ''}</small></span><small style="text-align:right;max-width:9.5em;">${when}</small></div>`;
+        res = `<div class="v40-row"><span style="flex:1">${V40.isClassic(A, B) ? `<small class="v40-classic-tag" style="--c1:${A.franchise.c[0]};--c2:${A.franchise.c[1]}">${A.franchise.emoji} clássico</small> ` : ''}${A.icon} ${V40.teamLink(A)} <b>×</b> ${B.icon} ${V40.teamLink(B)}<br><small class="v40-muted">ainda não aconteceu${notIn.length ? ' · ' + notIn.join(' · ') : ''}</small></span><small style="text-align:right;max-width:9.5em;">${when}</small></div>`;
       }
     } else if (sel.a && sel.a === sel.b) res = '<p class="v40-muted">Escolha dois times diferentes.</p>';
     return `<div class="stat-card v40-finder"><h4>🔎 Procurar jogo</h4>
@@ -1883,4 +1883,97 @@
       if (!V40.get(RSNAP, null)) V40.set(RSNAP, curSigs());
     } catch (e) {}
   }, 1500);
+
+  // =====================================================================
+  // 📋 v40.8.47 — ficha do time (pedido em 09/12/2026): toque no nome de um filme/série na
+  // tabela ou nos jogos e vê a campanha inteira — posição, números, forma, artilheiros,
+  // todos os jogos (com 📺 rever) e os próximos com data prevista.
+  // =====================================================================
+  if (!document.getElementById('v40TeamLinkCss')) {
+    const cs = document.createElement('style'); cs.id = 'v40TeamLinkCss';
+    cs.textContent = '.v40-tlink{cursor:pointer;text-decoration:underline dotted rgba(232,184,74,.55);text-underline-offset:3px}.v40-tlink:hover{color:var(--gold,#e8b84a)}.v40-form{display:inline-flex!important;flex-direction:row!important;flex-wrap:nowrap;white-space:nowrap;width:auto!important;gap:3px}.v40-form i{display:inline-block;flex:0 0 auto;width:1.45em;height:1.45em;line-height:1.45em;text-align:center;border-radius:5px;font-style:normal;font-weight:800;font-size:.72rem;margin-right:3px;color:#111}.v40-form .V{background:#4caf50}.v40-form .E{background:#9e9e9e}.v40-form .D{background:#e05252}';
+    document.head.appendChild(cs);
+  }
+  V40.teamLink = (t, txt) => t ? `<span class="v40-tlink" data-team="${V40.esc(t.pid)}">${txt != null ? txt : V40.esc(t.name)}</span>` : (txt || '');
+  document.addEventListener('click', e => {
+    const el = e.target.closest && e.target.closest('[data-team]');
+    if (!el) return;
+    e.preventDefault(); e.stopPropagation();
+    V40.openTeam(el.dataset.team);
+  }, true);
+  V40.openTeam = function (pid) {
+    let teams = [];
+    try { teams = V40.ligaTeams(); } catch (e) { return; }
+    let all = []; try { all = V40.ligaTeams(true); } catch (e) {}
+    const T = teams.find(t => t.pid === pid) || all.find(t => t.pid === pid);
+    if (!T) return;
+    const inLiga = teams.some(t => t.pid === pid);
+    const st = l4();
+    const by = {}; teams.concat(all).forEach(t => { if (!by[t.pid]) by[t.pid] = t; });
+    // tabela da Liga
+    let row = null, nT = teams.length;
+    try { const tb = V40.ligaStandings(teams); row = tb.find(t => t.pid === pid) || null; } catch (e) {}
+    // jogos da Liga, do mais antigo pro mais novo
+    const keys = (st.log || []).filter((k, i, a) => a.indexOf(k) === i && st.res[k] && k.split('§').includes(pid));
+    const games = keys.map(k => {
+      const [a, b] = k.split('§');
+      const me = a === pid ? 'a' : 'b';
+      const O = by[me === 'a' ? b : a];
+      const g = V40.futGoals((st.score || {})[k], st.res[k]);
+      const gf = me === 'a' ? g[0] : g[1], ga = me === 'a' ? g[1] : g[0];
+      const r = st.res[k] === 'd' ? 'E' : (st.res[k] === me ? 'V' : 'D');
+      return { k, O, gf, ga, r, sc: (st.score || {})[k] };
+    });
+    const form = games.slice(-5).map(g => `<i class="${g.r}">${g.r}</i>`).join('');
+    let big = null, worst = null;
+    games.forEach(g => { const d = g.gf - g.ga; if (d > 0 && (!big || d > big.gf - big.ga || (d === big.gf - big.ga && g.gf > big.gf))) big = g; if (d < 0 && (!worst || d < worst.gf - worst.ga)) worst = g; });
+    let streak = '';
+    if (games.length) { const last = games[games.length - 1].r; let n = 0; for (let i = games.length - 1; i >= 0 && games[i].r === last; i--) n++; if (n >= 2) streak = `${n} ${last === 'V' ? 'vitórias' : last === 'E' ? 'empates' : 'derrotas'} seguidas`; }
+    // outros campeonatos (mesmos dados da Artilharia)
+    const comps = [];
+    (V40.artSources || []).forEach(fn => { try { (fn() || []).forEach(c => comps.push(c)); } catch (e) {} });
+    comps.sort((a, b) => (a.order || 9) - (b.order || 9));
+    const perComp = comps.filter(c => c.started).map(c => {
+      const gs = (c.games || []).filter(g => g && g.A && g.B && g.r && (g.A.pid === pid || g.B.pid === pid));
+      if (!gs.length) return null;
+      let V = 0, E = 0, D = 0, GP = 0, GC = 0;
+      gs.forEach(g => { const me = g.A.pid === pid ? 'a' : 'b'; const gg = V40.futGoals(g.sc, g.r); const f = me === 'a' ? gg[0] : gg[1], a = me === 'a' ? gg[1] : gg[0]; GP += f; GC += a; if (g.r === 'd') E++; else if (g.r === me) V++; else D++; });
+      return { c, gs, J: gs.length, V, E, D, GP, GC };
+    }).filter(Boolean);
+    // artilheiros do time em todos os campeonatos
+    const pl = {};
+    perComp.forEach(x => { let ps = []; try { ps = V40.futPlayerStats(x.c.games); } catch (e) {} ps.filter(p => p.t && p.t.pid === pid).forEach(p => { const q = pl[p.n] = pl[p.n] || { n: p.n, j: 0, g: 0, a: 0 }; q.j += p.j; q.g += p.g; q.a += p.a; }); });
+    const scorers = Object.values(pl).filter(p => p.g || p.a).sort((a, b) => (b.g - a.g) || (b.a - a.a) || (a.j - b.j)).slice(0, 6);
+    // próximos jogos (com data prevista)
+    let next = [];
+    try {
+      const proj = V40.ligaProjectDates();
+      next = Object.keys(proj).filter(k => k.split('§').includes(pid)).map(k => { const [a, b] = k.split('§'); return { d: proj[k], O: by[a === pid ? b : a] }; }).filter(x => x.O).sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : 0);
+    } catch (e) {}
+    // títulos
+    const tit = [];
+    try { const n = (V40.get('liga4-campeoes', []) || []).filter(c => c.pid === pid).length; if (n) tit.push(`♾️ ${n}× Copa do Infinito`); } catch (e) {}
+    const box = (v, l) => `<div class="stat-card" style="flex:1;text-align:center;margin:0;padding:8px 4px;"><div class="v40-big" style="font-size:1.35rem;">${v}</div><small class="v40-muted">${l}</small></div>`;
+    const res = g => `${g.gf}×${g.ga}`;
+    const kind = T.kind === 'serie' ? `Série${T.season != null ? ' · temporada ' + T.season : ''}` : (T.special ? `Filme · ${T.special}` : 'Filme');
+    const gameRow = g => `<div class="v40-row"><span class="v40-form" style="flex:0 0 auto;"><i class="${g.r}">${g.r}</i></span><span style="flex:1">× ${g.O ? `${g.O.icon} ${V40.teamLink(g.O)}` : '(saiu)'}<br><small class="v40-muted"><b>${res(g)}</b></small></span>${g.O ? V40.futReplayBtn('l4|' + g.k, by[g.k.split('§')[0]], by[g.k.split('§')[1]], g.sc, st.res[g.k]) : ''}</div>`;
+    const apr = row && row.J ? Math.round(row.P / (row.J * 3) * 100) : 0;
+    const html = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
+        ${T.poster ? `<img src="${T.poster}" alt="" style="width:62px;border-radius:8px;" onerror="this.remove()">` : `<span style="font-size:2rem">${T.icon}</span>`}
+        <div><h3 style="margin:0;">${V40.esc(T.name)}</h3><small class="v40-muted">${kind}</small>${tit.length ? `<div style="margin-top:4px;">${tit.map(x => `<span class="v40-tag">${x}</span>`).join(' ')}</div>` : ''}</div></div>
+      ${!inLiga ? `<p class="v40-muted">⏳ Ainda não entrou na Liga — entra quando você concluir ${T.kind === 'serie' ? 'a temporada' : 'o filme'}.</p>` : ''}
+      ${row ? `<h4 style="margin:6px 0 4px;">🏅 Liga do Multiverso</h4>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">${box(row.J ? row.pos + 'º' : '—', 'de ' + nT)}${box(row.P, 'pontos')}${box(row.J, 'jogos')}${box(apr + '%', 'aproveit.')}</div>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">${box(row.V, 'vitórias')}${box(row.E, 'empates')}${box(row.D, 'derrotas')}${box(`${row.GP}:${row.GC}`, 'gols (SG ' + (row.SG > 0 ? '+' : '') + row.SG + ')')}</div>
+      ${games.length ? `<div class="v40-row"><span style="flex:1">📈 Últimos 5</span><span class="v40-form">${form}</span></div>` : ''}
+      ${streak ? `<div class="v40-row"><span style="flex:1">🔥 Sequência</span><b>${streak}</b></div>` : ''}
+      ${big ? `<div class="v40-row"><span style="flex:1">💥 Maior vitória</span><b>${res(big)} × ${V40.esc(big.O ? big.O.name : '?')}</b></div>` : ''}
+      ${worst ? `<div class="v40-row"><span style="flex:1">💔 Pior derrota</span><b>${res(worst)} × ${V40.esc(worst.O ? worst.O.name : '?')}</b></div>` : ''}` : ''}
+      ${perComp.length > 1 || (perComp.length === 1 && perComp[0].c.key !== 'liga') ? `<h4 style="margin:10px 0 4px;">🏆 Por campeonato</h4>${perComp.map(x => `<div class="v40-row"><span style="flex:1">${x.c.title}</span><small style="font-family:'JetBrains Mono',monospace;white-space:nowrap;">${x.J}J · ${x.V}V ${x.E}E ${x.D}D · ${x.GP}:${x.GC}</small></div>`).join('')}` : ''}
+      ${scorers.length ? `<h4 style="margin:10px 0 4px;">⚽ Artilheiros do time</h4>${scorers.map((p, i) => `<div class="v40-row"><span style="flex:1">${i + 1}. <button class="v40-link" data-player="${V40.esc(pid + '¦' + p.n)}">${V40.esc(p.n)}</button></span><small style="font-family:'JetBrains Mono',monospace;">${p.j}J · ${p.g} ⚽ · ${p.a} 🅰️</small></div>`).join('')}` : ''}
+      ${games.length ? `<details class="v40-help" ${games.length <= 8 ? 'open' : ''}><summary>⚽ Jogos na Liga (${games.length})</summary>${games.slice().reverse().map(gameRow).join('')}</details>` : ''}
+      ${next.length ? `<details class="v40-help"><summary>📅 Próximos jogos (${next.length})</summary>${next.slice(0, 40).map(x => `<div class="v40-row"><span style="flex:1">× ${x.O.icon} ${V40.teamLink(x.O)}</span><small>${x.d === V40.today() ? 'hoje' : V40.fmtBR(x.d, true)}</small></div>`).join('')}${next.length > 40 ? `<p class="v40-muted">+ ${next.length - 40} jogos depois</p>` : ''}<p class="v40-muted" style="font-size:.72rem;margin:4px 0 0;">Datas previstas: acompanham o cronograma da lista e o ritmo da Liga.</p></details>` : ''}`;
+    const mb = V40.modal(html);
+    try { V40.wireArt(mb); } catch (e) {}
+  };
 })();
