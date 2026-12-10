@@ -1,31 +1,46 @@
-# Football Manager — projeto Godot (scaffold)
+# Football Manager — projeto Godot 4
 
-Estrutura inicial do jogo na **Godot 4.x**, gerada a partir dos passos combinados.
-Isto é **código-fonte**: para jogar é preciso abrir na Godot e, se quiser web/app,
-exportar. Não roda sozinho no GitHub Pages (diferente da versão HTML em `../manager/`).
+Versão **nativa** do jogo (motor próprio em GDScript). É **código-fonte**: abra na
+Godot para jogar/exportar. Não roda sozinho no GitHub Pages (a versão web instantânea
+continua em `../manager/`).
 
-## Como abrir no seu PC
-1. Baixe a **Godot 4.x** em https://godotengine.org/download
-2. Abra a Godot → **Importar** → selecione o arquivo `godot/project.godot` desta pasta.
-3. Aperte **F5** (Rodar). O menu abre; clique em **Novo Modo Carreira**.
-   - A aba **Calendário** lista os 20 clubes reais lidos de `database/teams.json`
-     (prova de que a base de dados e o `ClubBadgeLoader` estão integrados).
+## Como abrir e jogar (no seu PC)
+1. Baixe a **Godot 4.3** em https://godotengine.org/download
+2. Godot → **Importar** → selecione `godot/project.godot`.
+3. **F5** (Rodar) → **Novo Modo Carreira** → escolha um clube → painel da carreira.
+   - **Calendário**: próxima rodada + botão **Simular rodada** + resultados.
+   - **Tabela**: classificação ao vivo (seu clube destacado).
+   - **Elenco**: jogadores reais com posição, idade, nota e valor.
+   - **Transferências / Táticas**: próximas partes.
 
-## O que já está montado
-- `project.godot` — cena inicial = `scenes/MainMenu.tscn`, orientação retrato (celular).
-- `scripts/ClubBadgeLoader.gd` — carrega escudo por `club_id` com **fallback** para
-  `default_shield.png` quando o PNG não existe.
-- `database/teams.json` — **modelo aberto** (todo clube jogável, sem moedas), já com a
-  Série A 2027 completa (nome, id, cores). Adicione mais ligas no mesmo formato.
-- `scenes/MainMenu.tscn` (+ `MainMenu.gd`) — menu com botões Novo Carreira / Sair.
-- `scenes/CareerDashboard.tscn` (+ `CareerDashboard.gd`) — abas **Calendário, Elenco,
-  Transferências, Táticas** (TabContainer).
+## Arquitetura
+**Singletons (autoloads)** em `scripts/`:
+- `GameData.gd` — carrega `database/world.json`; calcula força/overall e valor do elenco.
+- `MatchEngine.gd` — simula uma partida (gols via Poisson a partir de ataque×defesa + mando).
+- `Career.gd` — clube escolhido, calendário (returno completo), tabela e progresso da temporada.
+
+**Cenas** em `scenes/` (UI montada em código):
+- `MainMenu.tscn` → `ClubSelect.tscn` → `CareerDashboard.tscn`.
+- `Test.tscn` — teste headless (simula uma temporada e confere a tabela). Rodar:
+  `godot --headless --path godot scenes/Test.tscn`
+
+## Banco de dados
+- `database/world.json` — **base viva do jogo**: 9 ligas reais, 177 clubes, ~7.000
+  jogadores (Premier League, Championship, LaLiga, Bundesliga, Ligue 1, Primeira Liga,
+  Liga Profesional ARG, Brasileirão Série A e B). Nomes, cores e — onde havia dado —
+  valores reais de mercado. Modelo **aberto**: todo clube jogável, sem moedas.
+  - Ligas com preço real (Transfermarkt): Premier League, Championship, LaLiga.
+  - Ligas só com nome/posição (ESPN): notas e valores são **estimados** pelo nível da liga.
+- `database/teams.json` — exemplo simples dos passos iniciais (não usado pelo jogo).
 
 ## Escudos (badges)
-Coloque PNGs em `assets/images/clubs/` com o nome do `id` do clube (ex.: `flamengo.png`).
-Se faltar, o loader usa `assets/images/clubs/default_shield.png`. Nenhum escudo real é
-distribuído aqui — você adiciona os seus localmente, igual à versão HTML.
+`scripts/ClubBadgeLoader.gd` carrega `assets/images/clubs/<id>.png` com **fallback** para
+`default_shield.png`. Nenhum escudo real é distribuído — adicione os seus localmente.
+
+## Próximos passos
+Mais ligas no `world.json`, telas de Transferências e Táticas, animação de partida,
+e as Partes 4 (finanças) e 5 (carreira/imersão) do GDD.
 
 ## Importante
-O editor da Godot é gráfico e **não roda neste ambiente de nuvem** — os passos de
-montar/rodar cenas são feitos por você no PC. Aqui eu gero e versiono os arquivos.
+O editor da Godot é gráfico e **não roda no ambiente de nuvem** — a montagem/execução
+visual é feita por você no PC. Aqui os arquivos são gerados e validados via Godot headless.

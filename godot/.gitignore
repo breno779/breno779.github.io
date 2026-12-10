@@ -1,0 +1,8 @@
+# Godot 4 — arquivos gerados
+.godot/
+/android/
+export_presets.cfg
+*.translation
+# builds exportados
+/build/
+/export/

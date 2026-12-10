@@ -9,6 +9,12 @@ config/name="Football Manager — Modo Carreira"
 run/main_scene="res://scenes/MainMenu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
+[autoload]
+
+GameData="*res://scripts/GameData.gd"
+MatchEngine="*res://scripts/MatchEngine.gd"
+Career="*res://scripts/Career.gd"
+
 [display]
 
 window/size/viewport_width=1280
