@@ -2220,8 +2220,9 @@ function buildItemRow(it) {
 
         const toggleBtn = document.createElement('button');
         toggleBtn.className = 'episode-toggle';
-        if (it.epDates) {
+        if (it.epDates && !it.fitEnd) {
           // faz parte do trio intercalado: abre a lista combinada das 3 séries junto
+          // (11/12/2026: epDates de série "apertada" pra caber no prazo — fitEnd — não é trio)
           toggleBtn.textContent = '▼ Ver episódios (3 séries intercaladas)';
           toggleBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();

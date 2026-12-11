@@ -592,13 +592,13 @@
     if (cur) {
       if (simpleKind(cur) === 'serie') {
         const ne = nextEpisodeOf(cur);
-        action = cur.epDates ? `<button class="c-main" data-c="eps">📋 Abrir episódios</button>`
+        action = (cur.epDates && !cur.fitEnd) ? `<button class="c-main" data-c="eps">📋 Abrir episódios</button>`
           : (ne >= 0 ? `<button class="c-main" data-c="next">✓ Vi o episódio ${ne + 1}</button>` : '');
       } else action = `<button class="c-main" data-c="done">✓ Terminei</button>`;
     }
     const poster = cur && V40.posterUrl ? V40.posterUrl(cur, 'w500') : null;
     let epLine = '';
-    if (cur && simpleKind(cur) === 'serie' && !cur.epDates) {
+    if (cur && simpleKind(cur) === 'serie' && (!cur.epDates || cur.fitEnd)) {
       const ne = nextEpisodeOf(cur), eps = extractEpsCount(cur.text) || 1;
       if (ne >= 0) { const d = episodeDateFor(cur, ne, eps); epLine = `<div class="c-sub">Episódio ${ne + 1} de ${eps}${d ? ' · ' + V40.fmtBR(d) : ''}</div>`; }
     }
