@@ -47,7 +47,7 @@
   };
   V40.openPeriodRecap = function (preset) {
     const t = V40.today();
-    const presets = { maratona: ['2026-12-01', '2026-12-16', '🍿 Maratona Doomsday'], ano: [t.slice(0, 4) + '-01-01', t, `📅 ${t.slice(0, 4)} até agora`], mes: [t.slice(0, 7) + '-01', t, '🗓 Este mês'] };
+    const presets = { maratona: ['2026-12-01', '2026-12-14', '🍿 Maratona Doomsday'], ano: [t.slice(0, 4) + '-01-01', t, `📅 ${t.slice(0, 4)} até agora`], mes: [t.slice(0, 7) + '-01', t, '🗓 Este mês'] };
     const [a, b, title] = presets[preset || 'maratona'] || presets.maratona;
     const S = V40.periodStats(a, b);
     const box = (v, l) => `<div class="stat-card" style="flex:1;text-align:center;margin:0;"><div class="v40-big" style="font-size:1.4rem;">${v}</div><small class="v40-muted">${l}</small></div>`;

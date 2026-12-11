@@ -918,7 +918,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="v40o/v40.css?b=202612111729">
+<link rel="stylesheet" href="v40o/v40.css?b=202612111737">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -928,7 +928,7 @@ if ('serviceWorker' in navigator) {
 <div class="halftone"></div>
 <header>
   <h1>ESSENCIAIS PRA DOOMSDAY</h1>
-  <div class="sub">01/12 a 16/12/2026 &middot; toque na bolinha pra marcar</div>
+  <div class="sub">01/12 a 14/12/2026 &middot; toque na bolinha pra marcar</div>
 </header>
 
 <div class="tab-page" id="tabInicio">
@@ -1632,7 +1632,7 @@ function load() {
       if (prevEnd) { const d = new Date(prevEnd + 'T12:00:00'); d.setDate(d.getDate() + 1); const nx = fmtDateISO(d); if (nx > start) start = nx; }
       if (start < MARATONA_START) start = MARATONA_START;
       recomputeSchedule(newId, start);
-      // se passou do prazo (16/12) por causa de buracos na agenda, fecha os buracos a partir de hoje
+      // se passou do prazo (MARATONA_END) por causa de buracos na agenda, fecha os buracos a partir de hoje
       const vq = items.find(i => i.id === newId);
       if (vq && vq.watchEnd && vq.watchEnd > MARATONA_END && pendQ.length) {
         const t = fmtDateISO(new Date());
@@ -1653,6 +1653,21 @@ function load() {
       items.push({ ...def, id: newId, order: maxOrder + 1 });
     }
     try { localStorage.setItem('ucm-ess-add-k165-v1', '1'); } catch(e) {}
+  }
+
+  // 11/12/2026: maratona acaba 14/12 (não 16/12) — recalcula 1x a partir do 1º pendente pra caber
+  let fit1211 = false;
+  try { fit1211 = localStorage.getItem('ucm-ess-fit-1211') === '1'; } catch(e) {}
+  if (!fit1211) {
+    try { if (!localStorage.getItem(STORAGE_KEY + '-snap-before-fit-1211')) localStorage.setItem(STORAGE_KEY + '-snap-before-fit-1211', JSON.stringify({ at: new Date().toISOString(), items, trash })); } catch(e) {}
+    const pq = sortItems(items.filter(i => !i.done && !FIXED_DATES[i.key]));
+    if (pq.length) {
+      const t = fmtDateISO(new Date());
+      let st = pq[0].watchStart && pq[0].watchStart > t ? pq[0].watchStart : t;
+      if (st < MARATONA_START) st = MARATONA_START;
+      recomputeSchedule(pq[0].id, st);
+    }
+    try { localStorage.setItem('ucm-ess-fit-1211', '1'); } catch(e) {}
   }
 
   // correção definitiva #3: garante que o trio intercalado sempre comece em 21/09/2026 de
@@ -1727,9 +1742,10 @@ function copyRatingsFromMain() {
   });
   return n;
 }
-const MARATONA_START = '2026-12-01', MARATONA_END = '2026-12-16';
+const MARATONA_START = '2026-12-01', MARATONA_END = '2026-12-14';   // 14/12 pedido em 11/12/2026 (o filme no cinema, 17/12, é só o fechamento)
 // marco com data fixa: Vingadores: Doomsday no cinema, 17/12/2026 às 21:30 (pedido em 09/12/2026)
 const FIXED_DATES = { k165: ['2026-12-17', '2026-12-17'] };
+const FINALS_END = '2026-12-16';   // campeonatos vão até a véspera do filme (17/12)
 function enforceTrioAnchor() {
   try { copyRatingsFromMain(); } catch (e) {}
   // nada da maratona fica antes de 01/12: se algum pendente estiver marcado antes, recalcula a partir de 01/12
@@ -1737,7 +1753,7 @@ function enforceTrioAnchor() {
   // datas de episódio "intercaladas" que sobraram de outra lista (ex.: Loki T2) não valem aqui
   const trioKeys = TRIOS.flatMap(c => c.keys);
   let stray = false;
-  pend.forEach(i => { if (i.epDates && !trioKeys.includes(i.key)) { delete i.epDates; stray = true; } });
+  pend.forEach(i => { if (i.epDates && !trioKeys.includes(i.key) && !i.fitEnd) { delete i.epDates; stray = true; } });
   const early = stray || pend.some(i => (i.watchStart && i.watchStart < MARATONA_START) || (Array.isArray(i.epDates) && i.epDates.some((d, e) => d < MARATONA_START && !(i.epDone || [])[e])));
   if (early && pend.length) {
     const t = fmtDateISO(new Date());
@@ -3992,7 +4008,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.53';
+const APP_VERSION = 'v40.8.54';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4763,7 +4779,29 @@ function recomputeSchedule(anchorItemId, forceStartDate) {
         guard++;
       }
       it.watchStart = fmtDateISO(startD); it.watchEnd = fmtDateISO(lastGood); it.watchKind = kind;
-      current = new Date(lastGood); current.setDate(current.getDate() + 1);
+      if (it.fitEnd) { delete it.fitEnd; delete it.epDates; }
+      // 11/12/2026: a última série da maratona não pode passar do prazo (MARATONA_END) — se passar,
+      // aperta os episódios que faltam nos dias que sobram (até 4 por dia), começando pelos primeiros
+      if (it.watchEnd > MARATONA_END && !pending.slice(idx + 1).some(x => !x.done && !FIXED_DATES[x.key])) {
+        const days = [];
+        const dd = new Date(startD);
+        while (fmtDateISO(dd) <= MARATONA_END) { if (!isPauseDay(dd)) days.push(fmtDateISO(dd)); dd.setDate(dd.getDate() + 1); }
+        const doneE = Array.isArray(it.epDone) ? it.epDone : [];
+        const left = []; for (let e = 0; e < total; e++) if (!doneE[e]) left.push(e);
+        if (days.length && left.length) {
+          const ed = new Array(total).fill(days[0]);
+          let li = 0;
+          for (let di = 0; di < days.length && li < left.length; di++) {
+            const n = Math.min(4, Math.ceil((left.length - li) / (days.length - di)));
+            for (let j = 0; j < n && li < left.length; j++) ed[left[li++]] = days[di];
+          }
+          let extra = new Date(MARATONA_END + 'T12:00:00');
+          while (li < left.length) { extra.setDate(extra.getDate() + 1); if (isPauseDay(extra)) continue; for (let j = 0; j < normalRate && li < left.length; j++) ed[left[li++]] = fmtDateISO(extra); }
+          it.epDates = ed; it.fitEnd = true;
+          it.watchEnd = left.reduce((m, e) => (ed[e] > m ? ed[e] : m), days[0]);
+          current = new Date(it.watchEnd + 'T12:00:00'); current.setDate(current.getDate() + 1);
+        }
+      }
     }
   }
   save();
@@ -4843,31 +4881,31 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="v40o/v40-catalog.js?b=202612111729"></script>
-<script src="v40o/v40-core.js?b=202612111729"></script>
-<script src="v40o/v40-futcast.js?b=202612111729"></script>
-<script src="v40o/v40-futebol.js?b=202612111729"></script>
-<script src="v40o/v40-fut2.js?b=202612111729"></script>
-<script src="v40o/v40-liga.js?b=202612111729"></script>
-<script src="v40o/v40-stats.js?b=202612111729"></script>
-<script src="v40o/v40-fun.js?b=202612111729"></script>
-<script src="v40o/v40-data.js?b=202612111729"></script>
-<script src="v40o/v40-content.js?b=202612111729"></script>
-<script src="v40o/v40-sync.js?b=202612111729"></script>
-<script src="v40o/v40-pedidos.js?b=202612111729"></script>
-<script src="v40o/v40-eps.js?b=202612111729"></script>
-<script src="v40o/v40-mundial.js?b=202612111729"></script>
-<script src="v40o/v40-artilharia.js?b=202612111729"></script>
-<script src="v40o/v40-numeros.js?b=202612111729"></script>
-<script src="v40o/v40-copas.js?b=202612111729"></script>
-<script src="v40o/v40-diversao.js?b=202612111729"></script>
-<script src="v40o/v40-cron.js?b=202612111729"></script>
-<script src="v40o/v40-lista.js?b=202612111729"></script>
-<script src="v40o/v40-telas.js?b=202612111729"></script>
-<script src="v40o/v40-guard.js?b=202612111729"></script>
-<script src="v40o/v40-extra.js?b=202612111729"></script>
-<script src="v40o/v40-system.js?b=202612111729"></script>
-<script src="v40o/v40-faxina.js?b=202612111729"></script>
-<script src="v40o/v40-ponte.js?b=202612111729"></script>
+<script src="v40o/v40-catalog.js?b=202612111737"></script>
+<script src="v40o/v40-core.js?b=202612111737"></script>
+<script src="v40o/v40-futcast.js?b=202612111737"></script>
+<script src="v40o/v40-futebol.js?b=202612111737"></script>
+<script src="v40o/v40-fut2.js?b=202612111737"></script>
+<script src="v40o/v40-liga.js?b=202612111737"></script>
+<script src="v40o/v40-stats.js?b=202612111737"></script>
+<script src="v40o/v40-fun.js?b=202612111737"></script>
+<script src="v40o/v40-data.js?b=202612111737"></script>
+<script src="v40o/v40-content.js?b=202612111737"></script>
+<script src="v40o/v40-sync.js?b=202612111737"></script>
+<script src="v40o/v40-pedidos.js?b=202612111737"></script>
+<script src="v40o/v40-eps.js?b=202612111737"></script>
+<script src="v40o/v40-mundial.js?b=202612111737"></script>
+<script src="v40o/v40-artilharia.js?b=202612111737"></script>
+<script src="v40o/v40-numeros.js?b=202612111737"></script>
+<script src="v40o/v40-copas.js?b=202612111737"></script>
+<script src="v40o/v40-diversao.js?b=202612111737"></script>
+<script src="v40o/v40-cron.js?b=202612111737"></script>
+<script src="v40o/v40-lista.js?b=202612111737"></script>
+<script src="v40o/v40-telas.js?b=202612111737"></script>
+<script src="v40o/v40-guard.js?b=202612111737"></script>
+<script src="v40o/v40-extra.js?b=202612111737"></script>
+<script src="v40o/v40-system.js?b=202612111737"></script>
+<script src="v40o/v40-faxina.js?b=202612111737"></script>
+<script src="v40o/v40-ponte.js?b=202612111737"></script>
 </body>
 </html>

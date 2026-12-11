@@ -521,8 +521,15 @@
   // Copa do Infinito nos 2 últimos dias (dia 1: grupos/1ª fase · dia 2: mata-mata até a final). Conta os times que ainda vão entrar (tudo lançado até lá).
   // 🗓 calendário das finais (última semana da lista), marcado a pedido em 14/11/2026:
   //  Liga do Multiverso até D-4 · Copa dos Campeões D-3 · Copa do Infinito D-2 e D-1 · 🌀 Super Mundial no último dia
-  V40.finals = function () {
+  // fim dos campeonatos: o fim da lista — na lista Doomsday os campeonatos podem ir até a véspera
+  // do filme (FINALS_END = 16/12), mesmo a maratona acabando antes (14/12, pedido em 11/12/2026)
+  V40.champEnd = function () {
     const end = V40.endDate && V40.endDate();
+    const fe = typeof FINALS_END !== 'undefined' ? FINALS_END : null;
+    return end && fe && fe > end ? fe : end;
+  };
+  V40.finals = function () {
+    const end = V40.champEnd();
     if (!end) return null;
     return { end, liga: V40.addDays(end, -4), camp: V40.addDays(end, -3), inf1: V40.addDays(end, -2), inf2: V40.addDays(end, -1), mundial: end };
   };
@@ -540,7 +547,7 @@
   };
   V40.ligaPace = function (teams) {
     const st = l4();
-    const end = V40.endDate && V40.endDate();
+    const end = V40.champEnd();
     const projN = V40.ligaTeams(true).length;
     const nowN = (teams || V40.ligaTeams()).length;
     const totalProj = Math.max(projN, nowN) * (Math.max(projN, nowN) - 1) / 2;

@@ -927,7 +927,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="../v40o/v40.css?b=202612111729">
+<link rel="stylesheet" href="../v40o/v40.css?b=202612111737">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -1179,7 +1179,7 @@ const TRIOS = [
 // k166 = estreia real de Guerras Secretas; k172 = marcador "Iniciar Maratona Doomsday".
 const FIXED_DATES = {
   k166: ['2027-12-17', '2027-12-17'],
-  k172: ['2026-12-01', '2026-12-12'], // maratona na lista Doomsday termina 12/12 (pedido em 29/11/2026)
+  k172: ['2026-12-01', '2026-12-14'], // maratona na lista Doomsday termina 14/12 (12/12 em 29/11; 14/12 pedido em 11/12/2026)
   k174: ['2026-11-03', '2026-11-03'], // vídeo-resumo de Vingadores Unidos (no lugar do resto da série)
 };
 // itens que o usuário tirou da lista de vez (somem de qualquer aparelho/sincronização).
@@ -2012,7 +2012,7 @@ function enforceTrioAnchor() {
   try { reorg = localStorage.getItem('ucm-reorg-1129-v2') === '1'; } catch(e) {}
   {
     const m172 = items.find(i => i.key === 'k172');
-    if (m172 && m172.text.includes('16/12/2026')) m172.text = m172.text.replace('16/12/2026', '12/12/2026');
+    if (m172 && /1[26]\/12\/2026/.test(m172.text)) m172.text = m172.text.replace(/1[26]\/12\/2026/, '14/12/2026');
   }
   const onPause = items.some(i => !i.done && !FIXED_DATES[i.key] && ((i.watchStart && !Array.isArray(i.epDates) && isPauseDay(new Date(i.watchStart + 'T12:00:00'))) || (Array.isArray(i.epDates) && i.epDates.some((d, e) => !(i.epDone || [])[e] && !isSkippedEp(i.key, e) && d >= REST_FROM && isPauseDay(new Date(d + 'T12:00:00'))))));
   if (!reorg || onPause) {
@@ -4338,7 +4338,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.53';
+const APP_VERSION = 'v40.8.54';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -5330,31 +5330,31 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="../v40o/v40-catalog.js?b=202612111729"></script>
-<script src="../v40o/v40-core.js?b=202612111729"></script>
-<script src="../v40o/v40-futcast.js?b=202612111729"></script>
-<script src="../v40o/v40-futebol.js?b=202612111729"></script>
-<script src="../v40o/v40-fut2.js?b=202612111729"></script>
-<script src="../v40o/v40-liga.js?b=202612111729"></script>
-<script src="../v40o/v40-stats.js?b=202612111729"></script>
-<script src="../v40o/v40-fun.js?b=202612111729"></script>
-<script src="../v40o/v40-data.js?b=202612111729"></script>
-<script src="../v40o/v40-content.js?b=202612111729"></script>
-<script src="../v40o/v40-sync.js?b=202612111729"></script>
-<script src="../v40o/v40-pedidos.js?b=202612111729"></script>
-<script src="../v40o/v40-eps.js?b=202612111729"></script>
-<script src="../v40o/v40-mundial.js?b=202612111729"></script>
-<script src="../v40o/v40-artilharia.js?b=202612111729"></script>
-<script src="../v40o/v40-numeros.js?b=202612111729"></script>
-<script src="../v40o/v40-copas.js?b=202612111729"></script>
-<script src="../v40o/v40-diversao.js?b=202612111729"></script>
-<script src="../v40o/v40-cron.js?b=202612111729"></script>
-<script src="../v40o/v40-lista.js?b=202612111729"></script>
-<script src="../v40o/v40-telas.js?b=202612111729"></script>
-<script src="../v40o/v40-guard.js?b=202612111729"></script>
-<script src="../v40o/v40-extra.js?b=202612111729"></script>
-<script src="../v40o/v40-system.js?b=202612111729"></script>
-<script src="../v40o/v40-faxina.js?b=202612111729"></script>
-<script src="../v40o/v40-ponte.js?b=202612111729"></script>
+<script src="../v40o/v40-catalog.js?b=202612111737"></script>
+<script src="../v40o/v40-core.js?b=202612111737"></script>
+<script src="../v40o/v40-futcast.js?b=202612111737"></script>
+<script src="../v40o/v40-futebol.js?b=202612111737"></script>
+<script src="../v40o/v40-fut2.js?b=202612111737"></script>
+<script src="../v40o/v40-liga.js?b=202612111737"></script>
+<script src="../v40o/v40-stats.js?b=202612111737"></script>
+<script src="../v40o/v40-fun.js?b=202612111737"></script>
+<script src="../v40o/v40-data.js?b=202612111737"></script>
+<script src="../v40o/v40-content.js?b=202612111737"></script>
+<script src="../v40o/v40-sync.js?b=202612111737"></script>
+<script src="../v40o/v40-pedidos.js?b=202612111737"></script>
+<script src="../v40o/v40-eps.js?b=202612111737"></script>
+<script src="../v40o/v40-mundial.js?b=202612111737"></script>
+<script src="../v40o/v40-artilharia.js?b=202612111737"></script>
+<script src="../v40o/v40-numeros.js?b=202612111737"></script>
+<script src="../v40o/v40-copas.js?b=202612111737"></script>
+<script src="../v40o/v40-diversao.js?b=202612111737"></script>
+<script src="../v40o/v40-cron.js?b=202612111737"></script>
+<script src="../v40o/v40-lista.js?b=202612111737"></script>
+<script src="../v40o/v40-telas.js?b=202612111737"></script>
+<script src="../v40o/v40-guard.js?b=202612111737"></script>
+<script src="../v40o/v40-extra.js?b=202612111737"></script>
+<script src="../v40o/v40-system.js?b=202612111737"></script>
+<script src="../v40o/v40-faxina.js?b=202612111737"></script>
+<script src="../v40o/v40-ponte.js?b=202612111737"></script>
 </body>
 </html>
