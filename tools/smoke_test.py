@@ -70,7 +70,9 @@ def main():
             for k in range(3):
                 btn = pg.locator('[data-l4="a"]')
                 if not btn.count(): break
-                pg.evaluate(close); btn.first.click(); pg.wait_for_timeout(80)
+                pg.evaluate(close); btn.first.click(force=True)
+                # resultado na mão agora gera o jogo (escala os times antes) — espera terminar
+                pg.wait_for_function("!document.querySelector('[data-l4][disabled]')", timeout=60000); pg.wait_for_timeout(150)
             # modais principais
             for fn in ['V40.openTimeline()', 'V40.openWeekendMarathon()', 'V40.openMonthRecap()', 'V40.openShortcuts()', 'V40.openNews()', 'V40.openCinema()']:
                 pg.evaluate(f"try{{{fn}}}catch(e){{window.__err=String(e)}}"); pg.wait_for_timeout(120)
