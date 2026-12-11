@@ -165,4 +165,47 @@
   setTimeout(() => { try { const pre = localStorage.getItem(STORAGE_KEY + '-snap-before-reorg-1129'); const flag = 'v40guard-marco-' + LIST + '-reorg1129'; if (pre && !localStorage.getItem(flag)) { const d = JSON.parse(pre); localStorage.setItem(flag, '1'); put({ id: 'm' + Date.now(), list: LIST, kind: 'marco', at: d.at || new Date().toISOString(), raw: JSON.stringify({ items: d.items, trash: d.trash || [] }), c: counts(d.items), src: 'reorganização 29/11', label: 'Antes da reorganização de 29/11 (maratona até 12/12 + folga aos domingos)' }).catch(() => {}); } } catch (e) {} }, 1500);
   // primeira cópia automática logo ao abrir
   setTimeout(() => { try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) { lastAuto = Date.now(); put({ id: 'a' + Date.now(), list: LIST, kind: 'auto', at: new Date().toISOString(), raw, c: counts(items), src: 'abriu o app' }).catch(() => {}); } } catch (e) {} }, 3000);
+
+  // =====================================================================
+  // 🛟 11/12/2026 — recuperação: episódios/títulos marcados e notas que sumiram (ex.: Ultimate
+  // Homem-Aranha e Vingadores Unidos). Junta TODAS as cópias de segurança deste aparelho e devolve
+  // o que estava marcado/avaliado e hoje não está. Só ACRESCENTA (nunca desmarca nada).
+  // =====================================================================
+  V40.guardRecover = async function (opts) {
+    opts = opts || {};
+    const srcs = [];
+    try { const all = await listSnaps(); for (const s of all) { try { const d = JSON.parse(s.raw); if (d && Array.isArray(d.items)) srcs.push({ at: s.at, kind: s.kind, src: s.src, items: d.items }); } catch (e) {} } } catch (e) {}
+    [STORAGE_KEY + '-pre-autosync-backup', STORAGE_KEY + '-snap-before-reorg-1129'].forEach(k => { try { const d = JSON.parse(localStorage.getItem(k) || 'null'); if (d && Array.isArray(d.items)) srcs.push({ at: d.savedAt || d.at || '', kind: 'backup', src: k, items: d.items }); } catch (e) {} });
+    const skip = (key, e) => { try { return typeof isSkippedEp === 'function' && isSkippedEp(key, e); } catch (er) { return false; } };
+    const epSkipV = (() => { try { return V40.get('epSkip', {}) || {}; } catch (e) { return {}; } })();
+    const skipV = (key, e) => Array.isArray(epSkipV[key]) && epSkipV[key].includes(e);
+    const by = {}; items.forEach(it => { if (it.key) by[it.key] = it; });
+    const rep = {};
+    const add = (it, what) => { const r = rep[it.key] = rep[it.key] || { name: V40.cleanName ? V40.cleanName(it) : it.text, eps: 0, rates: 0, done: false }; if (what === 'done') r.done = true; else r[what]++; };
+    // da mais nova pra mais antiga
+    srcs.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    for (const S of srcs) {
+      for (const o of S.items) {
+        const it = o && by[o.key]; if (!it) continue;
+        if (o.done && !it.done && !it.rewatch) { it.done = true; it.completedAt = it.completedAt || o.completedAt; add(it, 'done'); }
+        if (Array.isArray(o.epDone)) { if (!Array.isArray(it.epDone)) it.epDone = []; o.epDone.forEach((v, e) => { if (v && !it.epDone[e]) { it.epDone[e] = true; add(it, 'eps'); } }); }
+        if (typeof o.rating === 'number' && o.rating > 0 && !(typeof it.rating === 'number' && it.rating > 0) && !o.ratingAuto) { it.rating = o.rating; if (o.plus) it.plus = o.plus; add(it, 'rates'); }
+        if (Array.isArray(o.epRatings)) { o.epRatings.forEach((v, e) => { if (typeof v !== 'number' || skip(o.key, e) || skipV(o.key, e)) return; if (!Array.isArray(it.epRatings)) it.epRatings = []; if (typeof it.epRatings[e] !== 'number') { it.epRatings[e] = v; add(it, 'rates'); } }); }
+        if (o.subRatings && !it.subRatings) { it.subRatings = JSON.parse(JSON.stringify(o.subRatings)); }
+      }
+    }
+    const keys = Object.keys(rep);
+    if (!keys.length) { if (opts.manual) V40.toast('🛟 Nada pra recuperar: as cópias de segurança não têm nada a mais do que a lista atual'); return 0; }
+    try { localStorage.setItem(STORAGE_KEY + '-before-recover-1211', JSON.stringify({ at: new Date().toISOString(), raw: localStorage.getItem(STORAGE_KEY) })); } catch (e) {}
+    V40.saveSrc = 'recuperação 11/12'; try { save(); } finally { V40.saveSrc = null; } render();
+    // de onde veio a perda (pra eu saber o que causou)
+    let cause = '';
+    try { const loss = (await listSnaps()).filter(s => s.kind === 'perda'); if (loss[0]) cause = `${new Date(loss[0].at).toLocaleString('pt-BR')} · ${loss[0].src || '?'}`; } catch (e) {}
+    try { localStorage.setItem('v40-recover-report-' + LIST, JSON.stringify({ at: new Date().toISOString(), rep, cause })); } catch (e) {}
+    const lines = keys.map(k => rep[k]).sort((a, b) => (b.eps + b.rates) - (a.eps + a.rates)).map(r => `<div class="v40-row"><span style="flex:1">${V40.esc(r.name)}</span><small>${[r.done ? '✓ visto' : '', r.eps ? r.eps + ' ep.' : '', r.rates ? r.rates + ' nota(s)' : ''].filter(Boolean).join(' · ')}</small></div>`).join('');
+    V40.modal(`<h3>🛟 Progresso recuperado</h3><p class="v40-muted">Achei nas cópias de segurança deste aparelho e devolvi (só acrescentei, nada foi desmarcado):</p>${lines}${cause ? `<p class="v40-muted" style="font-size:.75rem;margin-top:8px;">Última perda registrada: ${V40.esc(cause)}</p>` : ''}`);
+    return keys.length;
+  };
+  // só na Guerras Secretas (na Doomsday, coisas que estavam vistas viraram "pra rever" de propósito)
+  if (LIST === 'oficial' && window.V40_MODE !== 'beta') setTimeout(() => { try { if (localStorage.getItem('v40-recover-1211-' + LIST)) return; localStorage.setItem('v40-recover-1211-' + LIST, '1'); V40.guardRecover(); } catch (e) {} }, 4500);
 })();

@@ -2142,6 +2142,18 @@ function stopAutoSyncLoop() {
   if (autoSyncIntervalTimer) { clearInterval(autoSyncIntervalTimer); autoSyncIntervalTimer = null; }
 }
 
+function keepLocalMarks(remote, local) {
+  const by = {}; (local || []).forEach(it => { if (it && it.key) by[it.key] = it; });
+  let n = 0;
+  (remote || []).forEach(r => {
+    const l = by[r.key]; if (!l) return;
+    if (l.done && !r.done) { r.done = true; r.completedAt = r.completedAt || l.completedAt; n++; }
+    if (Array.isArray(l.epDone)) { if (!Array.isArray(r.epDone)) r.epDone = []; l.epDone.forEach((v, e) => { if (v && !r.epDone[e]) { r.epDone[e] = true; n++; } }); }
+    if (typeof l.rating === 'number' && l.rating > 0 && !(typeof r.rating === 'number' && r.rating > 0)) { r.rating = l.rating; if (l.ratingAuto) r.ratingAuto = true; if (l.plus) r.plus = l.plus; n++; }
+    if (Array.isArray(l.epRatings)) { if (!Array.isArray(r.epRatings)) r.epRatings = []; l.epRatings.forEach((v, e) => { if (typeof v === 'number' && typeof r.epRatings[e] !== 'number') { r.epRatings[e] = v; n++; } }); }
+  });
+  return n;
+}
 function autoPullCheck() {
   if (!syncDb || !isAutoSyncEnabled() || applyingRemoteUpdate) return;
   if (pushToCloudTimer) return; // tem mudança local recente esperando subir — não pisa nela
@@ -2158,6 +2170,9 @@ function autoPullCheck() {
       localStorage.setItem(AUTO_SYNC_SAFETY_KEY, JSON.stringify({ items: items, trash: trash, savedAt: new Date().toISOString() }));
     } catch(e) {}
     applyingRemoteUpdate = true;
+    // 11/12/2026: sincronização automática nunca mais APAGA progresso — se o outro aparelho estava
+    // desatualizado, o que já está marcado/avaliado aqui continua (junta os dois, não troca)
+    const kept = keepLocalMarks(data.items, items);
     items = withOrder(data.items);
     trash = data.trash || [];
     nextId = items.reduce((m,i) => Math.max(m, i.id), 0) + 1;
@@ -2165,6 +2180,7 @@ function autoPullCheck() {
     save();
     render();
     applyingRemoteUpdate = false;
+    if (kept) schedulePushToCloud();
     try { localStorage.setItem(AUTO_SYNC_LAST_APPLIED_KEY, String(remoteAt)); } catch(e) {}
     setSyncStatus('🔄 Atualizado automaticamente (' + data.items.length + ' itens)');
     showToast('🔄 Sincronizado automaticamente a partir de outro aparelho');

@@ -937,7 +937,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="v40o/v40.css?b=202612111737">
+<link rel="stylesheet" href="v40o/v40.css?b=202612111751">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -2233,6 +2233,18 @@ function stopAutoSyncLoop() {
   if (autoSyncIntervalTimer) { clearInterval(autoSyncIntervalTimer); autoSyncIntervalTimer = null; }
 }
 
+function keepLocalMarks(remote, local) {
+  const by = {}; (local || []).forEach(it => { if (it && it.key) by[it.key] = it; });
+  let n = 0;
+  (remote || []).forEach(r => {
+    const l = by[r.key]; if (!l) return;
+    if (l.done && !r.done) { r.done = true; r.completedAt = r.completedAt || l.completedAt; n++; }
+    if (Array.isArray(l.epDone)) { if (!Array.isArray(r.epDone)) r.epDone = []; l.epDone.forEach((v, e) => { if (v && !r.epDone[e]) { r.epDone[e] = true; n++; } }); }
+    if (typeof l.rating === 'number' && l.rating > 0 && !(typeof r.rating === 'number' && r.rating > 0)) { r.rating = l.rating; if (l.ratingAuto) r.ratingAuto = true; if (l.plus) r.plus = l.plus; n++; }
+    if (Array.isArray(l.epRatings)) { if (!Array.isArray(r.epRatings)) r.epRatings = []; l.epRatings.forEach((v, e) => { if (typeof v === 'number' && typeof r.epRatings[e] !== 'number') { r.epRatings[e] = v; n++; } }); }
+  });
+  return n;
+}
 function autoPullCheck() {
   if (!syncDb || !isAutoSyncEnabled() || applyingRemoteUpdate) return;
   if (pushToCloudTimer) return; // tem mudança local recente esperando subir — não pisa nela
@@ -2249,6 +2261,9 @@ function autoPullCheck() {
       localStorage.setItem(AUTO_SYNC_SAFETY_KEY, JSON.stringify({ items: items, trash: trash, savedAt: new Date().toISOString() }));
     } catch(e) {}
     applyingRemoteUpdate = true;
+    // 11/12/2026: sincronização automática nunca mais APAGA progresso — se o outro aparelho estava
+    // desatualizado, o que já está marcado/avaliado aqui continua (junta os dois, não troca)
+    const kept = keepLocalMarks(data.items, items);
     items = withOrder(data.items);
     trash = data.trash || [];
     nextId = items.reduce((m,i) => Math.max(m, i.id), 0) + 1;
@@ -2256,6 +2271,7 @@ function autoPullCheck() {
     save();
     render();
     applyingRemoteUpdate = false;
+    if (kept) schedulePushToCloud();
     try { localStorage.setItem(AUTO_SYNC_LAST_APPLIED_KEY, String(remoteAt)); } catch(e) {}
     setSyncStatus('🔄 Atualizado automaticamente (' + data.items.length + ' itens)');
     showToast('🔄 Sincronizado automaticamente a partir de outro aparelho');
@@ -4349,7 +4365,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.54';
+const APP_VERSION = 'v40.8.55';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -5336,31 +5352,31 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="v40o/v40-catalog.js?b=202612111737"></script>
-<script src="v40o/v40-core.js?b=202612111737"></script>
-<script src="v40o/v40-futcast.js?b=202612111737"></script>
-<script src="v40o/v40-futebol.js?b=202612111737"></script>
-<script src="v40o/v40-fut2.js?b=202612111737"></script>
-<script src="v40o/v40-liga.js?b=202612111737"></script>
-<script src="v40o/v40-stats.js?b=202612111737"></script>
-<script src="v40o/v40-fun.js?b=202612111737"></script>
-<script src="v40o/v40-data.js?b=202612111737"></script>
-<script src="v40o/v40-content.js?b=202612111737"></script>
-<script src="v40o/v40-sync.js?b=202612111737"></script>
-<script src="v40o/v40-pedidos.js?b=202612111737"></script>
-<script src="v40o/v40-eps.js?b=202612111737"></script>
-<script src="v40o/v40-mundial.js?b=202612111737"></script>
-<script src="v40o/v40-artilharia.js?b=202612111737"></script>
-<script src="v40o/v40-numeros.js?b=202612111737"></script>
-<script src="v40o/v40-copas.js?b=202612111737"></script>
-<script src="v40o/v40-diversao.js?b=202612111737"></script>
-<script src="v40o/v40-cron.js?b=202612111737"></script>
-<script src="v40o/v40-lista.js?b=202612111737"></script>
-<script src="v40o/v40-telas.js?b=202612111737"></script>
-<script src="v40o/v40-guard.js?b=202612111737"></script>
-<script src="v40o/v40-extra.js?b=202612111737"></script>
-<script src="v40o/v40-system.js?b=202612111737"></script>
-<script src="v40o/v40-faxina.js?b=202612111737"></script>
-<script src="v40o/v40-ponte.js?b=202612111737"></script>
+<script src="v40o/v40-catalog.js?b=202612111751"></script>
+<script src="v40o/v40-core.js?b=202612111751"></script>
+<script src="v40o/v40-futcast.js?b=202612111751"></script>
+<script src="v40o/v40-futebol.js?b=202612111751"></script>
+<script src="v40o/v40-fut2.js?b=202612111751"></script>
+<script src="v40o/v40-liga.js?b=202612111751"></script>
+<script src="v40o/v40-stats.js?b=202612111751"></script>
+<script src="v40o/v40-fun.js?b=202612111751"></script>
+<script src="v40o/v40-data.js?b=202612111751"></script>
+<script src="v40o/v40-content.js?b=202612111751"></script>
+<script src="v40o/v40-sync.js?b=202612111751"></script>
+<script src="v40o/v40-pedidos.js?b=202612111751"></script>
+<script src="v40o/v40-eps.js?b=202612111751"></script>
+<script src="v40o/v40-mundial.js?b=202612111751"></script>
+<script src="v40o/v40-artilharia.js?b=202612111751"></script>
+<script src="v40o/v40-numeros.js?b=202612111751"></script>
+<script src="v40o/v40-copas.js?b=202612111751"></script>
+<script src="v40o/v40-diversao.js?b=202612111751"></script>
+<script src="v40o/v40-cron.js?b=202612111751"></script>
+<script src="v40o/v40-lista.js?b=202612111751"></script>
+<script src="v40o/v40-telas.js?b=202612111751"></script>
+<script src="v40o/v40-guard.js?b=202612111751"></script>
+<script src="v40o/v40-extra.js?b=202612111751"></script>
+<script src="v40o/v40-system.js?b=202612111751"></script>
+<script src="v40o/v40-faxina.js?b=202612111751"></script>
+<script src="v40o/v40-ponte.js?b=202612111751"></script>
 </body>
 </html>
