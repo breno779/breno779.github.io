@@ -95,6 +95,16 @@
     return `${sc[0]} × ${sc[1]}${sc.length > 2 ? ` (pên. ${sc[2]}×${sc[3]})` : ''}`;
   };
   // gols de um resultado guardado (sem placar = jogo decidido na mão: vitória 1×0, empate 0×0)
+  // resultado escolhido na mão (11/12/2026): simula de verdade até sair esse resultado, pra ter
+  // placar, gols e lances — r: 'a' (vence o 1º), 'b' (vence o 2º) ou 'd' (empate)
+  V40.futSimAs = function (ra, rb, ko, la, lb, r) {
+    if (ko && r === 'd') ko = false;
+    let last = null;
+    for (let i = 0; i < 600; i++) { const sm = V40.futSim(ra, rb, ko, la, lb); last = sm; if (sm && sm.w === r) return sm; }
+    // quase impossível: inverte as forças pra conseguir o placar com o vencedor certo
+    for (let i = 0; i < 600; i++) { const sm = V40.futSim(r === 'a' ? Math.max(ra || 7, rb || 7) + 2 : ra, r === 'b' ? Math.max(ra || 7, rb || 7) + 2 : rb, ko, la, lb); if (sm && sm.w === r) return sm; }
+    return null;
+  };
   V40.futGoals = function (score, r) {
     if (Array.isArray(score)) return [score[0], score[1]];
     return r === 'a' ? [1, 0] : r === 'b' ? [0, 1] : [0, 0];

@@ -461,8 +461,8 @@
     if (!best && bestSkip) { skipped = new Set(); best = bestSkip; }
     return best;
   }
-  function l4Result(aPid, bPid, r, sim, quiet) {
-    if (!quiet && !V40.guard()) return;
+  function l4Result(aPid, bPid, r, sim, quiet, guarded) {
+    if (!quiet && !guarded && !V40.guard()) return;
     const st = l4();
     const k = pairKey(aPid, bPid);
     st.score = st.score || {};
@@ -1135,7 +1135,22 @@
     V40.renderLiga();
   }
   function wireL4(el) {
-    el.querySelectorAll('[data-l4]').forEach(b => b.addEventListener('click', () => l4Result(b.dataset.ta, b.dataset.tb, b.dataset.l4)));
+    el.querySelectorAll('[data-l4]').forEach(b => b.addEventListener('click', async () => {
+      // escolhido na mão: gera um jogo com esse resultado (placar + gols), não só "venceu X"
+      if (!V40.guard()) return;
+      const ta = b.dataset.ta, tb = b.dataset.tb, r = b.dataset.l4;
+      let sm = null;
+      try {
+        const teams = V40.ligaTeams();
+        const A = teams.find(x => x.pid === ta), B = teams.find(x => x.pid === tb);
+        if (A && B) {
+          el.querySelectorAll('[data-l4]').forEach(x => { x.disabled = true; });
+          const [la, lb] = await V40.futPrepare(A.pid, V40.teamCastDesc(A), B.pid, V40.teamCastDesc(B));
+          sm = V40.futSimAs(V40.teamStrength(A), V40.teamStrength(B), false, la, lb, r);
+        }
+      } catch (e) { sm = null; }
+      if (sm) l4Result(ta, tb, null, sm, false, true); else l4Result(ta, tb, r, null, false, true);
+    }));
     el.querySelectorAll('[data-l4extra]').forEach(b => b.addEventListener('click', () => {
       if (!V40.guard()) return;
       const tie = V40.ligaTitleTie(V40.ligaStandings(), V40.ligaProgress());
@@ -1191,7 +1206,24 @@
     if (sk) sk.addEventListener('click', () => { skipped.add(sk.dataset.k); V40.renderLiga(); });
     const un = document.getElementById('v40L4Undo');
     if (un) un.addEventListener('click', l4Undo);
-    el.querySelectorAll('[data-lib]').forEach(b => b.addEventListener('click', () => libPick(b.dataset.lib, b.dataset.side)));
+    el.querySelectorAll('[data-lib]').forEach(b => b.addEventListener('click', async () => {
+      if (!V40.guard()) return;
+      const key = b.dataset.lib, side = b.dataset.side;
+      let sm = null;
+      try {
+        const ed = V40.get(LIB_KEY, null);
+        const g = ed && libSolve(ed).games.find(x => x.key === key);
+        const byP = {}; V40.ligaTeams().forEach(t => { byP[t.pid] = t; });
+        const A = g && byP[g.a], B = g && byP[g.b];
+        if (A && B && (side === 'a' || side === 'b' || side === 'd')) {
+          el.querySelectorAll('[data-lib]').forEach(x => { x.disabled = true; });
+          const [la, lb] = await V40.futPrepare(g.a, V40.teamCastDesc(A), g.b, V40.teamCastDesc(B));
+          sm = V40.futSimAs(V40.teamStrength(A), V40.teamStrength(B), !g.draw, la, lb, side);
+          if (sm) V40.futStore('lib|' + key, sm, g.a, g.b);
+        }
+      } catch (e) { sm = null; }
+      libPick(key, sm ? null : side, sm, false);
+    }));
     const ls = document.getElementById('v40LibStart');
     if (ls) ls.addEventListener('click', () => {
       if (!V40.guard()) return;
@@ -1978,4 +2010,31 @@
     const mb = V40.modal(html);
     try { V40.wireArt(mb); } catch (e) {}
   };
+
+  // 11/12/2026: jogos da Liga escolhidos na mão antes desta versão ficaram sem placar —
+  // gera, uma vez, um jogo com o mesmo resultado (placar + gols) pra cada um deles
+  setTimeout(async () => {
+    try {
+      if (V40.get('l4-backfill-1211', false)) return;
+      const st = l4();
+      const by = {}; V40.ligaTeams().forEach(t => { by[t.pid] = t; });
+      const miss = Object.keys(st.res || {}).filter(k => !(st.score || {})[k] && by[k.split('§')[0]] && by[k.split('§')[1]]);
+      let n = 0;
+      for (const k of miss) {
+        const [a, b] = k.split('§'); const A = by[a], B = by[b];
+        let la = null, lb = null;
+        try { [la, lb] = await V40.futPrepare(a, V40.teamCastDesc(A), b, V40.teamCastDesc(B)); } catch (e) {}
+        const sm = V40.futSimAs(V40.teamStrength(A), V40.teamStrength(B), false, la, lb, st.res[k]);
+        if (!sm) continue;
+        const cur = l4();
+        if (cur.res[k] !== st.res[k] || (cur.score || {})[k]) continue;
+        cur.score = cur.score || {}; cur.score[k] = V40.futPack(sm);
+        V40.set(L4_KEY, cur);
+        V40.futStore('l4|' + k, sm, a, b);
+        n++;
+      }
+      V40.set('l4-backfill-1211', true);
+      if (n) { V40.toast(`⚽ ${n} jogo${n > 1 ? 's' : ''} decidido${n > 1 ? 's' : ''} na mão ganhou${n > 1 ? 'ram' : ''} placar`); try { if (document.querySelector('#tabLiga.tab-visible')) V40.renderLiga(); } catch (e) {} }
+    } catch (e) {}
+  }, 3500);
 })();
