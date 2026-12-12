@@ -5093,6 +5093,10 @@ function recomputeSchedule(anchorItemId, forceStartDate) {
       // se o item anterior não tinha data, mantém startIdx=0 e recalcula tudo (caso raro)
     } else if (idx === 0) {
       startIdx = 0; // é o primeiro pendente, recalcula a partir de amanhã mesmo
+      // 12/12/2026: …a não ser que ele JÁ tenha começado (série em andamento / item de hoje):
+      // aí mantém o dia em que começou — marcar um episódio não empurra mais a série pra amanhã
+      const a0 = pending[0], t0 = fmtDateISO(new Date());
+      if (a0.watchStart && a0.watchStart <= t0) current = new Date(a0.watchStart + 'T12:00:00');
     }
   }
 

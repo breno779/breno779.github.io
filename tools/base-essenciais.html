@@ -1608,15 +1608,13 @@ function load() {
     try { localStorage.setItem('ucm-ess-fit-1211', '1'); } catch(e) {}
   }
 
-  // 12/12/2026: VisionQuest foi empurrado pra 13/12 ao marcar Thunderbolts depois da meia-noite —
-  // volta a começar hoje (12/12) se ele é o próximo da fila
+  // 12/12/2026 (2ª): VisionQuest começou em 11/12 (ep. 1 e 2 vistos) — fica 11 a 14/12, 2 eps/dia
   try {
-    if (localStorage.getItem('ucm-ess-vq-1212') !== '1') {
+    if (localStorage.getItem('ucm-ess-vq-1212b') !== '1') {
       const vq = items.find(i => i.key === 'k162');
-      const t = fmtDateISO(new Date());
       const fp = sortItems(items.filter(i => !i.done && !FIXED_DATES[i.key]))[0];
-      if (vq && !vq.done && fp && fp.id === vq.id && vq.watchStart && vq.watchStart > t && t <= MARATONA_END) recomputeSchedule(vq.id, t);
-      localStorage.setItem('ucm-ess-vq-1212', '1');
+      if (vq && !vq.done && fp && fp.id === vq.id) recomputeSchedule(vq.id, '2026-12-11');
+      localStorage.setItem('ucm-ess-vq-1212b', '1');
     }
   } catch(e) {}
 
@@ -4675,6 +4673,10 @@ function recomputeSchedule(anchorItemId, forceStartDate) {
       // se o item anterior não tinha data, mantém startIdx=0 e recalcula tudo (caso raro)
     } else if (idx === 0) {
       startIdx = 0; // é o primeiro pendente, recalcula a partir de amanhã mesmo
+      // 12/12/2026: …a não ser que ele JÁ tenha começado (série em andamento / item de hoje):
+      // aí mantém o dia em que começou — marcar um episódio não empurra mais a série pra amanhã
+      const a0 = pending[0], t0 = fmtDateISO(new Date());
+      if (a0.watchStart && a0.watchStart <= t0) current = new Date(a0.watchStart + 'T12:00:00');
     }
   }
 
