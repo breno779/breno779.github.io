@@ -3715,7 +3715,13 @@ function toggleDone(id, el) {
   render();
   checkAchievements();
   if (goingDone && nextItemId) {
-    recomputeSchedule(nextItemId);
+    // 12/12/2026: se o próximo já estava marcado pra hoje (ou atrasado), ele continua começando
+    // HOJE — antes ia pra amanhã quando o anterior era marcado depois da meia-noite
+    const nx = items.find(i => i.id === nextItemId);
+    const tIso = todayIso();
+    const firstPend = sortItems(items.filter(i => !i.done))[0];
+    if (nx && nx.watchStart && nx.watchStart <= tIso && firstPend && firstPend.id === nextItemId) recomputeSchedule(nextItemId, tIso);
+    else recomputeSchedule(nextItemId);
     render();
   }
   if (!goingDone && !it.noSchedule) {

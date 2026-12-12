@@ -918,7 +918,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="v40o/v40.css?b=202612111757">
+<link rel="stylesheet" href="v40o/v40.css?b=202612120103">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -1669,6 +1669,18 @@ function load() {
     }
     try { localStorage.setItem('ucm-ess-fit-1211', '1'); } catch(e) {}
   }
+
+  // 12/12/2026: VisionQuest foi empurrado pra 13/12 ao marcar Thunderbolts depois da meia-noite —
+  // volta a começar hoje (12/12) se ele é o próximo da fila
+  try {
+    if (localStorage.getItem('ucm-ess-vq-1212') !== '1') {
+      const vq = items.find(i => i.key === 'k162');
+      const t = fmtDateISO(new Date());
+      const fp = sortItems(items.filter(i => !i.done && !FIXED_DATES[i.key]))[0];
+      if (vq && !vq.done && fp && fp.id === vq.id && vq.watchStart && vq.watchStart > t && t <= MARATONA_END) recomputeSchedule(vq.id, t);
+      localStorage.setItem('ucm-ess-vq-1212', '1');
+    }
+  } catch(e) {}
 
   // correção definitiva #3: garante que o trio intercalado sempre comece em 21/09/2026 de
   // verdade. Roda em TODO load (não só uma vez), porque dados vindos de outro aparelho pela
@@ -3453,7 +3465,13 @@ function toggleDone(id, el) {
   render();
   checkAchievements();
   if (goingDone && nextItemId) {
-    recomputeSchedule(nextItemId);
+    // 12/12/2026: se o próximo já estava marcado pra hoje (ou atrasado), ele continua começando
+    // HOJE — antes ia pra amanhã quando o anterior era marcado depois da meia-noite
+    const nx = items.find(i => i.id === nextItemId);
+    const tIso = todayIso();
+    const firstPend = sortItems(items.filter(i => !i.done))[0];
+    if (nx && nx.watchStart && nx.watchStart <= tIso && firstPend && firstPend.id === nextItemId) recomputeSchedule(nextItemId, tIso);
+    else recomputeSchedule(nextItemId);
     render();
   }
   if (!goingDone && !it.noSchedule) {
@@ -4025,7 +4043,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.56';
+const APP_VERSION = 'v40.8.57';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4898,31 +4916,31 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="v40o/v40-catalog.js?b=202612111757"></script>
-<script src="v40o/v40-core.js?b=202612111757"></script>
-<script src="v40o/v40-futcast.js?b=202612111757"></script>
-<script src="v40o/v40-futebol.js?b=202612111757"></script>
-<script src="v40o/v40-fut2.js?b=202612111757"></script>
-<script src="v40o/v40-liga.js?b=202612111757"></script>
-<script src="v40o/v40-stats.js?b=202612111757"></script>
-<script src="v40o/v40-fun.js?b=202612111757"></script>
-<script src="v40o/v40-data.js?b=202612111757"></script>
-<script src="v40o/v40-content.js?b=202612111757"></script>
-<script src="v40o/v40-sync.js?b=202612111757"></script>
-<script src="v40o/v40-pedidos.js?b=202612111757"></script>
-<script src="v40o/v40-eps.js?b=202612111757"></script>
-<script src="v40o/v40-mundial.js?b=202612111757"></script>
-<script src="v40o/v40-artilharia.js?b=202612111757"></script>
-<script src="v40o/v40-numeros.js?b=202612111757"></script>
-<script src="v40o/v40-copas.js?b=202612111757"></script>
-<script src="v40o/v40-diversao.js?b=202612111757"></script>
-<script src="v40o/v40-cron.js?b=202612111757"></script>
-<script src="v40o/v40-lista.js?b=202612111757"></script>
-<script src="v40o/v40-telas.js?b=202612111757"></script>
-<script src="v40o/v40-guard.js?b=202612111757"></script>
-<script src="v40o/v40-extra.js?b=202612111757"></script>
-<script src="v40o/v40-system.js?b=202612111757"></script>
-<script src="v40o/v40-faxina.js?b=202612111757"></script>
-<script src="v40o/v40-ponte.js?b=202612111757"></script>
+<script src="v40o/v40-catalog.js?b=202612120103"></script>
+<script src="v40o/v40-core.js?b=202612120103"></script>
+<script src="v40o/v40-futcast.js?b=202612120103"></script>
+<script src="v40o/v40-futebol.js?b=202612120103"></script>
+<script src="v40o/v40-fut2.js?b=202612120103"></script>
+<script src="v40o/v40-liga.js?b=202612120103"></script>
+<script src="v40o/v40-stats.js?b=202612120103"></script>
+<script src="v40o/v40-fun.js?b=202612120103"></script>
+<script src="v40o/v40-data.js?b=202612120103"></script>
+<script src="v40o/v40-content.js?b=202612120103"></script>
+<script src="v40o/v40-sync.js?b=202612120103"></script>
+<script src="v40o/v40-pedidos.js?b=202612120103"></script>
+<script src="v40o/v40-eps.js?b=202612120103"></script>
+<script src="v40o/v40-mundial.js?b=202612120103"></script>
+<script src="v40o/v40-artilharia.js?b=202612120103"></script>
+<script src="v40o/v40-numeros.js?b=202612120103"></script>
+<script src="v40o/v40-copas.js?b=202612120103"></script>
+<script src="v40o/v40-diversao.js?b=202612120103"></script>
+<script src="v40o/v40-cron.js?b=202612120103"></script>
+<script src="v40o/v40-lista.js?b=202612120103"></script>
+<script src="v40o/v40-telas.js?b=202612120103"></script>
+<script src="v40o/v40-guard.js?b=202612120103"></script>
+<script src="v40o/v40-extra.js?b=202612120103"></script>
+<script src="v40o/v40-system.js?b=202612120103"></script>
+<script src="v40o/v40-faxina.js?b=202612120103"></script>
+<script src="v40o/v40-ponte.js?b=202612120103"></script>
 </body>
 </html>
