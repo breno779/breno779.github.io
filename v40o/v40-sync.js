@@ -132,27 +132,37 @@
       const L = baseOf([l])[k], R = baseOf([r])[k];
       if (same(L, R)) return l;
       if (!b) return l;                                   // sem base pra esse item: não mexe
-      if (same(L, b)) { changes++; return JSON.parse(JSON.stringify(r)); }   // só a nuvem mudou: vem inteiro
+      if (same(L, b)) {   // só a nuvem mudou: vem inteiro…
+        changes++;
+        const m0 = JSON.parse(JSON.stringify(r));
+        // …mas (14/12/2026) juntar sozinho NUNCA tira marcação nem nota daqui: o que está visto/avaliado
+        // neste aparelho continua (aparelho desatualizado não apaga mais progresso)
+        if (l.done && !m0.done) { m0.done = true; m0.completedAt = l.completedAt; delete m0.watchStart; delete m0.watchEnd; delete m0.watchKind; delete m0.epDates; }
+        if (Array.isArray(l.epDone)) { if (!Array.isArray(m0.epDone)) m0.epDone = []; l.epDone.forEach((v, i) => { if (v) m0.epDone[i] = true; }); }
+        if ((l.rating || 0) > 0 && !((m0.rating || 0) > 0)) { m0.rating = l.rating; m0.ratingAuto = l.ratingAuto; if (l.plus) m0.plus = l.plus; }
+        if (Array.isArray(l.epRatings)) { if (!Array.isArray(m0.epRatings)) m0.epRatings = []; l.epRatings.forEach((v, i) => { if (typeof v === 'number' && typeof m0.epRatings[i] !== 'number') m0.epRatings[i] = v; }); }
+        return m0;
+      }
       if (same(R, b)) return l;                           // só aqui mudou: fica
       // os dois mudaram: junta campo a campo (o deste aparelho ganha quando os dois mexeram no mesmo)
       const m = JSON.parse(JSON.stringify(l));
       let ch = false;
-      if (L.d === b.d && R.d !== b.d) { m.done = r.done; if (r.done) { m.completedAt = r.completedAt; delete m.watchStart; delete m.watchEnd; delete m.watchKind; delete m.epDates; } ch = true; }
+      if (L.d === b.d && R.d !== b.d && r.done) { m.done = r.done; if (r.done) { m.completedAt = r.completedAt; delete m.watchStart; delete m.watchEnd; delete m.watchKind; delete m.epDates; } ch = true; }
       const n = Math.max(L.ep.length, R.ep.length);
       if (n) {
         const ep = Array.from({ length: n }, (_, i) => {
           const lv = !!L.ep[i], rv = !!R.ep[i], bv = !!b.ep[i];
-          if (lv === bv && rv !== bv) { ch = true; return rv; }
+          if (lv === bv && rv !== bv && rv) { ch = true; return rv; }   // só acrescenta (nunca desmarca sozinho)
           return lv;
         });
         m.epDone = ep;
       }
-      if (L.r === b.r && R.r !== b.r) { m.rating = r.rating; m.ratingAuto = r.ratingAuto; ch = true; }
+      if (L.r === b.r && R.r !== b.r && (r.rating || 0) > 0) { m.rating = r.rating; m.ratingAuto = r.ratingAuto; ch = true; }
       const ne = Math.max(L.er.length, R.er.length);
       if (ne) {
         m.epRatings = Array.from({ length: ne }, (_, i) => {
           const lv = L.er[i] ?? null, rv = R.er[i] ?? null, bv = b.er[i] ?? null;
-          if (lv === bv && rv !== bv) { ch = true; return rv; }
+          if (lv === bv && rv !== bv && rv !== null) { ch = true; return rv; }   // nota apagada lá não apaga aqui
           return lv;
         });
       }

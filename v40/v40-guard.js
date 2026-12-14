@@ -174,8 +174,9 @@
   V40.guardRecover = async function (opts) {
     opts = opts || {};
     const srcs = [];
-    try { const all = await listSnaps(); for (const s of all) { try { const d = JSON.parse(s.raw); if (d && Array.isArray(d.items)) srcs.push({ at: s.at, kind: s.kind, src: s.src, items: d.items }); } catch (e) {} } } catch (e) {}
-    [STORAGE_KEY + '-pre-autosync-backup', STORAGE_KEY + '-snap-before-reorg-1129'].forEach(k => { try { const d = JSON.parse(localStorage.getItem(k) || 'null'); if (d && Array.isArray(d.items)) srcs.push({ at: d.savedAt || d.at || '', kind: 'backup', src: k, items: d.items }); } catch (e) {} });
+    try { const all = await listSnaps(); for (const s of all) { if (opts.since && String(s.at) < opts.since) continue; try { const d = JSON.parse(s.raw); if (d && Array.isArray(d.items)) srcs.push({ at: s.at, kind: s.kind, src: s.src, items: d.items }); } catch (e) {} } } catch (e) {}
+    (opts.since ? [STORAGE_KEY + '-pre-autosync-backup'] : [STORAGE_KEY + '-pre-autosync-backup', STORAGE_KEY + '-snap-before-reorg-1129']).forEach(k => { try { const d = JSON.parse(localStorage.getItem(k) || 'null'); if (d && Array.isArray(d.items) && !(opts.since && String(d.savedAt || d.at || '') < opts.since)) srcs.push({ at: d.savedAt || d.at || '', kind: 'backup', src: k, items: d.items }); } catch (e) {} });
+    try { const d = JSON.parse(localStorage.getItem('v40-snap-before-sync') || 'null'); if (d && Array.isArray(d.items) && d.items.some(x => x.key === 'k162') === (LIST !== 'oficial') && !(opts.since && String(d.at || '') < opts.since)) srcs.push({ at: d.at || '', kind: 'backup', src: 'antes de juntar com a nuvem', items: d.items }); } catch (e) {}
     const skip = (key, e) => { try { return typeof isSkippedEp === 'function' && isSkippedEp(key, e); } catch (er) { return false; } };
     const epSkipV = (() => { try { return V40.get('epSkip', {}) || {}; } catch (e) { return {}; } })();
     const skipV = (key, e) => Array.isArray(epSkipV[key]) && epSkipV[key].includes(e);
@@ -206,6 +207,26 @@
     V40.modal(`<h3>🛟 Progresso recuperado</h3><p class="v40-muted">Achei nas cópias de segurança deste aparelho e devolvi (só acrescentei, nada foi desmarcado):</p>${lines}${cause ? `<p class="v40-muted" style="font-size:.75rem;margin-top:8px;">Última perda registrada: ${V40.esc(cause)}</p>` : ''}`);
     return keys.length;
   };
+  // Doomsday (14/12/2026): episódios/notas do VisionQuest sumiram — recupera só das cópias dos
+  // últimos dias (a maratona começou bem antes, então nada de "visto" antigo volta) e acerta as datas
+  if (LIST !== 'oficial' && window.V40_MODE !== 'beta') setTimeout(async () => {
+    try {
+      if (localStorage.getItem('v40-recover-1214-' + LIST)) return;
+      localStorage.setItem('v40-recover-1214-' + LIST, '1');
+      // o que você me passou em 14/12/2026: eps 1–7 vistos (notas 7,7,7,7,6,6,7), ep 8 ainda não
+      const vq = items.find(i => i.key === 'k162');
+      if (vq) {
+        const R = [7, 7, 7, 7, 6, 6, 7];
+        vq.epDone = [true, true, true, true, true, true, true, false];
+        vq.epRatings = R.concat([null]);
+        delete vq.rating; delete vq.ratingAuto;
+        V40.saveSrc = 'notas do VisionQuest (14/12)'; try { save(); } finally { V40.saveSrc = null; }
+      }
+      await V40.guardRecover({ since: '2026-12-10' });
+      const fp = sortItems(items.filter(i => !i.done && !(typeof FIXED_DATES !== 'undefined' && FIXED_DATES[i.key])))[0];
+      if (vq && !vq.done && fp && fp.id === vq.id) { recomputeSchedule(vq.id, '2026-12-11'); save(); render(); }
+    } catch (e) {}
+  }, 4500);
   // só na Guerras Secretas (na Doomsday, coisas que estavam vistas viraram "pra rever" de propósito)
   if (LIST === 'oficial' && window.V40_MODE !== 'beta') setTimeout(() => { try { if (localStorage.getItem('v40-recover-1211-' + LIST)) return; localStorage.setItem('v40-recover-1211-' + LIST, '1'); V40.guardRecover(); } catch (e) {} }, 4500);
 })();
