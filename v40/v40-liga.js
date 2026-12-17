@@ -218,9 +218,10 @@
   // ⭐ times especiais: entram no campeonato numa data, mesmo sem o título estar marcado na lista
   // (ex.: Vingadores: Doomsday visto no cinema na estreia — na lista ele continua desmarcado
   // até chegar a vez dele na ordem). Se depois ele for marcado na lista, NÃO vira um time a mais.
-  const SPECIAL_TEAMS = [
-    { key: 'k165', name: 'Vingadores: Doomsday', from: '2026-12-17', tag: '🎟️ visto no cinema' }
-  ];
+  // 17/12/2026: o Doomsday NÃO entra mais sozinho no dia da estreia. Ele entra como qualquer filme:
+  // quando for marcado como visto (na lista Doomsday, hoje no cinema; na Guerras Secretas, quando
+  // você rever lá no fim da lista).
+  const SPECIAL_TEAMS = [];
   V40.LIGA_SPECIALS = SPECIAL_TEAMS;
   V40.teamBase = teamBase;
   V40.seasonSizesOf = seasonSizesOf;
@@ -238,6 +239,8 @@
     };
     V40.participants().forEach(p => p.items.forEach(it => {
       if (it.key === 'k172' || it.key === 'k174') return;   // marcador da maratona / vídeo-resumo: não são títulos
+      // na lista Doomsday o filme no cinema (17/12) é só o fechamento — os campeonatos de lá já acabaram
+      if (it.key === 'k165' && typeof FINALS_END !== 'undefined') return;
       const order = p.order;
       if (p.kind !== 'serie') {
         if (specialKeys.has(it.key)) return;   // já está no campeonato como time especial
@@ -2044,4 +2047,23 @@
       if (n) { V40.toast(`⚽ ${n} jogo${n > 1 ? 's' : ''} decidido${n > 1 ? 's' : ''} na mão ganhou${n > 1 ? 'ram' : ''} placar`); try { if (document.querySelector('#tabLiga.tab-visible')) V40.renderLiga(); } catch (e) {} }
     } catch (e) {}
   }, 3500);
+
+  // 17/12/2026: tira da Liga os jogos que o "Vingadores: Doomsday" (time especial) já tinha jogado
+  setTimeout(() => {
+    try {
+      if (V40.get('l4-nodoom-1217', false)) return;
+      V40.set('l4-nodoom-1217', true);
+      const st = l4();
+      const gone = Object.keys(st.res || {}).filter(k => k.split('§').includes('T:x:k165'));
+      if (!gone.length) return;
+      const G = new Set(gone);
+      gone.forEach(k => { delete st.res[k]; if (st.score) delete st.score[k]; try { V40.futForget('l4|' + k); } catch (e) {} });
+      st.log = (st.log || []).filter(k => !G.has(k));
+      if (st.lastSim && G.has(st.lastSim.k)) st.lastSim = null;
+      if (st.day && Array.isArray(st.day.keys)) st.day.keys = st.day.keys.filter(k => !G.has(k));
+      V40.set(L4_KEY, st);
+      V40.toast(`🎬 Vingadores: Doomsday saiu da Liga (${gone.length} jogo${gone.length > 1 ? 's' : ''} desfeito${gone.length > 1 ? 's' : ''}) — entra quando você marcar o filme`);
+      try { if (document.querySelector('#tabLiga.tab-visible')) V40.renderLiga(); } catch (e) {}
+    } catch (e) {}
+  }, 2500);
 })();
