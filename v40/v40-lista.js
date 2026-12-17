@@ -374,6 +374,40 @@
       }
     } catch (e) {}
   }, 1200);
+  // 🍿 17/12/2026: "Iniciar Maratona Doomsday" (k172, Guerras Secretas) ganha sozinha, ao ser marcada,
+  // a MÉDIA das notas de todos os itens da lista Doomsday — e acompanha se essas notas mudarem
+  // (até você mexer na nota dela na mão).
+  function doomAvg() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(DOOM) || 'null'); } catch (e) {}
+    if (!d || !Array.isArray(d.items)) return null;
+    const vals = [];
+    d.items.forEach(x => {
+      if (typeof x.rating === 'number' && x.rating > 0) { vals.push(x.rating + (x.rating >= 10 && typeof x.plus === 'number' ? x.plus : 0)); return; }
+      const er = Array.isArray(x.epRatings) ? x.epRatings.filter(v => typeof v === 'number') : [];
+      if (er.length) vals.push(er.reduce((a, b) => a + b, 0) / er.length);
+    });
+    if (!vals.length) return null;
+    return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length * 10) / 10;
+  }
+  V40.doomAvg = doomAvg;
+  let doomBusy = false;
+  function doomRate() {
+    if (doomBusy || STORAGE_KEY !== MAIN) return;
+    const it = items.find(i => i.key === 'k172');
+    if (!it || !it.done) return;
+    const manual = typeof it.rating === 'number' && it.rating > 0 && it.rating !== it.doomAvgVal;
+    if (manual) { if (it.doomAvgVal != null) delete it.doomAvgVal; return; }
+    const a = doomAvg();
+    if (a == null || it.rating === a) return;
+    it.rating = a; it.doomAvgVal = a;
+    doomBusy = true;
+    try { save(); render(); V40.toast(`🍿 Maratona Doomsday: nota ${a} (média da lista Doomsday)`); } finally { doomBusy = false; }
+  }
+  const saveD = window.save;
+  window.save = function () { const r = saveD.apply(this, arguments); try { if (!doomBusy) setTimeout(doomRate, 0); } catch (e) {} return r; };
+  window.addEventListener('storage', ev => { if (ev.key === DOOM) setTimeout(doomRate, 300); });
+  setTimeout(doomRate, 2000);
   V40.openLinkLists = function () {
     const ok = otherKey();
     const n = ok ? propagate(true) : 0;
