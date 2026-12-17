@@ -2472,8 +2472,9 @@ function buildItemRow(it) {
 
       if (kindSimple === 'serie') {
         const eps = extractEpsCount(it.text) || 1;
-        const epDone = it.epDone || [];
-        const doneCount = epDone.filter(Boolean).length;
+        // visto = todos os episódios vistos (17/12/2026: item marcado mostrava 0%)
+        const epDone = it.done ? new Array(eps).fill(true) : (it.epDone || []);
+        const doneCount = Math.min(eps, epDone.filter(Boolean).length);
         const pct = Math.round(100 * doneCount / eps);
         const pctEl = document.createElement('div');
         pctEl.className = 'series-pct-line';
@@ -3375,7 +3376,7 @@ function renderMarathon(pending) {
     it.done = true;
     it.completedAt = todayIso();
     markDoneToday();
-    const eps = extractEpsCount(it.text);
+    const eps = extractEpsCount(it.text) || (simpleKind(it) === 'serie' ? 1 : 0);   // episódio avulso (ex.: What If T2E4) conta como 1
     if (eps) it.epDone = new Array(eps).fill(true);
     delete it.watchStart; delete it.watchEnd; delete it.watchKind; delete it.epDates;
     maybeAutoCollapsePhase(it.phase);
@@ -3654,6 +3655,12 @@ function adjustRating(id, delta) {
   if (delta < 0 && pl > 0) { const np = Math.round((pl - 0.1) * 10) / 10; if (np > 0) it.plus = np; else delete it.plus; save(); render(); return; }
   it.rating = Math.round(Math.max(0, Math.min(10, current + delta)) * 10) / 10;
   if (it.rating !== 10) delete it.plus;
+  // 17/12/2026: deu nota em algo que ainda não está marcado → pergunta se já marca como visto
+  if (!it.done && current === 0 && it.rating > 0 && confirm(`Marcar "${(it.text || '').replace(/^[^\wÀ-ÿ]+/, '').slice(0, 50)}" como visto também?`)) {
+    save();
+    toggleDone(it.id, document.querySelector(`[data-id="${it.id}"] .check`) || null);
+    return;
+  }
   save();
   render();
 }
@@ -3711,7 +3718,7 @@ function toggleDone(id, el) {
   if (goingDone) {
     markDoneToday();
     it.completedAt = todayIso();
-    const eps = extractEpsCount(it.text);
+    const eps = extractEpsCount(it.text) || (simpleKind(it) === 'serie' ? 1 : 0);   // episódio avulso (ex.: What If T2E4) conta como 1
     if (eps) it.epDone = new Array(eps).fill(true);
     delete it.watchStart; delete it.watchEnd; delete it.watchKind; delete it.epDates;
     maybeAutoCollapsePhase(it.phase);
@@ -4088,7 +4095,7 @@ document.getElementById('btnMultiSelect').addEventListener('click', (e) => {
         if (!it) return;
         it.done = true;
         it.completedAt = todayIso();
-        const eps = extractEpsCount(it.text);
+        const eps = extractEpsCount(it.text) || (simpleKind(it) === 'serie' ? 1 : 0);   // episódio avulso (ex.: What If T2E4) conta como 1
         if (eps) it.epDone = new Array(eps).fill(true);
         delete it.watchStart; delete it.watchEnd; delete it.watchKind; delete it.epDates;
       });

@@ -408,6 +408,16 @@
   window.save = function () { const r = saveD.apply(this, arguments); try { if (!doomBusy) setTimeout(doomRate, 0); } catch (e) {} return r; };
   window.addEventListener('storage', ev => { if (ev.key === DOOM) setTimeout(doomRate, 300); });
   setTimeout(doomRate, 2000);
+  // 17/12/2026: episódio avulso (ex.: "What If…? T2E4") marcado como visto ficava com 0/1 eps
+  setTimeout(() => {
+    try {
+      if (V40.get('fix-ep1-1217', false)) return;
+      V40.set('fix-ep1-1217', true);
+      let n = 0;
+      items.forEach(it => { if (it.done && simpleKind(it) === 'serie' && !extractEpsCount(it.text) && !(Array.isArray(it.epDone) && it.epDone[0])) { it.epDone = [true]; n++; } });
+      if (n) { save(); render(); }
+    } catch (e) {}
+  }, 1800);
   V40.openLinkLists = function () {
     const ok = otherKey();
     const n = ok ? propagate(true) : 0;
