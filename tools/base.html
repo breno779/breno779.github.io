@@ -1947,6 +1947,19 @@ function enforceTrioAnchor() {
   if (!reorg || onPause) {
     try { if (!localStorage.getItem(STORAGE_KEY + '-snap-before-reorg-1129')) localStorage.setItem(STORAGE_KEY + '-snap-before-reorg-1129', JSON.stringify({ at: new Date().toISOString(), items, trash })); } catch(e) {}
   }
+  // 17/12/2026: I Am Groot T1 e T2 viram 1 dia cada (ONE_DAY_KEYS) — recalcula 1x a partir do próximo
+  let groot1217 = false;
+  try { groot1217 = localStorage.getItem('ucm-groot-1217') === '1'; } catch(e) {}
+  if (!groot1217 && reorg && !onPause && !(usm && !usm.done)) {
+    try { localStorage.setItem('ucm-groot-1217', '1'); } catch(e) {}
+    const pend = sortItems(items.filter(i => !i.done && !FIXED_DATES[i.key]));
+    if (pend.length) {
+      const t = fmtDateISO(new Date());
+      const st = pend[0].watchStart && pend[0].watchStart > t ? pend[0].watchStart : t;
+      recomputeSchedule(pend[0].id, st);
+      return true;
+    }
+  }
   if ((!reorg || onPause) && !(usm && !usm.done)) {
     const pend = sortItems(items.filter(i => !i.done && !FIXED_DATES[i.key]));
     if (pend.length) {
@@ -4846,9 +4859,14 @@ function fmtDateISO(d) {
 // Recalcula as datas de tudo que ainda não foi assistido, a partir de amanhã,
 // preservando o ritmo original (filmes 1/dia, séries ~2,2 eps/dia, jogos 11 dias,
 // janeiro/2027 mais devagar, one-shots/what-if avulsos agrupados com o próximo item).
+const ONE_DAY_KEYS = ['k70', 'k71'];
+// não começa antes destes dias (pedido em 17/12/2026: Groot T1 em 29/12, T2 em 30/12)
+const NOT_BEFORE = { k70: '2026-12-29', k71: '2026-12-30' };
 function scheduleKind(it) {
   // 📝 "vou ver resumo" (pedido em 09/12/2026): o título pendente vira 1 sessão só, como um filme
   if (it.resumo && !it.done) return 'filme';
+  // séries curtinhas vistas inteiras num dia só (pedido em 17/12/2026: I Am Groot T1 e T2, ~5 min/ep)
+  if (ONE_DAY_KEYS.includes(it.key) && !it.done) return 'filme';
   if (it.text.includes('🎮')) return 'jogo';
   if (it.text.includes('🎨')) return 'anim';
   if (it.text.includes('📺')) return 'live';
@@ -5109,6 +5127,7 @@ function recomputeSchedule(anchorItemId, forceStartDate) {
   for (let idx = startIdx; idx < pending.length; idx++) {
     const it = pending[idx];
     if (it._skip) { delete it._skip; continue; }
+    if (NOT_BEFORE[it.key] && !it.done && fmtDateISO(current) < NOT_BEFORE[it.key]) current = new Date(NOT_BEFORE[it.key] + 'T12:00:00');
 
     // marco com data fixa no calendário: mantém a data e não consome nem empurra o cronograma
     const fixedDates = FIXED_DATES[it.key];
@@ -5184,7 +5203,7 @@ function recomputeSchedule(anchorItemId, forceStartDate) {
       let d0 = new Date(current);
       while (isPauseDay(d0)) d0.setDate(d0.getDate() + 1);
       it.watchStart = fmtDateISO(d0); it.watchEnd = fmtDateISO(d0); it.watchKind = kind;
-      if (it.resumo) delete it.epDates;
+      if (it.resumo || ONE_DAY_KEYS.includes(it.key)) delete it.epDates;
       current = new Date(d0); current.setDate(current.getDate() + 1);
     } else {
       const normalRate = kind === 'anim' ? RATE_ANIM : RATE_LIVE;
