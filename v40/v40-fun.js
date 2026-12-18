@@ -71,16 +71,16 @@
       test: (d, t, list) => { const l = list.filter(x => x.phase === ph); return l.length > 0 && l.every(x => x.done); }
     }));
     ACHIEVEMENTS.push({ cat: '🥇 Liga (v40)', id: 'v40-ko', icon: '👑', name: 'O verdadeiro 10', hint: 'terminar uma edição da Copa do Infinito', test: () => { const k = V40.get('knockout', null); return !!(k && k.champion) || V40.get('liga-campeoes', []).length > 0 || V40.get('liga4-campeoes', []).length > 0; } });
-    // v40.5 — troféus da Liga do Multiverso e da Copa do Infinito
+    // v40.5 — troféus da Liga do Infinito e da Copa do Infinito
     const l4log = () => { const st = V40.get('liga4', null); return st && st.log ? st.log.filter(k => st.res && st.res[k]) : []; };
-    [[1, '⚽', 'Pontapé inicial', 'jogar a 1ª partida da Liga do Multiverso'], [100, '🥅', '100 jogos', 'disputar 100 jogos na Liga'], [500, '🏟️', '500 jogos', 'disputar 500 jogos na Liga'], [1000, '🌍', '1.000 jogos', 'disputar 1.000 jogos na Liga']].forEach(([n, ic, nm, h]) => ACHIEVEMENTS.push({
+    [[1, '⚽', 'Pontapé inicial', 'jogar a 1ª partida da Liga do Infinito'], [100, '🥅', '100 jogos', 'disputar 100 jogos na Liga'], [500, '🏟️', '500 jogos', 'disputar 500 jogos na Liga'], [1000, '🌍', '1.000 jogos', 'disputar 1.000 jogos na Liga']].forEach(([n, ic, nm, h]) => ACHIEVEMENTS.push({
       cat: '🥇 Liga (v40.5)', id: 'v405-games' + n, icon: ic, name: nm, hint: h, test: () => l4log().length >= n
     }));
     ACHIEVEMENTS.push({ cat: '🥇 Liga (v40.5)', id: 'v405-classico', icon: '⚡', name: 'Primeiro clássico', hint: 'jogar um clássico (mesma franquia ou série)', test: () => V40.ligaStats && V40.ligaStats().classics > 0 });
     ACHIEVEMENTS.push({ cat: '🥇 Liga (v40.5)', id: 'v405-rodada', icon: '📅', name: 'Rodada completa', hint: 'jogar a rodada inteira de um dia', test: () => (V40.get('liga4-rodadas-cheias', 0) || 0) >= 1 });
     ACHIEVEMENTS.push({ cat: '🥇 Liga (v40.5)', id: 'v405-rodada30', icon: '🗓️', name: '30 rodadas', hint: 'completar 30 rodadas do dia', test: () => (V40.get('liga4-rodadas-cheias', 0) || 0) >= 30 });
     ACHIEVEMENTS.push({ cat: '🥇 Liga (v40.5)', id: 'v405-invicto', icon: '🛡️', name: 'Invicto', hint: 'um time com 10+ jogos e nenhuma derrota', test: () => V40.ligaStandings && V40.ligaStandings().some(t => t.J >= 10 && t.D === 0) });
-    ACHIEVEMENTS.push({ cat: '🥇 Liga (v40.5)', id: 'v405-liga-fim', icon: '🏆', name: 'Campeonato completo', hint: 'disputar todos os jogos da Liga do Multiverso', test: () => { if (!V40.ligaProgress) return false; const p = V40.ligaProgress(); return p.total > 0 && p.played >= p.total; } });
+    ACHIEVEMENTS.push({ cat: '🥇 Liga (v40.5)', id: 'v405-liga-fim', icon: '🏆', name: 'Campeonato completo', hint: 'disputar todos os jogos da Liga do Infinito', test: () => { if (!V40.ligaProgress) return false; const p = V40.ligaProgress(); return p.total > 0 && p.played >= p.total; } });
     ACHIEVEMENTS.push({ cat: '🥇 Liga (v40.5)', id: 'v405-manopla3', icon: '🧤', name: 'Três Manoplas', hint: 'terminar 3 edições da Copa do Infinito', test: () => V40.get('liga4-campeoes', []).length >= 3 });
     ACHIEVEMENTS.push({ cat: '🥇 Liga (v40.5)', id: 'v405-zebra', icon: '🦓', name: 'Zebra campeã', hint: 'a Copa do Infinito ganha por um time da metade de baixo dos classificados', test: () => {
       const ed = V40.get('liga4-liberta', null);
@@ -358,7 +358,7 @@
           const need = d.minLeft != null ? d.minLeft : d.left, goal = d.min || d.size;
           html += `<button class="v40-liga-home ${need ? '' : 'ok'}" id="v40HomeLiga">
             <span class="ic">⚽</span>
-            <span class="mid"><b>${fin ? 'Liga do Multiverso completa!' : need ? 'Rodada do dia da Liga' : 'Rodada do dia completa ✓'}</b>
+            <span class="mid"><b>${fin ? 'Liga do Infinito completa!' : need ? 'Rodada do dia da Liga' : 'Rodada do dia completa ✓'}</b>
               <span class="v40-xpbar"><span style="width:${fin ? 100 : Math.min(100, 100 * d.done / goal)}%"></span></span>
               <small>${fin ? 'Hora da ♾️ Copa do Infinito' : `${d.done}/${goal} jogos hoje${d.flex && !need && d.left ? ` · dá pra jogar mais ${d.left}` : ''} · ${prog.played}/${prog.total} no campeonato`}</small></span>
             <span class="st">${fin ? '♾️' : d.left ? '›' : '✅'}</span>

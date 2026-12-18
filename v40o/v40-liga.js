@@ -656,7 +656,7 @@
   // 🎯 ritmo pra Liga acabar junto com a lista: a Liga até 2 dias antes do fim da lista e a
   // Copa do Infinito nos 2 últimos dias (dia 1: grupos/1ª fase · dia 2: mata-mata até a final). Conta os times que ainda vão entrar (tudo lançado até lá).
   // 🗓 calendário das finais (última semana da lista), marcado a pedido em 14/11/2026:
-  //  Liga do Multiverso até D-4 · Copa dos Campeões D-3 · Copa do Infinito D-2 e D-1 · 🌀 Super Mundial no último dia
+  //  Liga do Infinito até D-4 · Copa dos Campeões D-3 · Copa do Infinito D-2 e D-1 · 🌀 Super Mundial no último dia
   // fim dos campeonatos: o fim da lista — na lista Doomsday os campeonatos podem ir até a véspera
   // do filme (FINALS_END = 16/12), mesmo a maratona acabando antes (14/12, pedido em 11/12/2026)
   V40.champEnd = function () {
@@ -674,10 +674,10 @@
     if (!f) return '';
     const row = (id, d, txt) => `<div class="v40-row" style="${hl === id ? 'font-weight:800;color:var(--gold,#e8b84a);' : ''}"><span style="width:6.2em;font-family:'JetBrains Mono',monospace;">${V40.fmtBR(d, true)}</span><span style="flex:1">${txt}</span></div>`;
     return `<details class="v40-help"><summary>🗓 Calendário das finais</summary>
-      ${row('liga', f.liga, '🏅 Último dia da Liga do Multiverso')}
+      ${row('liga', f.liga, '🏅 Último dia da Liga do Infinito')}
       ${row('camp', f.camp, '🏆 Copa dos Campeões (episódios)')}
-      ${row('inf', f.inf1, V40.ligaMainList ? '♾️ Copa do Infinito, 🏟️ Liga do Infinito, 🌐 Copa Nexus e 💀 Liga dos Piores — dia 1' : '♾️ Copa do Infinito — dia 1')}
-      ${row('inf', f.inf2, V40.ligaMainList ? '♾️ Copa do Infinito, 🏟️ Liga do Infinito e 🌐 Copa Nexus até a final · 🔁 Recopa' : '♾️ Copa do Infinito — dia 2 (até a final)')}
+      ${row('inf', f.inf1, V40.ligaMainList ? '♾️ Copa do Infinito, 🌐 Copa Nexus e 💀 Liga dos Piores — dia 1' : '♾️ Copa do Infinito — dia 1')}
+      ${row('inf', f.inf2, V40.ligaMainList ? '♾️ Copa do Infinito e 🌐 Copa Nexus até a final · 🔁 Recopa' : '♾️ Copa do Infinito — dia 2 (até a final)')}
       ${row('mundial', f.mundial, '🌀 Super Mundial do Multiverso da Loucura (último dia da lista)')}
       <p class="v40-muted" style="margin:6px 0 0;">As datas acompanham o fim da lista: se a lista andar, o calendário anda junto.</p></details>`;
   };
@@ -1043,7 +1043,7 @@
     const kingRows = Object.values(kings).filter(k => k.list.length >= 2).sort((p, q) => p.list[0].pos - q.list[0].pos);
     const champs = V40.get('liga4-campeoes', []);
     return `
-      <div class="stat-card"><h4>📊 Números da Liga do Multiverso</h4>
+      <div class="stat-card"><h4>📊 Números da Liga do Infinito</h4>
         <div class="v40-nums">
           ${card('🔥', 'Maior sequência de vitórias', S.winStreak, r => r.bw + ' seguidas')}
           ${card('🛡️', 'Maior invencibilidade', S.unbeaten, r => r.bu + ' jogos sem perder')}
@@ -1076,8 +1076,9 @@
   // 8/16/32, os melhores colocados passam direto da 1ª fase (como bye).
   const LIB_KEY = 'liga4-liberta';
   // 18/12/2026 (pedido): na Guerras Secretas a Copa do Infinito vai até 64 (a Libertadores do Multiverso)
-  // 18/12/2026: a Copa do Infinito continua com até 32; os 64 primeiros jogam a ♾️ Liga do Infinito (v40-fimlista.js)
-  const LIB_MAX = () => 32;
+  // 18/12/2026 (pedido): na Guerras Secretas a Copa do Infinito (a "Libertadores") vai até 64; a tabela de pontos corridos
+  // passou a se chamar Liga do Infinito (antes: Liga do Multiverso)
+  const LIB_MAX = () => (V40.ligaMainList ? 64 : 32);
   V40.libSlots = n => Math.max(0, Math.min(LIB_MAX(), n <= 51 ? Math.min(8, n) : 8 + (n - 51)));
   const GROUP_NAMES = 'ABCDEFGHIJKLMNOP';
   const GROUP_PAIRS = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]];
@@ -1198,7 +1199,7 @@
     let lib = [];
     if (ed) { try { const S = libSolve(ed); lib = S.games.filter(m => m.played && m.a && m.b).map(m => ({ id: 'lib|' + m.key, A: by[m.a], B: by[m.b], sc: (ed.score || {})[m.key], r: m.w === m.a ? 'a' : m.w === m.b ? 'b' : 'd' })); } catch (e) {} }
     return [
-      { key: 'liga', order: 1, title: '🏅 Liga do Multiverso', started: lg.length > 0, games: lg },
+      { key: 'liga', order: 1, title: '🏅 Liga do Infinito', started: lg.length > 0, games: lg },
       { key: 'lib', order: 2, title: `♾️ Copa do Infinito${ed ? ` · edição ${ed.n}` : ''}`, started: !!ed, games: lib },
     ];
   });
@@ -1217,7 +1218,7 @@
         <li>⚡ Clássico: jogo entre títulos da mesma franquia ou temporadas da mesma série.</li>
         <li>Vagas na Copa do Infinito: 8 com até 51 times; cada time novo abre mais 1 vaga, até ${LIB_MAX()}.</li>
         <li>Com ${LIB_MAX() === 64 ? '64 vagas: fase de grupos (16 grupos de 4, pode empatar) e os 2 primeiros de cada grupo vão pros 16-avos. O 1º e o 2º da Liga ficam em lados opostos da chave: só se cruzam na final' : '32 vagas: fase de grupos (8 grupos de 4, pode empatar) e os 2 primeiros de cada grupo vão pras oitavas'}. Com menos: mata-mata direto, e os melhores colocados passam direto da 1ª fase quando a chave não fecha.</li>
-        ${V40.ligaMainList ? '<li>Fim da lista: a Copa do Infinito continua (até 32) e, além dela, do 1º ao 64º → 🏟️ Liga do Infinito · do 65º até o 13º de baixo → 🌐 Copa Nexus · os 12 últimos → 💀 Liga dos Piores. Campeões da Liga do Infinito e da Copa Nexus se enfrentam na 🔁 Recopa (o vencedor é o cabeça de chave nº 1 do Super Mundial).</li>' : ''}
+        ${V40.ligaMainList ? '<li>Fim da lista: do 1º ao 64º → ♾️ Copa do Infinito · do 65º até o 13º de baixo → 🌐 Copa Nexus · os 12 últimos → 💀 Liga dos Piores. Campeões da Copa do Infinito e da Copa Nexus se enfrentam na 🔁 Recopa (o vencedor é o cabeça de chave nº 1 do Super Mundial).</li>' : ''}
         <li>No mata-mata não tem empate: na simulação, empate vai pra prorrogação e pênaltis.</li>
       </ol></details>`;
     if (!ed) {
@@ -1372,7 +1373,7 @@
       st.extra = { pids: tie.map(t => t.pid), w: b.dataset.l4extra, at: new Date().toISOString() };
       V40.set(L4_KEY, st);
       V40.confetti(true); V40.sound('trophy');
-      V40.toast('🏆 Campeão da Liga do Multiverso decidido no jogo extra!');
+      V40.toast('🏆 Campeão da Liga do Infinito decidido no jogo extra!');
       V40.renderLiga();
     }));
     // ⚽ simula: escala os personagens de cada time e joga
@@ -1507,7 +1508,7 @@
     else if (V40.ligaTab === 'recap') body = recapHtml(teams, table, prog);
     else body = historyHtml(heroRows, hist);
     el.innerHTML = `
-      <h2 class="v40-page-title">🥇 Liga do Multiverso</h2>
+      <h2 class="v40-page-title">🥇 Liga do Infinito</h2>
       <p class="v40-muted" style="margin-top:-6px;">Rodada <b>${prog.rodada}</b> · ${prog.n} times · ${prog.played}/${prog.total} jogos · vitória 3, empate 1, derrota 0</p>
       ${(() => {
         // v40.8.36: abas compactadas em 5 grupos; o grupo aberto mostra as dele embaixo
@@ -1945,7 +1946,7 @@
     ctx.fillStyle = '#efe4c8';
     ctx.font = 'bold 76px Bangers, Impact, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('LIGA DO MULTIVERSO 🥇', W / 2, 120);
+    ctx.fillText('LIGA DO INFINITO 🥇', W / 2, 120);
     ctx.font = '600 34px "Baloo 2", sans-serif';
     ctx.fillStyle = '#d9a441';
     ctx.fillText(`Rodada ${V40.ligaProgress().rodada} · ${V40.fmtBR(V40.today(), true)}`, W / 2, 175);
@@ -1999,7 +2000,7 @@
       const file = new File([blob], 'liga-ucm.png', { type: 'image/png' });
       try {
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: 'Liga do Multiverso' });
+          await navigator.share({ files: [file], title: 'Liga do Infinito' });
           return;
         }
       } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -2234,7 +2235,7 @@
         ${T.poster ? `<img src="${T.poster}" alt="" style="width:62px;border-radius:8px;" onerror="this.remove()">` : `<span style="font-size:2rem">${T.icon}</span>`}
         <div><h3 style="margin:0;">${V40.esc(T.name)}</h3><small class="v40-muted">${kind}</small>${tit.length ? `<div style="margin-top:4px;">${tit.map(x => `<span class="v40-tag">${x}</span>`).join(' ')}</div>` : ''}</div></div>
       ${!inLiga ? `<p class="v40-muted">⏳ Ainda não entrou na Liga — entra quando você concluir ${T.kind === 'serie' ? 'a temporada' : 'o filme'}.</p>` : ''}
-      ${row ? `<h4 style="margin:6px 0 4px;">🏅 Liga do Multiverso</h4>
+      ${row ? `<h4 style="margin:6px 0 4px;">🏅 Liga do Infinito</h4>
       <div style="display:flex;gap:6px;margin-bottom:6px;">${box(row.J ? row.pos + 'º' : '—', 'de ' + nT)}${box(row.P, 'pontos')}${box(row.J, 'jogos')}${box(apr + '%', 'aproveit.')}</div>
       <div style="display:flex;gap:6px;margin-bottom:6px;">${box(row.V, 'vitórias')}${box(row.E, 'empates')}${box(row.D, 'derrotas')}${box(`${row.GP}:${row.GC}`, 'gols (SG ' + (row.SG > 0 ? '+' : '') + row.SG + ')')}</div>
       ${games.length ? `<div class="v40-row"><span style="flex:1">📈 Últimos 5</span><span class="v40-form">${form}</span></div>` : ''}
@@ -2335,7 +2336,7 @@
       const t = (mu.teams || []).find(x => x.pid === mu.champion) || by[mu.champion] || {};
       tro.push({ big: true, cup: '🏆', comp: typeof FINALS_END !== 'undefined' ? 'Super Mundial · melhor filme/série da lista Doomsday' : 'Super Mundial do Multiverso da Loucura', who: t.name || mu.champion, icon: t.icon || '' });
     }
-    if (prog.total && prog.played >= prog.total && table[0]) tro.push({ cup: '🥇', comp: 'Liga do Multiverso', who: table[0].name, icon: table[0].icon, sub: `${table[0].P} pts · vice: ${table[1] ? table[1].name : '—'}` });
+    if (prog.total && prog.played >= prog.total && table[0]) tro.push({ cup: '🥇', comp: 'Liga do Infinito', who: table[0].name, icon: table[0].icon, sub: `${table[0].P} pts · vice: ${table[1] ? table[1].name : '—'}` });
     const lib = V40.get(LIB_KEY, null);
     let libS = null;
     if (lib) { try { libS = libSolve(lib); } catch (e) {} }

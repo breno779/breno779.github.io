@@ -3,7 +3,7 @@
  *  A nota vira a "força" do time: quanto maior a diferença, maior a chance de vencer — mas sem
  *  garantia (zebra existe). Placar sorteado com distribuição de Poisson (como gols de verdade),
  *  minutos dos gols, prorrogação e pênaltis no mata-mata.
- *  Usado pela Liga do Multiverso, Copa do Infinito, Liga dos Episódios e Copa dos Campeões.
+ *  Usado pela Liga do Infinito, Copa do Infinito, Liga dos Episódios e Copa dos Campeões.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -602,7 +602,7 @@
     return V40.futWatchBtn(s, A, B, true);
   };
 
-  // de onde vem o elenco de um time da Liga do Multiverso
+  // de onde vem o elenco de um time da Liga do Infinito
   V40.teamCastDesc = function (t) {
     if (!t || !t.items || !t.items[0]) return null;
     const it = t.items[0];
@@ -612,7 +612,7 @@
     if (c && c.type === 'ep' && c.x && c.x.s && c.x.e) return { type: 'ep', it, s: +c.x.s, n: +c.x.e };
     return { type: 'movie', it };
   };
-  // força de um time da Liga do Multiverso: média das notas (episódios da temporada, ou nota do filme)
+  // força de um time da Liga do Infinito: média das notas (episódios da temporada, ou nota do filme)
   V40.teamStrength = function (t) {
     if (!t || !t.units) return null;
     const vals = [];

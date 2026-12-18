@@ -1,7 +1,7 @@
 /* =====================================================================
  * UCM Watchlist — v40.8.8 — 🌀 Super Mundial do Multiverso da Loucura
  *  Reúne os campeões de todas as competições:
- *   🏅 campeão da Liga do Multiverso · ♾️ campeão da Copa do Infinito ·
+ *   🏅 campeão da Liga do Infinito · ♾️ campeão da Copa do Infinito ·
  *   🏆 campeão da Copa dos Campeões (o melhor episódio)
  *  + 1 convidado (o melhor colocado da Liga que ainda não está no Mundial) → 4 times.
  *  Semifinais e final em jogo único (empate: prorrogação e pênaltis), simulado no futebol.
@@ -16,20 +16,20 @@
     const teams = V40.ligaTeams ? V40.ligaTeams() : [];
     const by = {}; teams.forEach(t => { by[t.pid] = t; });
     const out = [];
-    // 🏅 Liga do Multiverso: só quando todos os jogos acabaram
+    // 🏅 Liga do Infinito: só quando todos os jogos acabaram
     let table = [], ligaDone = false;
     try {
       const prog = V40.ligaProgress(teams);
       table = V40.ligaStandings(teams);
       ligaDone = prog.total > 0 && prog.played >= prog.total;
     } catch (e) {}
-    out.push({ id: 'liga', label: '🏅 Campeão da Liga do Multiverso', team: ligaDone && table[0] ? table[0] : null });
+    out.push({ id: 'liga', label: '🏅 Campeão da Liga do Infinito', team: ligaDone && table[0] ? table[0] : null });
     // ♾️ Copa do Infinito
     const lib = V40.get('liga4-liberta', null);
     out.push({ id: 'copa', label: '♾️ Campeão da Copa do Infinito', team: lib && lib.champion && by[lib.champion] ? by[lib.champion] : null });
     // 🏆 Copa dos Campeões (episódios)
     const ec = V40.get('eps-copa', null);
-    // o episódio campeão não joga sozinho: quem entra é a TEMPORADA dele (time da Liga do Multiverso)
+    // o episódio campeão não joga sozinho: quem entra é a TEMPORADA dele (time da Liga do Infinito)
     let epT = null, epName = null;
     if (ec && ec.champion) {
       const info = (ec.info || []).find(c => c.pid === ec.champion);
@@ -99,8 +99,8 @@
     const ed = V40.get(KEY, null);
     const ready = sl.filter(s => s.team && !s.dup).length >= 4;
     const rules = `<details class="v40-help"><summary>📜 Regulamento</summary><ol style="margin:6px 0 0 18px;padding:0;font-size:0.8rem;">
-      <li>Jogam os campeões de todas as competições: Liga do Multiverso, Copa do Infinito e a <b>temporada</b> do melhor episódio (campeão da Copa dos Campeões). Episódio sozinho não joga: quem representa é a temporada dele.</li>
-      <li>A 4ª vaga é de um convidado: o melhor colocado da Liga do Multiverso que ainda não está no Mundial (se um time ocupa duas vagas, entra mais um convidado).</li>
+      <li>Jogam os campeões de todas as competições: Liga do Infinito, Copa do Infinito e a <b>temporada</b> do melhor episódio (campeão da Copa dos Campeões). Episódio sozinho não joga: quem representa é a temporada dele.</li>
+      <li>A 4ª vaga é de um convidado: o melhor colocado da Liga do Infinito que ainda não está no Mundial (se um time ocupa duas vagas, entra mais um convidado).</li>
       <li>Semifinais (1º × 4º e 2º × 3º, na ordem das vagas) e Grande Final, em jogo único. Empate: prorrogação e pênaltis.</li>
       <li>Simulação de futebol: a nota é a força de cada time e os personagens são os jogadores.</li>
       <li>Marcado pro último dia da lista (e precisa que as 3 competições tenham campeão).</li></ol></details>`;
@@ -218,7 +218,7 @@
     let table = [], ligaDone = false;
     try { const prog = V40.ligaProgress(teams); table = V40.ligaStandings(teams); ligaDone = prog.total > 0 && prog.played >= prog.total; } catch (e) {}
     const out = [];
-    out.push({ label: '🏅 Liga do Multiverso', team: ligaDone && table[0] ? by[table[0].pid] : null, wait: !ligaDone });
+    out.push({ label: '🏅 Liga do Infinito', team: ligaDone && table[0] ? by[table[0].pid] : null, wait: !ligaDone });
     const lib = V40.get('liga4-liberta', null);
     out.push({ label: '♾️ Copa do Infinito', team: lib && lib.champion ? by[lib.champion] || null : null, wait: !(lib && lib.champion) });
     const ec = V40.get('eps-copa', null);
@@ -375,7 +375,7 @@
       const can = P.S.ligaDone && P.chosen.length >= N14;
       return `<div class="stat-card"><h4>🌀 Super Mundial — 14 times</h4><p class="v40-muted" style="margin:0 0 6px;">Pra saber qual é o melhor filme ou série da lista Doomsday.</p>${rules}</div>
         <div class="stat-card"><h4>🎫 Vagas (${P.base.length}/14 definidas)</h4>${rows}${viceRow}${hostRow}${extraSubs.length ? `<div class="v40-row"><span style="flex:1">🔁 Outros substitutos (${extraSubs.length})<br><small>${extraSubs.map(c => `${c.t.icon || ''} ${V40.esc(c.t.name)}`).join(' · ')}</small></span></div>` : ''}
-        ${!P.S.ligaDone ? '<p class="v40-muted">⏳ A Liga do Multiverso precisa terminar (faltam jogos do Vingadores: Doomsday).</p>' : ''}
+        ${!P.S.ligaDone ? '<p class="v40-muted">⏳ A Liga do Infinito precisa terminar (faltam jogos do Vingadores: Doomsday).</p>' : ''}
         ${pend ? `<p class="v40-muted">⏳ ${pend} competição(ões) ainda sem campeão. Simule todas antes de começar (se começar antes, essas vagas vão pra substitutos).</p>` : ''}
         <button class="v40-primary" id="v40Mun14Start" style="margin-top:10px;width:100%;" ${can ? '' : 'disabled'}>🌀 Começar o Super Mundial (14 times)</button></div>`;
     }
