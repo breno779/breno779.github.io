@@ -9,6 +9,51 @@
   'use strict';
   const V40 = window.V40 = window.V40 || {};
 
+  // ---------- 💾 espaço cheio (18/12/2026) ----------
+  // O aparelho tem ~5 MB pra todas as listas juntas. Quando enche, salvar falhava calado (a Liga
+  // "não simulava"). Agora: se não couber, os backups grandes vão pro arquivo do navegador
+  // (IndexedDB, sem esse limite), saem daqui e a gravação é feita de novo.
+  const ARCH_DB = 'v40-archive';
+  function archPut(obj) {
+    try {
+      const r = indexedDB.open(ARCH_DB, 1);
+      r.onupgradeneeded = () => { try { r.result.createObjectStore('kv'); } catch (e) {} };
+      r.onsuccess = () => { try { const tx = r.result.transaction('kv', 'readwrite'); const os = tx.objectStore('kv'); Object.keys(obj).forEach(k => os.put({ v: obj[k], at: Date.now() }, k)); } catch (e) {} };
+    } catch (e) {}
+  }
+  V40.archiveGet = function (k) {
+    return new Promise(res => { try { const r = indexedDB.open(ARCH_DB, 1); r.onupgradeneeded = () => { try { r.result.createObjectStore('kv'); } catch (e) {} }; r.onsuccess = () => { try { const g = r.result.transaction('kv').objectStore('kv').get(k); g.onsuccess = () => res(g.result ? g.result.v : null); g.onerror = () => res(null); } catch (e) { res(null); } }; r.onerror = () => res(null); } catch (e) { res(null); } });
+  };
+  const rawSet = Storage.prototype.setItem;
+  const BIG_JUNK = k => /backup|snap-before|pre-autosync/i.test(k) && !/cloud-backup-day/.test(k);
+  V40.freeSpace = function (needKey) {
+    let freed = 0; const moved = {};
+    try {
+      const ks = Object.keys(localStorage).filter(k => k !== needKey && BIG_JUNK(k));
+      ks.map(k => [k, (localStorage.getItem(k) || '').length]).sort((a, b) => b[1] - a[1]).forEach(([k, n]) => { moved[k] = localStorage.getItem(k); localStorage.removeItem(k); freed += n; });
+    } catch (e) {}
+    if (Object.keys(moved).length) archPut(moved);
+    // ainda apertado: os replays de jogo mais antigos (o placar continua salvo na competição)
+    if (freed < 200000) {
+      ['v40fut-sims-oficial', 'v40fut-sims-essenciais', 'v40fut-sims-doomsday'].forEach(sk => {
+        if (sk === needKey) return;
+        try { const all = JSON.parse(localStorage.getItem(sk) || '{}') || {}; const ids = Object.keys(all); if (ids.length < 300) return; const before = (localStorage.getItem(sk) || '').length; ids.sort((x, y) => (all[x].at || 0) - (all[y].at || 0)).slice(0, Math.floor(ids.length / 3)).forEach(id => delete all[id]); rawSet.call(localStorage, sk, JSON.stringify(all)); freed += before - (localStorage.getItem(sk) || '').length; } catch (e) {}
+      });
+    }
+    return freed;
+  };
+  try {
+    Storage.prototype.setItem = function (k, v) {
+      try { return rawSet.call(this, k, v); }
+      catch (e) {
+        if (this !== window.localStorage) throw e;
+        const fr = V40.freeSpace(k);
+        try { const r = rawSet.call(this, k, v); if (!V40._spaceToast) { V40._spaceToast = 1; setTimeout(() => { try { V40.toast('💾 O aparelho estava sem espaço — mandei os backups antigos pro arquivo do navegador e salvei.'); } catch (e2) {} }, 300); } return r; }
+        catch (e2) { console.error('sem espaço mesmo depois de liberar', fr, e2); throw e2; }
+      }
+    };
+  } catch (e) {}
+
   // ---------- armazenamento (chaves 'v40-*', já com o prefixo da beta pelo shim) ----------
   V40.get = function (k, def) {
     try {
