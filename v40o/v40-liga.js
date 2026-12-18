@@ -239,8 +239,7 @@
     };
     V40.participants().forEach(p => p.items.forEach(it => {
       if (it.key === 'k172' || it.key === 'k174') return;   // marcador da maratona / vídeo-resumo: não são títulos
-      // na lista Doomsday o filme no cinema (17/12) é só o fechamento — os campeonatos de lá já acabaram
-      if (it.key === 'k165' && typeof FINALS_END !== 'undefined') return;
+      // (18/12/2026: na lista Doomsday o filme ENTRA na Liga quando marcado — a lista é pra ele)
       const order = p.order;
       if (p.kind !== 'serie') {
         if (specialKeys.has(it.key)) return;   // já está no campeonato como time especial
