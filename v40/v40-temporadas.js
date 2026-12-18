@@ -252,6 +252,15 @@
     V40.renderLiga();
   }
 
+  // 🎥 One-Shot (18/12/2026, pedido): é só um curta — entra em tudo e pode ter nota 10, mas joga com
+  // 20% a menos de força (ataca menos e sofre mais), em qualquer competição
+  const isOneShot = t => !!(t && (t.units || []).length && t.units.every(u => { const it = u.it || {}; const c = V40.catOf ? V40.catOf(it) : null; return (c && c.type === 's') || /One-Shot/i.test(it.text || ''); }));
+  V40.isOneShot = isOneShot;
+  if (!V40._osWrapped) {
+    V40._osWrapped = true;
+    const strOS = V40.teamStrength;
+    V40.teamStrength = function (t) { const r = strOS.apply(this, arguments); return (r != null && isOneShot(t)) ? Math.round(r * 0.8 * 100) / 100 : r; };
+  }
   // ---------- copas de cada temporada ----------
   V40._tempCupDef = (k, kind) => cupDef(k, kind);
   V40._tempStand = k => standings(k);
