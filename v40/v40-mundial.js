@@ -357,12 +357,24 @@
     const live = liveTeams();
     if (!ed) {
       const P = pick14();
-      const rows = P.S.out.map(x => `<div class="v40-row"><span style="flex:1">${x.label}<br><small class="${x.team ? '' : 'v40-muted'}">${x.team ? `${x.team.icon || ''} <b>${V40.esc(x.team.name)}</b>${x.dup ? ' <i class="v40-muted">(já tem vaga — entra um substituto)</i>' : ''}` : (x.wait ? '⏳ ainda sem campeão' : '—')}</small>${x.note ? `<br><small class="v40-muted">${V40.esc(x.note)}</small>` : ''}</span></div>`).join('');
+      // cada vaga repetida (ou sem filme/série) mostra na própria linha quem entra no lugar
+      const subQ = P.subs.slice();
+      const rows = P.S.out.filter(x => !x.host).map(x => {
+        const needSub = !x.wait && (x.dup || !x.team);
+        const sub = needSub ? subQ.shift() : null;
+        const main = x.team && !x.dup ? `${x.team.icon || ''} <b>${V40.esc(x.team.name)}</b>`
+          : sub ? `<s class="v40-muted">${x.team ? V40.esc(x.team.name) : 'sem filme/série'}</s> → 🔁 ${sub.t.icon || ''} <b>${V40.esc(sub.t.name)}</b> <i class="v40-muted">(substituto)</i>`
+          : (x.wait ? '⏳ ainda sem campeão' : x.team ? `${x.team.icon || ''} <b>${V40.esc(x.team.name)}</b> <i class="v40-muted">(já tem vaga)</i>` : '—');
+        return `<div class="v40-row"><span style="flex:1">${x.label}<br><small class="${x.team || sub ? '' : 'v40-muted'}">${main}</small>${x.note ? `<br><small class="v40-muted">${V40.esc(x.note)}</small>` : ''}</span></div>`;
+      }).join('');
+      const hostX = P.S.out.find(x => x.host);
+      const hostRow = hostX ? `<div class="v40-row"><span style="flex:1">${hostX.label}<br><small>${hostX.team ? `${hostX.team.icon || ''} <b>${V40.esc(hostX.team.name)}</b>` : '⏳ falta marcar o filme'}</small></span></div>` : '';
+      const extraSubs = subQ;   // substitutos que sobraram (vice repetido etc.)
       const pend = P.S.out.filter(x => x.wait).length;
       const viceRow = `<div class="v40-row"><span style="flex:1">🎟️ Convidado — vice da Copa do Infinito<br><small class="${P.S.vice ? '' : 'v40-muted'}">${P.S.vice ? `${P.S.vice.icon || ''} <b>${V40.esc(P.S.vice.name)}</b>` : '⏳ ainda sem final'}</small></span></div>`;
       const can = P.S.ligaDone && P.chosen.length >= N14;
       return `<div class="stat-card"><h4>🌀 Super Mundial — 14 times</h4><p class="v40-muted" style="margin:0 0 6px;">Pra saber qual é o melhor filme ou série da lista Doomsday.</p>${rules}</div>
-        <div class="stat-card"><h4>🎫 Vagas (${P.base.length}/14 definidas)</h4>${rows}${viceRow}${!pend && P.subs.length ? `<div class="v40-row"><span style="flex:1">🔁 Substitutos (${P.subs.length}) — vagas de campeão repetido ou que não é filme/série<br><small>${P.subs.map(c => `${c.t.icon || ''} ${V40.esc(c.t.name)}`).join(' · ')}</small></span></div>` : ''}
+        <div class="stat-card"><h4>🎫 Vagas (${P.base.length}/14 definidas)</h4>${rows}${viceRow}${hostRow}${extraSubs.length ? `<div class="v40-row"><span style="flex:1">🔁 Outros substitutos (${extraSubs.length})<br><small>${extraSubs.map(c => `${c.t.icon || ''} ${V40.esc(c.t.name)}`).join(' · ')}</small></span></div>` : ''}
         ${!P.S.ligaDone ? '<p class="v40-muted">⏳ A Liga do Multiverso precisa terminar (faltam jogos do Vingadores: Doomsday).</p>' : ''}
         ${pend ? `<p class="v40-muted">⏳ ${pend} competição(ões) ainda sem campeão. Simule todas antes de começar (se começar antes, essas vagas vão pra substitutos).</p>` : ''}
         <button class="v40-primary" id="v40Mun14Start" style="margin-top:10px;width:100%;" ${can ? '' : 'disabled'}>🌀 Começar o Super Mundial (14 times)</button></div>`;
