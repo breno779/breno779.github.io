@@ -937,7 +937,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="v40o/v40.css?b=202612181849">
+<link rel="stylesheet" href="v40o/v40.css?b=202612181855">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -3763,7 +3763,8 @@ function adjustRating(id, delta) {
   it.rating = Math.round(Math.max(0, Math.min(10, current + delta)) * 10) / 10;
   if (it.rating !== 10) delete it.plus;
   // 17/12/2026: deu nota em algo que ainda não está marcado → pergunta se já marca como visto
-  if (!it.done && current === 0 && it.rating > 0 && confirm(`Marcar "${(it.text || '').replace(/^[^\wÀ-ÿ]+/, '').slice(0, 50)}" como visto também?`)) {
+  // 18/12/2026 (pedido): deu nota → marca como visto sozinho, sem perguntar
+  if (!it.done && it.rating > 0) {
     save();
     toggleDone(it.id, document.querySelector(`[data-id="${it.id}"] .check`) || null);
     return;
@@ -3792,6 +3793,7 @@ function startRatingEdit(id, spanEl) {
     val = Math.round(Math.max(0, Math.min(10, val)) * 10) / 10;
     it.rating = val;
     if (plus > 0 && val === 10) it.plus = plus; else delete it.plus;
+    if (!it.done && val > 0) { save(); toggleDone(it.id, document.querySelector(`[data-id="${it.id}"] .check`) || null); return; }
     save();
     render();
   }
@@ -3827,6 +3829,8 @@ function toggleDone(id, el) {
     it.completedAt = todayIso();
     const eps = extractEpsCount(it.text) || (simpleKind(it) === 'serie' ? 1 : 0);   // episódio avulso (ex.: What If T2E4) conta como 1
     if (eps) it.epDone = new Array(eps).fill(true);
+    // 18/12/2026: visto antes do dia marcado → guarda a data (a Liga libera os jogos dele antes)
+    try { const t0 = (window.V40 && V40.today) ? V40.today() : todayIso().slice(0, 10); if (it.watchStart && it.watchStart > t0) it.aheadUntil = it.watchStart; } catch (e) {}
     delete it.watchStart; delete it.watchEnd; delete it.watchKind; delete it.epDates;
     maybeAutoCollapsePhase(it.phase);
     const stamp = el && el.parentElement ? el.parentElement.querySelector('.stamp') : null;
@@ -3836,7 +3840,7 @@ function toggleDone(id, el) {
       stamp.classList.add('show');
     }
   } else {
-    delete it.completedAt;
+    delete it.completedAt; delete it.aheadUntil;
   }
   save();
   render();
@@ -4421,7 +4425,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.9.18';
+const APP_VERSION = 'v40.9.19';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -5418,33 +5422,33 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="v40o/v40-catalog.js?b=202612181849"></script>
-<script src="v40o/v40-core.js?b=202612181849"></script>
-<script src="v40o/v40-futcast.js?b=202612181849"></script>
-<script src="v40o/v40-futebol.js?b=202612181849"></script>
-<script src="v40o/v40-fut2.js?b=202612181849"></script>
-<script src="v40o/v40-liga.js?b=202612181849"></script>
-<script src="v40o/v40-stats.js?b=202612181849"></script>
-<script src="v40o/v40-fun.js?b=202612181849"></script>
-<script src="v40o/v40-data.js?b=202612181849"></script>
-<script src="v40o/v40-content.js?b=202612181849"></script>
-<script src="v40o/v40-sync.js?b=202612181849"></script>
-<script src="v40o/v40-pedidos.js?b=202612181849"></script>
-<script src="v40o/v40-eps.js?b=202612181849"></script>
-<script src="v40o/v40-mundial.js?b=202612181849"></script>
-<script src="v40o/v40-fimlista.js?b=202612181849"></script>
-<script src="v40o/v40-temporadas.js?b=202612181849"></script>
-<script src="v40o/v40-artilharia.js?b=202612181849"></script>
-<script src="v40o/v40-numeros.js?b=202612181849"></script>
-<script src="v40o/v40-copas.js?b=202612181849"></script>
-<script src="v40o/v40-diversao.js?b=202612181849"></script>
-<script src="v40o/v40-cron.js?b=202612181849"></script>
-<script src="v40o/v40-lista.js?b=202612181849"></script>
-<script src="v40o/v40-telas.js?b=202612181849"></script>
-<script src="v40o/v40-guard.js?b=202612181849"></script>
-<script src="v40o/v40-extra.js?b=202612181849"></script>
-<script src="v40o/v40-system.js?b=202612181849"></script>
-<script src="v40o/v40-faxina.js?b=202612181849"></script>
-<script src="v40o/v40-ponte.js?b=202612181849"></script>
+<script src="v40o/v40-catalog.js?b=202612181855"></script>
+<script src="v40o/v40-core.js?b=202612181855"></script>
+<script src="v40o/v40-futcast.js?b=202612181855"></script>
+<script src="v40o/v40-futebol.js?b=202612181855"></script>
+<script src="v40o/v40-fut2.js?b=202612181855"></script>
+<script src="v40o/v40-liga.js?b=202612181855"></script>
+<script src="v40o/v40-stats.js?b=202612181855"></script>
+<script src="v40o/v40-fun.js?b=202612181855"></script>
+<script src="v40o/v40-data.js?b=202612181855"></script>
+<script src="v40o/v40-content.js?b=202612181855"></script>
+<script src="v40o/v40-sync.js?b=202612181855"></script>
+<script src="v40o/v40-pedidos.js?b=202612181855"></script>
+<script src="v40o/v40-eps.js?b=202612181855"></script>
+<script src="v40o/v40-mundial.js?b=202612181855"></script>
+<script src="v40o/v40-fimlista.js?b=202612181855"></script>
+<script src="v40o/v40-temporadas.js?b=202612181855"></script>
+<script src="v40o/v40-artilharia.js?b=202612181855"></script>
+<script src="v40o/v40-numeros.js?b=202612181855"></script>
+<script src="v40o/v40-copas.js?b=202612181855"></script>
+<script src="v40o/v40-diversao.js?b=202612181855"></script>
+<script src="v40o/v40-cron.js?b=202612181855"></script>
+<script src="v40o/v40-lista.js?b=202612181855"></script>
+<script src="v40o/v40-telas.js?b=202612181855"></script>
+<script src="v40o/v40-guard.js?b=202612181855"></script>
+<script src="v40o/v40-extra.js?b=202612181855"></script>
+<script src="v40o/v40-system.js?b=202612181855"></script>
+<script src="v40o/v40-faxina.js?b=202612181855"></script>
+<script src="v40o/v40-ponte.js?b=202612181855"></script>
 </body>
 </html>

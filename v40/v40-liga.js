@@ -585,11 +585,32 @@
     return { n, played, total, rodada: Math.floor(played / perRound) };
   };
   let skipped = new Set();
+  // ⏩ visto antes da data (18/12/2026, pedido): título marcado como visto antes do dia dele no cronograma
+  // libera, além do limite do dia, os jogos que faltam pra ele alcançar quem tem mais jogos
+  // data em que o título estava marcado no cronograma; fallback pro dia padrão da lista se foi marcado hoje
+  function aheadDate(it) {
+    if (it.aheadUntil) return it.aheadUntil;
+    return '';
+  }
+  function aheadInfo(teams, st) {
+    const t0 = V40.today(), J = {};
+    teams.forEach(t => { J[t.pid] = 0; });
+    Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
+    const A = new Set(teams.filter(t => (t.units || []).some(u => u.it && u.it.done && aheadDate(u.it) > t0)).map(t => t.pid));
+    if (!A.size) return { A, need: 0, J, mx: 0 };
+    const others = teams.filter(t => !A.has(t.pid)).map(t => J[t.pid]);
+    const mx = others.length ? Math.max(...others) : 0;
+    let need = 0;
+    A.forEach(p => { let free = 0; teams.forEach(t => { if (t.pid !== p && !st.res[pairKey(p, t.pid)]) free++; }); need += Math.max(0, Math.min(mx - J[p], free)); });
+    return { A, need, J, mx };
+  }
+  V40.ligaAhead = teams => aheadInfo(teams || V40.ligaTeams(), l4());
   function nextMatch(teams) {
     const st = l4();
     const J = {};
     teams.forEach(t => { J[t.pid] = 0; });
     Object.keys(st.res).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
+    const AH = aheadInfo(teams, st);
     let best = null, bestScore = Infinity, bestSkip = null, bestSkipScore = Infinity;
     const seed = st.log.length * 7919;
     for (let i = 0; i < teams.length; i++) {
@@ -598,7 +619,8 @@
         const k = pairKey(a.pid, b.pid);
         if (st.res[k]) continue;
         // equilibra quem jogou menos; o resto é "sorteio" fixo pra não repetir sempre o mesmo time
-        const score = Math.max(J[a.pid], J[b.pid]) * 100000 + (J[a.pid] + J[b.pid]) * 1000 + ((i * 131 + j * 977 + seed) % 997);
+        let score = Math.max(J[a.pid], J[b.pid]) * 100000 + (J[a.pid] + J[b.pid]) * 1000 + ((i * 131 + j * 977 + seed) % 997);
+        if (AH.need && ((AH.A.has(a.pid) && J[a.pid] < AH.mx) || (AH.A.has(b.pid) && J[b.pid] < AH.mx))) score -= 1e9;   // ⏩ os jogos de quem foi visto antes vêm primeiro
         if (skipped.has(k)) { if (score < bestSkipScore) { bestSkipScore = score; bestSkip = [a, b]; } continue; }
         if (score < bestScore) { bestScore = score; best = [a, b]; }
       }
@@ -726,6 +748,13 @@
         if (J2[a] < mx && J2[b] < mx && !st.res[pairKey(a, b)]) { need++; J2[a]++; J2[b]++; }
       }
       if (need > d.left) { d.even = need; d.left = need; d.size = d.done + need; d.flex = true; }
+    }
+    if (!d.unlimited) {
+      const ah = aheadInfo(teams, st);
+      // jogos de quem foi visto antes que já saíram hoje não gastam o limite normal do dia
+      const todayK = st.day && st.day.d === V40.today() ? st.day.keys : [];
+      const usedAh = ah.A.size ? todayK.filter(k => k.split('§').some(p => ah.A.has(p))).length : 0;
+      if (ah.need || usedAh) { const extra = ah.need + Math.min(usedAh, d.done); d.ahead = ah.need; d.aheadNames = teams.filter(t => ah.A.has(t.pid)).map(t => t.name); d.left = Math.max(0, d.left + extra); d.size += extra; d.flex = true; }
     }
     for (let i = 0; i < teams.length; i++) for (let j = i + 1; j < teams.length; j++) if (!st.res[pairKey(teams[i].pid, teams[j].pid)]) avail++;
     d.avail = avail;
@@ -1031,7 +1060,7 @@
         <div class="v40-fut-btns">
           <button class="v40-primary" id="v40L4Sim" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">▶️ Simular jogo</button>
           <button id="v40L4SimQ" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">⚡ Direto pro resultado</button>
-          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.left > daily.minLeft ? `<button class="v40-l4simday" data-n="${daily.left}">${daily.even ? `⚖️ Igualar os jogos de todo mundo (${daily.left} jogos)` : `⏩ Simular até o máximo de hoje (${daily.left} jogos)`}</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
+          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.ahead ? `<button class="v40-l4simday" data-n="${daily.ahead}">⏩ Jogos de ${V40.esc((daily.aheadNames || []).join(', '))} — visto antes da data (${daily.ahead})</button>` : ''}${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.left > daily.minLeft ? `<button class="v40-l4simday" data-n="${daily.left}">${daily.even ? `⚖️ Igualar os jogos de todo mundo (${daily.left} jogos)` : `⏩ Simular até o máximo de hoje (${daily.left} jogos)`}</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
         </div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <button id="v40L4Skip" data-k="${V40.esc(pairKey(m[0].pid, m[1].pid))}">⏭ Pular este jogo</button>

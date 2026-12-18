@@ -3686,7 +3686,8 @@ function adjustRating(id, delta) {
   it.rating = Math.round(Math.max(0, Math.min(10, current + delta)) * 10) / 10;
   if (it.rating !== 10) delete it.plus;
   // 17/12/2026: deu nota em algo que ainda não está marcado → pergunta se já marca como visto
-  if (!it.done && current === 0 && it.rating > 0 && confirm(`Marcar "${(it.text || '').replace(/^[^\wÀ-ÿ]+/, '').slice(0, 50)}" como visto também?`)) {
+  // 18/12/2026 (pedido): deu nota → marca como visto sozinho, sem perguntar
+  if (!it.done && it.rating > 0) {
     save();
     toggleDone(it.id, document.querySelector(`[data-id="${it.id}"] .check`) || null);
     return;
@@ -3715,6 +3716,7 @@ function startRatingEdit(id, spanEl) {
     val = Math.round(Math.max(0, Math.min(10, val)) * 10) / 10;
     it.rating = val;
     if (plus > 0 && val === 10) it.plus = plus; else delete it.plus;
+    if (!it.done && val > 0) { save(); toggleDone(it.id, document.querySelector(`[data-id="${it.id}"] .check`) || null); return; }
     save();
     render();
   }
@@ -3750,6 +3752,8 @@ function toggleDone(id, el) {
     it.completedAt = todayIso();
     const eps = extractEpsCount(it.text) || (simpleKind(it) === 'serie' ? 1 : 0);   // episódio avulso (ex.: What If T2E4) conta como 1
     if (eps) it.epDone = new Array(eps).fill(true);
+    // 18/12/2026: visto antes do dia marcado → guarda a data (a Liga libera os jogos dele antes)
+    try { const t0 = (window.V40 && V40.today) ? V40.today() : todayIso().slice(0, 10); if (it.watchStart && it.watchStart > t0) it.aheadUntil = it.watchStart; } catch (e) {}
     delete it.watchStart; delete it.watchEnd; delete it.watchKind; delete it.epDates;
     maybeAutoCollapsePhase(it.phase);
     const stamp = el && el.parentElement ? el.parentElement.querySelector('.stamp') : null;
@@ -3759,7 +3763,7 @@ function toggleDone(id, el) {
       stamp.classList.add('show');
     }
   } else {
-    delete it.completedAt;
+    delete it.completedAt; delete it.aheadUntil;
   }
   save();
   render();
