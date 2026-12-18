@@ -234,7 +234,7 @@
       if (c && c.pid) {
         if (by[c.pid]) team = by[c.pid];
         else if (/^E:/.test(c.pid)) { team = epSeason(c.pid, teams); note = `campeão: ${c.name} → a temporada dele`; }
-        else note = `campeão: ${c.name} (não é filme/série) → vaga de convidado`;
+        else note = `campeão: ${c.name} (não é filme/série) → entra um substituto`;
       }
       out.push({ label: d.title, team, wait: !c, note, cup: true });
     });
@@ -245,12 +245,23 @@
     out.forEach(x => { if (x.team) { if (seen.has(x.team.pid)) { x.dup = true; } else seen.add(x.team.pid); } });
     return { out, table, ligaDone, by, seen };
   }
+  // 18/12/2026: convidados são só 2 — o vice da Copa do Infinito e o anfitrião (Vingadores: Doomsday).
+  // As outras 12 vagas são dos campeões. Se um campeão repetir ou não for filme/série (ou a copa não
+  // tiver campeão na hora de começar), entra um substituto: o melhor da Liga que ainda não está.
   function pick14() {
     const S = slots14();
     const chosen = [];
-    S.out.forEach(x => { if (x.team && !x.dup && chosen.length < N14) chosen.push({ t: x.team, why: x.label }); });
-    for (const row of S.table) { if (chosen.length >= N14) break; if (!chosen.some(c => c.t.pid === row.pid) && S.by[row.pid]) chosen.push({ t: S.by[row.pid], why: '🎟️ Convidado (melhor da Liga que ainda não está)' }); }
-    return { chosen, S };
+    const has = pid => chosen.some(c => c.t.pid === pid);
+    S.out.forEach(x => { if (!x.host && x.team && !x.dup && !has(x.team.pid)) chosen.push({ t: x.team, why: x.label }); });
+    const viceP = V40.libVice ? V40.libVice() : null;
+    const vice = viceP && S.by[viceP] ? S.by[viceP] : null;
+    S.vice = vice;
+    if (vice && !has(vice.pid)) chosen.push({ t: vice, why: '🎟️ Convidado — vice da Copa do Infinito' });
+    const host = S.out.find(x => x.host);
+    if (host && host.team && !has(host.team.pid)) chosen.push({ t: host.team, why: '🏟️ Convidado — anfitrião' });
+    const subs = [];
+    for (const row of S.table) { if (chosen.length + subs.length >= N14) break; if (!has(row.pid) && !subs.some(c => c.t.pid === row.pid) && S.by[row.pid]) subs.push({ t: S.by[row.pid], why: '🔁 Substituto (melhor da Liga que ainda não está)' }); }
+    return { chosen: chosen.concat(subs), base: chosen, subs, S };
   }
   V40.mundialSlots14 = () => pick14();
   const RR7 = (() => {   // todos contra todos com 7 (1 folga por rodada)
@@ -329,21 +340,22 @@
     const ed = V40.get(KEY, null);
     if (ed && !isG14(ed)) return html0();
     const rules = `<details class="v40-help"><summary>📜 Regulamento (lista Doomsday)</summary><ol style="margin:6px 0 0 18px;padding:0;font-size:0.8rem;">
-      <li>14 times: o campeão de cada competição (Liga, Copa do Infinito, Copa dos Campeões — pela temporada do melhor episódio — e cada copa extra) + o <b>Vingadores: Doomsday</b>, anfitrião.</li>
-      <li>Campeão repetido, campeão que não é filme/série (seleção, vilão, dupla) ou copa sem campeão: a vaga vai pro melhor da Liga que ainda não está.</li>
+      <li>14 times: o campeão de cada competição (Liga, Copa do Infinito, Copa dos Campeões — pela temporada do melhor episódio — e cada copa extra) + 2 convidados.</li>
+      <li>Convidados: o <b>vice da Copa do Infinito</b> e o <b>Vingadores: Doomsday</b> (anfitrião).</li>
+      <li>Campeão repetido, campeão que não é filme/série (seleção, vilão, dupla) ou copa sem campeão: entra um substituto, o melhor da Liga que ainda não está.</li>
       <li>2 grupos de 7, todos contra todos dentro do grupo (vitória 3, empate 1). Os 4 melhores de cada grupo vão pras quartas.</li>
       <li>Quartas: 1º A × 4º B, 2º B × 3º A, 1º B × 4º A, 2º A × 3º B. Depois semifinais, 3º lugar e final — sem empate (prorrogação e pênaltis).</li></ol></details>`;
     const live = liveTeams();
     if (!ed) {
       const P = pick14();
-      const rows = P.S.out.map(x => `<div class="v40-row"><span style="flex:1">${x.label}<br><small class="${x.team ? '' : 'v40-muted'}">${x.team ? `${x.team.icon || ''} <b>${V40.esc(x.team.name)}</b>${x.dup ? ' <i class="v40-muted">(já tem vaga — entra um convidado)</i>' : ''}` : (x.wait ? '⏳ ainda sem campeão' : '—')}</small>${x.note ? `<br><small class="v40-muted">${V40.esc(x.note)}</small>` : ''}</span></div>`).join('');
-      const guests = P.chosen.filter(c => /Convidado/.test(c.why));
+      const rows = P.S.out.map(x => `<div class="v40-row"><span style="flex:1">${x.label}<br><small class="${x.team ? '' : 'v40-muted'}">${x.team ? `${x.team.icon || ''} <b>${V40.esc(x.team.name)}</b>${x.dup ? ' <i class="v40-muted">(já tem vaga — entra um substituto)</i>' : ''}` : (x.wait ? '⏳ ainda sem campeão' : '—')}</small>${x.note ? `<br><small class="v40-muted">${V40.esc(x.note)}</small>` : ''}</span></div>`).join('');
       const pend = P.S.out.filter(x => x.wait).length;
+      const viceRow = `<div class="v40-row"><span style="flex:1">🎟️ Convidado — vice da Copa do Infinito<br><small class="${P.S.vice ? '' : 'v40-muted'}">${P.S.vice ? `${P.S.vice.icon || ''} <b>${V40.esc(P.S.vice.name)}</b>` : '⏳ ainda sem final'}</small></span></div>`;
       const can = P.S.ligaDone && P.chosen.length >= N14;
       return `<div class="stat-card"><h4>🌀 Super Mundial — 14 times</h4><p class="v40-muted" style="margin:0 0 6px;">Pra saber qual é o melhor filme ou série da lista Doomsday.</p>${rules}</div>
-        <div class="stat-card"><h4>🎫 Vagas</h4>${rows}${guests.length ? `<div class="v40-row"><span style="flex:1">🎟️ Convidados (${guests.length})<br><small>${guests.map(c => `${c.t.icon || ''} ${V40.esc(c.t.name)}`).join(' · ')}</small></span></div>` : ''}
+        <div class="stat-card"><h4>🎫 Vagas (${P.base.length}/14 definidas)</h4>${rows}${viceRow}${!pend && P.subs.length ? `<div class="v40-row"><span style="flex:1">🔁 Substitutos (${P.subs.length}) — vagas de campeão repetido ou que não é filme/série<br><small>${P.subs.map(c => `${c.t.icon || ''} ${V40.esc(c.t.name)}`).join(' · ')}</small></span></div>` : ''}
         ${!P.S.ligaDone ? '<p class="v40-muted">⏳ A Liga do Multiverso precisa terminar (faltam jogos do Vingadores: Doomsday).</p>' : ''}
-        ${pend ? `<p class="v40-muted">${pend} competição(ões) ainda sem campeão — se começar agora, essas vagas vão pros convidados.</p>` : ''}
+        ${pend ? `<p class="v40-muted">⏳ ${pend} competição(ões) ainda sem campeão. Simule todas antes de começar (se começar antes, essas vagas vão pra substitutos).</p>` : ''}
         <button class="v40-primary" id="v40Mun14Start" style="margin-top:10px;width:100%;" ${can ? '' : 'disabled'}>🌀 Começar o Super Mundial (14 times)</button></div>`;
     }
     const all = {}; (ed.teams || []).forEach(t => { all[t.pid] = live[t.pid] || t; });
@@ -374,7 +386,7 @@
       const P = pick14();
       if (P.chosen.length < N14) return;
       const pend = P.S.out.filter(x => x.wait).length;
-      if (pend && !confirm(`${pend} competição(ões) ainda sem campeão — essas vagas vão pros convidados. Começar assim mesmo?`)) return;
+      if (pend && !confirm(`${pend} competição(ões) ainda sem campeão — essas vagas vão pra substitutos (melhores da Liga). Começar assim mesmo?`)) return;
       // ordem = posição na Liga; grupos em zigue-zague (1º A, 2º B, 3º B, 4º A, 5º A…)
       const posOf = pid => { const k = P.S.table.findIndex(r => r.pid === pid); return k < 0 ? 999 : k; };
       const order = P.chosen.map(c => c.t).sort((a, b) => posOf(a.pid) - posOf(b.pid));

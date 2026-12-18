@@ -1004,6 +1004,15 @@
     }
     return out;
   }
+  // vice da Copa do Infinito (perdedor da final) — vaga de convidado no Mundial da lista Doomsday
+  V40.libVice = function () {
+    try {
+      const ed = V40.get(LIB_KEY, null); if (!ed) return null;
+      const S = libSolve(ed);
+      const f = S.games.filter(g => g.phase !== 'third').pop();
+      return f && f.done && f.a && f.b ? (f.w === f.a ? f.b : f.a) : null;
+    } catch (e) { return null; }
+  };
   // ⚽ fontes da aba Artilharia (todos os jogos já disputados de cada campeonato)
   V40.artSources = V40.artSources || [];
   V40.artSources.push(function () {
