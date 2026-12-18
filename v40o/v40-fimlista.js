@@ -125,6 +125,21 @@
     try { [la, lb] = await Promise.race([V40.futPrepare(g.a, V40.teamCastDesc(A), g.b, V40.teamCastDesc(B)), new Promise(r => setTimeout(() => r([[], []]), 6000))]) || [[], []]; } catch (e) {}
     return V40.futSim(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, !g.draw, la, lb);
   }
+  // 18/12/2026: resultado "guardado" (jogos zerados que devem sair iguais quando simular de novo)
+  async function replayGame(ed, g, r, sc) {
+    const A = teamOf(ed, g.a), B = teamOf(ed, g.b);
+    let la = [], lb = [];
+    try { [la, lb] = await Promise.race([V40.futPrepare(g.a, V40.teamCastDesc(A), g.b, V40.teamCastDesc(B)), new Promise(x => setTimeout(() => x([[], []]), 6000))]) || [[], []]; } catch (e) {}
+    return V40.futReplay(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, !g.draw, la, lb, r, sc);
+  }
+  V40.futReplay = function (ra, rb, ko, la, lb, r, sc) {
+    let sm = null;
+    if (Array.isArray(sc) && sc.length === 2) sm = V40.futSimScore(ra, rb, ko && sc[0] !== sc[1], la, lb, sc[0], sc[1]);
+    if (sm && r && r !== 'd' && sm.w !== r) sm.w = r;
+    if (!sm) sm = V40.futSimAs(ra, rb, ko, la, lb, r);
+    if (!sm) sm = { ga: r === 'a' ? 1 : 0, gb: r === 'b' ? 1 : 0, ev: [], ra, rb, la, lb, w: r };
+    return sm;
+  };
   function record(def, key, sm, pickSide) {
     const ed = V40.get(def.key, null); if (!ed) return;
     ed.score = ed.score || {};
@@ -144,7 +159,8 @@
         const S = solve(ed); const g = S.cur; if (!g) break;
         if (mode === 'phase' && g.phase !== ph0) break;
         if (btn) { btn.disabled = true; btn.textContent = n ? `⏳ ${n} jogo(s)…` : '⏳ Escalando os times…'; }
-        const sm = await simGame(ed, g);
+        const pre = ed.pre && ed.pre.res ? ed.pre.res[g.key] : null;
+        const sm = pre ? await replayGame(ed, g, pre, (ed.pre.score || {})[g.key]) : await simGame(ed, g);
         record(def, g.key, sm);
         n++;
         if (mode === 'one') { const A = teamOf(ed, g.a), B = teamOf(ed, g.b); if (btn && btn.dataset.watch) V40.futWatch(sm, A, B); break; }
@@ -360,7 +376,7 @@
   V40.wireMundial = function (el) { const ed = V40.get('mundial', null); if (ed && ed.fmt && ed.fmt !== 'g32' && oldMunWire) return oldMunWire(el); wireComp(MUNDIAL, el); try { V40.wireArt && V40.wireArt(el); } catch (e) {} };
 
   // usado pelas Temporadas (v40-temporadas.js)
-  V40._fim = { solve, compHtml, wireComp, teamOf, snap, liveBy, nm, esc, simGame, champHist, unChamp, nextN, tableHtml, GN, MUNDIAL, RECOPA };
+  V40._fim = { replayGame, solve, compHtml, wireComp, teamOf, snap, liveBy, nm, esc, simGame, champHist, unChamp, nextN, tableHtml, GN, MUNDIAL, RECOPA };
   // ⚽ artilharia e Retrospectiva leem os jogos daqui
   V40.artSources = V40.artSources || [];
   V40.artSources.push(function () {
