@@ -2262,16 +2262,30 @@
     const rows = Object.values(T).filter(x => x.games).sort((x, y) => (y.games - x.games) || (y.times - x.times));
     return { rows, total };
   };
-  function leadHtml(teams) {
+  function leadHtml(teams, table, prog) {
     let L = null; try { L = V40.ligaLeadership(teams); } catch (e) { return ''; }
     if (!L || !L.rows.length) return '';
     const esc = V40.esc, top = L.rows[0];
+    // 🍿 Time Pipoqueiro (pedido em 18/12/2026): liderou muitos jogos seguidos, tinha tudo pra ser
+    // campeão e perdeu o título da Liga. Só sai com a Liga terminada.
+    const fin = prog && prog.total && prog.played >= prog.total && table && table[0];
+    let pipo = null;
+    if (fin) {
+      const champ = table[0].pid;
+      pipo = L.rows.filter(x => x.pid !== champ && x.longest >= 3).sort((x, y) => (y.longest - x.longest) || (y.games - x.games))[0] || null;
+      if (pipo) { const r = table.find(t => t.pid === pipo.pid); pipo.pos = r ? r.pos : null; pipo.champ = table[0]; }
+    }
+    const pipoHtml = fin
+      ? (pipo ? `<div class="v40-trophy" style="animation-delay:.3s"><span class="cup">🍿</span><div class="comp">Time Pipoqueiro</div><div class="who">${pipo.icon || ''} ${esc(pipo.name)}</div><div class="tsub">liderou <b>${pipo.longest}</b> jogos seguidos (${pipo.games} no total) e terminou em <b>${pipo.pos}º</b><br>o título ficou com ${esc(pipo.champ.name)}</div></div>`
+              : `<div class="v40-trophy" style="animation-delay:.3s"><span class="cup">🍿</span><div class="comp">Time Pipoqueiro</div><div class="who">Ninguém amarelou</div><div class="tsub">quem liderou de verdade levou o título</div></div>`)
+      : `<div class="v40-trophy" style="animation-delay:.3s;opacity:.6"><span class="cup">🍿</span><div class="comp">Time Pipoqueiro</div><div class="who">🔒</div><div class="tsub">sai quando a Liga terminar</div></div>`;
     const most = L.rows.slice().sort((x, y) => (y.times - x.times) || (y.games - x.games))[0];
     const pct = x => Math.round(x.games / Math.max(1, L.total) * 100);
     return `<div class="stat-card v40-recap-list"><h4>👑 Liderança da Liga</h4>
       <div class="v40-trophies">
         <div class="v40-trophy"><span class="cup">⏱️</span><div class="comp">Mais tempo na liderança</div><div class="who">${top.icon || ''} ${esc(top.name)}</div><div class="tsub"><b>${top.games}</b> jogos em 1º (${pct(top)}% da Liga)<br>maior sequência: ${top.longest} jogos</div></div>
         <div class="v40-trophy" style="animation-delay:.15s"><span class="cup">🔁</span><div class="comp">Mais vezes assumiu a ponta</div><div class="who">${most.icon || ''} ${esc(most.name)}</div><div class="tsub"><b>${most.times}</b> vez${most.times === 1 ? '' : 'es'}</div></div>
+        ${pipoHtml}
       </div>
       <div class="v40-row head" style="font-size:.8em;opacity:.7;margin-top:8px;"><span style="flex:1">Time</span><span style="width:4.5em;text-align:right">vezes</span><span style="width:6em;text-align:right">jogos em 1º</span></div>
       ${L.rows.map(x => `<div class="v40-row"><span style="flex:1">${x.icon || ''} ${esc(x.name)}</span><span style="width:4.5em;text-align:right">${x.times}×</span><span style="width:6em;text-align:right"><b>${x.games}</b> <small class="v40-muted">${pct(x)}%</small></span></div>`).join('')}
@@ -2307,7 +2321,7 @@
         ${award('🅰️', 'Garçom de Ouro · mais assistências', D.assist, D.assist ? `<b>${D.assist.a}</b> assistências em ${D.assist.j} jogos` : '', 2)}
         ${!D.boot && !D.ball && !D.assist ? '<p class="v40-muted">Sem jogos com placar ainda.</p>' : ''}</div>
         ${!D.ball ? '<p class="v40-muted" style="margin:6px 0 0;">⚽ A Bola de Ouro sai quando o Super Mundial for jogado.</p>' : ''}</div>
-      ${leadHtml(teams)}
+      ${leadHtml(teams, table, prog)}
       ${libPic}
       <div class="stat-card v40-recap-list"><h4>💥 Goleadas</h4>${D.goleadas.map(x => gRow(x)).join('') || '<p class="v40-muted">—</p>'}</div>
       <div class="stat-card v40-recap-list"><h4>🦓 Zebras</h4>${D.zebras.map(x => gRow(x, `${esc(x.W.name)} era o mais fraco (força ${x.gap.toFixed(1)} menor)`)).join('') || '<p class="v40-muted">Nenhuma zebra — os favoritos mandaram.</p>'}</div>
