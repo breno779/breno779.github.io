@@ -331,8 +331,68 @@
   if (V40.ligaTab === 'mata') V40.ligaTab = 'temporadas';   // a Copa do Infinito da tabela geral saiu da lista principal
   try { const st = document.createElement('style'); st.textContent = '.v40-l4row.v40-nx{box-shadow:inset 3px 0 0 #4a9eff}'; document.head.appendChild(st); } catch (e) {}
 
+  // ---------- 🌍 Classificados (quadro estilo "Todos os classificados do Mundial de Clubes") ----------
+  function classHtml() {
+    const by = F.liveBy(), used = new Set();
+    let dups = 0;
+    const rc = V40.get('fim-recopa', null), seed1 = rc && rc.champion;
+    const card = (label, pid, color, opts) => {
+      opts = opts || {};
+      const t = pid && by[pid];
+      if (t && used.has(t.pid) && !opts.rank) { dups++; return `<div class="v40-cl-card dup" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box">${t.poster ? `<img src="${t.poster}" alt="" onerror="this.remove()">` : `<span class="ph">${t.icon}</span>`}<i>🔁 já classificado — vaga vai pro ranking</i></div><div class="nm">${esc(t.name)}</div></div>`; }
+      if (t) { used.add(t.pid); return `<div class="v40-cl-card on${t.pid === seed1 ? ' s1' : ''}" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box">${t.poster ? `<img src="${t.poster}" alt="" onerror="this.outerHTML='<span class=&quot;ph&quot;>${t.icon}</span>'">` : `<span class="ph">${t.icon}</span>`}${t.pid === seed1 ? '<b class="s1b">🔁 nº 1</b>' : ''}</div><div class="nm">${esc(t.name)}</div></div>`; }
+      return `<div class="v40-cl-card off" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box"><span class="ph">${opts.icon || '❔'}</span>${opts.now ? `<i>agora: ${esc(opts.now)}</i>` : ''}</div><div class="nm">&nbsp;</div></div>`;
+    };
+    const C = { inf: '#e8b84a', nex: '#4a9eff', liga: '#3ecf8e', camp: '#c77dff', rank: '#e5484d' };
+    const row = (title, color, cards) => `<div class="v40-cl-row"><div class="v40-cl-rt" style="color:${color}">${title}</div><div class="v40-cl-cards">${cards.join('')}</div></div>`;
+    const inf = [], nex = [], lig = [];
+    for (let k = 1; k <= 4; k++) {
+      const T = NAMES[k - 1];
+      inf.push(card(`Campeão ${T}`, champOf(`temp${k}-inf`), C.inf, { icon: '♾️' }));
+      nex.push(card(`Campeão ${T}`, champOf(`temp${k}-nex`), C.nex, { icon: '🌐' }));
+      lig.push(card(`Campeão ${T}`, leagueDone(k) ? (standings(k)[0] || {}).pid : null, C.liga, { icon: '🏅' }));
+    }
+    let campPid = null;
+    const ec = V40.get('eps-copa', null);
+    if (ec && ec.champion) { const p = String(ec.champion).split(':'), key = p[1], e = +p[2]; const t = V40.ligaTeams().find(x => x.kind === 'serie' && (x.units || []).some(u => u.it && u.it.key === key && e >= (u.from || 0) && (u.to == null || e < u.to))); campPid = t && t.pid; }
+    const camp = [card('Temporada campeã', campPid, C.camp, { icon: '🏆' })];
+    const nChamp = used.size;
+    const free = 32 - 13 + dups;   // 13 vagas de campeão (4 + 4 + 4 + 1); campeão repetido devolve a vaga pro ranking
+    const rk = ranking().filter(r => by[r.pid] && !used.has(r.pid));
+    const ranks = Array.from({ length: free }, (_, n) => card(`Ranking ${n + 1}`, null, C.rank, { icon: '📈', now: rk[n] ? by[rk[n].pid].name + ` (${rk[n].pts})` : null }));
+    const legend = [['♾️ Copa do Infinito', C.inf], ['🌐 Copa Nexus', C.nex], ['🏅 Liga da temporada', C.liga], ['🏆 Copa dos Campeões', C.camp], ['📈 Ranking (pote mais fraco)', C.rank]];
+    return `<div class="stat-card v40-cl">
+      <div class="v40-cl-head"><small>TODOS OS CLASSIFICADOS</small><h3>🌀 SUPER MUNDIAL</h3><small>${nChamp} de ${13 - dups} campeões definidos · ${free} vagas pelo ranking · 32 no total</small></div>
+      ${row('♾️ Copa do Infinito', C.inf, inf)}
+      ${row('🌐 Copa Nexus', C.nex, nex)}
+      ${row('🏅 Liga da temporada', C.liga, lig)}
+      ${row('🏆 Copa dos Campeões', C.camp, camp)}
+      ${row('📈 Ranking das temporadas', C.rank, ranks)}
+      <div class="v40-cl-leg">${legend.map(([l, c]) => `<span style="border-color:${c};color:${c}">${l}</span>`).join('')}</div>
+      <p class="v40-muted" style="margin:8px 0 0;font-size:.75rem;">As vagas do ranking só se confirmam no fim da lista (quem aparece em "agora" é quem está na frente hoje). Campeão repetido não ocupa vaga dupla: ela vai pro ranking. 🔁 nº 1 = campeão da Recopa.</p></div>`;
+  }
+  try {
+    const st = document.createElement('style');
+    st.textContent = `.v40-cl{background:radial-gradient(ellipse at top,#2a2433 0%,#141219 70%);}
+      .v40-cl-head{text-align:center;margin-bottom:10px}.v40-cl-head h3{margin:2px 0;font-family:Bangers,'Luckiest Guy',Impact,sans-serif;letter-spacing:2px;font-size:1.9rem;color:#e8b84a}
+      .v40-cl-head small{letter-spacing:2px;opacity:.75;font-size:.7rem}
+      .v40-cl-row{margin:10px 0}.v40-cl-rt{font-weight:800;font-size:.8rem;margin-bottom:4px;letter-spacing:.5px}
+      .v40-cl-cards{display:flex;flex-wrap:wrap;gap:8px}
+      .v40-cl-card{width:96px;text-align:center}.v40-cl-card .lab{font-size:.62rem;font-weight:800;border-top:3px solid var(--c);padding-top:3px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
+      .v40-cl-card .box{position:relative;height:132px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;overflow:hidden}
+      .v40-cl-card .box img{width:100%;height:100%;object-fit:cover}.v40-cl-card .ph{font-size:2rem;opacity:.35}
+      .v40-cl-card.on .box{border-color:var(--c);box-shadow:0 0 10px color-mix(in srgb,var(--c) 45%,transparent)}
+      .v40-cl-card.off .box{background:repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 6px,transparent 6px 12px)}
+      .v40-cl-card .box i{position:absolute;bottom:4px;left:4px;right:4px;font-size:.58rem;font-style:normal;background:rgba(0,0,0,.65);border-radius:4px;padding:2px}
+      .v40-cl-card.dup .box img{opacity:.35;filter:grayscale(1)}
+      .v40-cl-card .nm{font-size:.66rem;font-weight:700;margin-top:3px;line-height:1.15;max-height:2.3em;overflow:hidden}
+      .v40-cl-card.s1 .box{border-width:2px}.s1b{position:absolute;top:4px;left:4px;background:#e8b84a;color:#000;font-size:.6rem;border-radius:4px;padding:1px 4px}
+      .v40-cl-leg{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.v40-cl-leg span{border:1px solid;border-radius:999px;padding:2px 8px;font-size:.66rem;font-weight:700}`;
+    document.head.appendChild(st);
+  } catch (e) {}
+
   // abas: 📅 Temporadas e 🏛️ Estante (a Recopa já vem do fim da lista); a Copa do Infinito da tabela geral sai
-  V40.ligaExtraTabs = [{ key: 'temporadas', label: '📅 Temporadas', html: tempHtml, wire: tempWire }].concat(V40.ligaExtraTabs || [], [{ key: 'estante', label: '🏛️ Estante', html: estanteHtml, wire: () => {} }]);
+  V40.ligaExtraTabs = [{ key: 'temporadas', label: '📅 Temporadas', html: tempHtml, wire: tempWire }].concat(V40.ligaExtraTabs || [], [{ key: 'classificados', label: '🌍 Classificados', html: classHtml, wire: () => {} }, { key: 'estante', label: '🏛️ Estante', html: estanteHtml, wire: () => {} }]);
   V40.ligaHideTabs = ['mata'];
 
   // ⚽ artilharia: copas e Liga da Balsa das temporadas
