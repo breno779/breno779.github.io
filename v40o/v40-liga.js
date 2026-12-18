@@ -371,7 +371,7 @@
   // jogos de uma edição diferente, vindos de outro aparelho ou da nuvem, não se misturam.
   // 'serie-1218b' (pedido): NÃO é Liga nova — os jogos antigos (por temporada) voltam, cada temporada
   // vira a série inteira; se duas temporadas já tinham jogado contra o mesmo time, fica o 1º jogo.
-  const L4_EP = V40.ligaWholeSeries ? 'serie-1218b' : undefined;
+  const L4_EP = V40.ligaWholeSeries ? 'serie-1218c' : undefined;
   V40.L4_EP = L4_EP;
   const toWhole = id => { const m = /^T:s:(.+)\|[^|]*$/.exec(id); return m ? 'T:S:' + m[1] : id; };
   (function wholeSeriesMerge() {
@@ -382,19 +382,24 @@
       let bk = V40.get('backup-liga-1218', null);
       // aparelho que ainda não tinha passado pelo reset: a Liga daqui É a antiga
       if (!bk && cur && !cur.ep) { bk = { liga4: cur, history: V40.get('liga4-history', null), liberta: V40.get('liga4-liberta', null), at: new Date().toISOString() }; V40.set('backup-liga-1218', bk); }
-      if (cur && cur.ep && !V40.get('backup-liga-1218b', null)) V40.set('backup-liga-1218b', cur);   // a "Liga nova" de hoje, por garantia
+      if (cur && cur.ep && !V40.get('backup-liga-1218b', null)) V40.set('backup-liga-1218b', cur);
+      // 'serie-1218c' (pedido): nada se perde — confronto repetido (T1 × X e T2 × X) e temporada contra
+      // temporada da mesma série (T1 × T2) continuam valendo pontos pra série, guardados em st.legacy.
+      // Só não tem jogo NOVO da série contra ela mesma nem confronto repetido.   // a "Liga nova" de hoje, por garantia
       const old = (bk && bk.liga4) || { res: {}, log: [] };
-      const out = { res: {}, log: [], score: {}, ep: L4_EP, day: null, months: old.months || {} };
+      const out = { res: {}, log: [], score: {}, legacy: [], ep: L4_EP, day: null, months: old.months || {} };
       let dup = 0, same = 0;
-      const addFrom = (src, map) => {
+      const addFrom = (src, map, keepAll) => {
         const log = (src.log || []).filter((k, i, arr) => src.res && src.res[k] && arr.indexOf(k) === i);
         Object.keys(src.res || {}).forEach(k => { if (!log.includes(k)) log.push(k); });
         log.forEach(k => {
           const [a0, b0] = k.split('§'); const a = map(a0), b = map(b0);
-          if (a === b) { same++; return; }                   // temporada × temporada da mesma série
+          const v0 = src.res[k], sc0 = (src.score || {})[k];
+          // v0/sc0 são do ponto de vista de a0 (1º do par antigo) → a
+          if (a === b) { if (keepAll) { same++; out.legacy.push({ a, b, v: v0, sc: sc0 || null, at: out.log.length }); } return; }
           const nk = a < b ? a + '§' + b : b + '§' + a;
-          if (out.res[nk]) { dup++; return; }                // já teve esse confronto: fica o 1º
-          let v = src.res[k], sc = (src.score || {})[k];
+          if (out.res[nk]) { if (keepAll) { dup++; out.legacy.push({ a, b, v: v0, sc: sc0 || null, at: out.log.length }); } return; }
+          let v = v0, sc = sc0;
           if (nk.split('§')[0] !== a) {                      // ordem do par virou: vira o resultado
             if (v !== 'd') v = v === 'a' ? 'b' : 'a';
             if (Array.isArray(sc)) sc = sc.length > 2 ? [sc[1], sc[0], sc[3], sc[2]] : [sc[1], sc[0]];
@@ -402,13 +407,13 @@
           out.res[nk] = v; out.log.push(nk); if (sc) out.score[nk] = sc;
         });
       };
-      addFrom(old, toWhole);                                 // 1º: os jogos da Liga antiga
-      if (cur && cur.ep) addFrom(cur, x => x);               // depois: os que você jogou hoje na edição zerada
+      addFrom(old, toWhole, true);                           // 1º: os jogos da Liga antiga (todos valem)
+      if (cur && cur.ep) addFrom(cur, toWhole, false);               // depois: os que você jogou hoje na edição zerada
       if (cur && cur.ep && cur.day && cur.day.d === V40.today()) out.day = { d: cur.day.d, keys: (cur.day.keys || []).filter(k => out.res[k]) };
       V40.set(L4_KEY, out);
       V40.set('liga4-history', []);
       V40.set('liga4-liberta', (bk && bk.liberta) || null);
-      if (Object.keys(out.res).length) setTimeout(() => { try { V40.toast(`↩️ Liga antiga de volta: ${out.log.length} jogos, agora com cada série como um time só` + (dup ? ` (${dup} jogo(s) repetido(s) de temporadas ficaram só com o 1º)` : '')); } catch (e) {} }, 1200);
+      if (Object.keys(out.res).length) setTimeout(() => { try { V40.toast(`↩️ Liga antiga de volta: ${out.log.length} jogos, agora com cada série como um time só` + (dup ? ` (+${dup + same} jogo(s) entre temporadas contando pontos pra série)` : '')); } catch (e) {} }, 1200);
     } catch (e) { console.error(e); }
   })();
   // nº de rodadas que a Liga tinha antes do reset (backup-liga-1218) × tamanho da rodada de agora
@@ -460,6 +465,22 @@
       A.GP += g[0]; A.GC += g[1]; B.GP += g[1]; B.GC += g[0]; A.SG = A.GP - A.GC; B.SG = B.GP - B.GC;
       if (r === 'd') { A.E++; B.E++; A.P++; B.P++; }
       else if (r === 'a') { A.V++; B.D++; A.P += 3; }
+      else { B.V++; A.D++; B.P += 3; }
+    });
+    // jogos antigos que não viram confronto (repetidos / temporada × temporada): pontos pra série
+    (st.legacy || []).forEach(g => {
+      const A = by[g.a], B = by[g.b];
+      if (!A || !B) return;
+      const gg = V40.futGoals(g.sc, g.v);
+      if (A === B) {   // T1 × T2: a série ganha os pontos do vencedor (3) ou do empate (1)
+        A.J++; A.GP += gg[0] + gg[1]; A.GC += gg[0] + gg[1];
+        if (g.v === 'd') { A.E++; A.P++; } else { A.V++; A.P += 3; }
+        A.SG = A.GP - A.GC; return;
+      }
+      A.J++; B.J++;
+      A.GP += gg[0]; A.GC += gg[1]; B.GP += gg[1]; B.GC += gg[0]; A.SG = A.GP - A.GC; B.SG = B.GP - B.GC;
+      if (g.v === 'd') { A.E++; B.E++; A.P++; B.P++; }
+      else if (g.v === 'a') { A.V++; B.D++; A.P += 3; }
       else { B.V++; A.D++; B.P += 3; }
     });
     const list = teams.slice();
@@ -2296,12 +2317,20 @@
     const log = (st.log || []).filter((k, i, a) => st.res[k] && a.indexOf(k) === i).filter(k => { const [a, b] = k.split('§'); return ids.has(a) && ids.has(b); });
     let leader = null, total = 0;
     const better = (x, y) => (x.P - y.P) || (x.V - y.V) || (x.SG - y.SG) || (x.GP - y.GP) || (String(y.name).localeCompare(String(x.name)));
-    log.forEach(k => {
-      const [a, b] = k.split('§'); const r = st.res[k];
-      const g = V40.futGoals((st.score || {})[k], r);
-      const A = T[a], B = T[b];
-      A.GP += g[0]; B.GP += g[1]; A.SG += g[0] - g[1]; B.SG += g[1] - g[0];
-      if (r === 'd') { A.P++; B.P++; } else if (r === 'a') { A.P += 3; A.V++; } else { B.P += 3; B.V++; }
+    // jogos antigos guardados à parte (st.legacy) entram na ordem em que aconteceram
+    const fullLog = (st.log || []).filter((k, i, a) => st.res[k] && a.indexOf(k) === i);
+    const legAt = {}; (st.legacy || []).forEach(g => { if (T[g.a] && T[g.b]) (legAt[g.at] = legAt[g.at] || []).push(g); });
+    const seq = [];
+    fullLog.forEach((k, i) => { (legAt[i] || []).forEach(g => seq.push(g)); const [a, b] = k.split('§'); if (ids.has(a) && ids.has(b)) seq.push({ a, b, v: st.res[k], sc: (st.score || {})[k] }); });
+    Object.keys(legAt).filter(i => +i >= fullLog.length).forEach(i => legAt[i].forEach(g => seq.push(g)));
+    seq.forEach(x => {
+      const A = T[x.a], B = T[x.b], r = x.v;
+      const g = V40.futGoals(x.sc, r);
+      if (A === B) { if (r === 'd') A.P++; else { A.P += 3; A.V++; } }
+      else {
+        A.GP += g[0]; B.GP += g[1]; A.SG += g[0] - g[1]; B.SG += g[1] - g[0];
+        if (r === 'd') { A.P++; B.P++; } else if (r === 'a') { A.P += 3; A.V++; } else { B.P += 3; B.V++; }
+      }
       let top = null; Object.values(T).forEach(x => { if (!top || better(x, top) > 0) top = x; });
       if (!top || !top.P) return;
       total++;
