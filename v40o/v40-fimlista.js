@@ -203,13 +203,21 @@
     el.querySelectorAll(`[data-penid="${id}"]`).forEach(b => b.addEventListener('click', () => { apply(b.dataset.penrm, 0); V40.renderLiga(); }));
   };
   const tableHtml = (ed, rows, opts) => `<div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${rows.map((r, k) => `<div class="v40-l4row g9 ${opts && opts.mark ? opts.mark(k, r) : ''}"><span class="lpos">${k + 1}º</span><span class="lname">${nm(ed, r.pid)}${penBadge(r.pen)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div>`;
+  const clsOf = (a, b) => (V40.classicPids ? V40.classicPids(a, b) : null);
+  const clsTag = (a, b) => { const f = clsOf(a, b); return f ? ` <small style="color:var(--gold,#e8b84a);white-space:nowrap;">⚡ ${esc(f.name)}</small>` : ''; };
+  function clsList(pairs) { const L = []; pairs.forEach(([a, b]) => { const f = clsOf(a, b); if (f) L.push({ a, b, f }); }); return L; }
+  function clsCard(L, nmf, title) {
+    if (!L.length) return '';
+    return `<div class="stat-card"><h4>⚡ ${title || 'Clássicos'} (${L.length})</h4>${L.map(x => `<div class="v40-row"><span style="flex:1">${nmf(x.a)} <b>×</b> ${nmf(x.b)}</span><small class="v40-muted">${x.f.emoji} ${esc(x.f.name)}</small></div>`).join('')}</div>`;
+  }
+  V40.clsList = clsList; V40.clsCard = clsCard; V40.clsTag = clsTag;
   function compHtml(def) {
     const ed = V40.get(def.key, null);
     const head = `<h4>${def.title}${ed ? ` <small class="v40-muted">· edição ${ed.n}</small>` : ''}</h4><details class="v40-help"><summary>📜 Regulamento</summary><ol style="margin:6px 0 0 18px;padding:0;font-size:0.8rem;">${def.rules.map(r => `<li>${r}</li>`).join('')}</ol></details>`;
     if (!ed) {
       const pv = def.preview();
       return `<div class="stat-card">${head}${pv.html}
-        <button class="v40-primary" id="v40FimStart" style="margin-top:10px;width:100%;" ${pv.ok ? '' : 'disabled'}>${pv.ok ? `▶️ Começar ${def.short}` : (pv.lock || '🔒 Ainda não')}</button></div>`;
+        <button class="v40-primary" id="v40FimStart" style="margin-top:10px;width:100%;" ${pv.ok ? '' : 'disabled'}>${pv.ok ? `▶️ Começar ${def.short}` : (pv.lock || '🔒 Ainda não')}</button>${pv.ok && pv.list && pv.list.length ? V40.penPanelHtml('v40FimPen', pv.list.map(r => ({ pid: r.pid, name: r.name, icon: r.icon })), (V40.get('pen-pend', null) || {})[def.key]) + '<p class="v40-muted" style="margin:4px 0 0;font-size:0.75rem;">A punição vale desde o 1º jogo.</p>' : ''}</div>${(() => { const pl = (pv.list || []).map(r => r.pid).filter(Boolean), prs = []; for (let a = 0; a < pl.length; a++) for (let b = a + 1; b < pl.length; b++) prs.push([pl[a], pl[b]]); return clsCard(clsList(prs), p => { const r = pv.list.find(x => x.pid === p) || {}; return `${r.icon || ''} ${esc(r.name || p)}`; }, (def.key || '').endsWith('-sb') ? 'Clássicos' : 'Clássicos possíveis'); })()}`;
     }
     const S = solve(ed);
     const cur = S.cur;
@@ -221,7 +229,7 @@
       const A = teamOf(ed, cur.a), B = teamOf(ed, cur.b);
       const card = (t, side) => (V40.teamCard ? V40.teamCard(t, `data-fimpick="${cur.key}" data-side="${side}"`) : `<button class="v40-l4-team" data-fimpick="${cur.key}" data-side="${side}">${t.icon || ''} ${esc(t.name)}</button>`);
       h += `<p class="v40-muted" style="margin:4px 0;">${done} de ${S.games.filter(x => x.a !== null).length} jogos</p>
-        <h4 style="margin:6px 0;">⚔️ ${esc(cur.label)}</h4>
+        <h4 style="margin:6px 0;">⚔️ ${esc(cur.label)}</h4>${(() => { const f = clsOf(cur.a, cur.b); return f && V40.classicBanner ? V40.classicBanner(f) : ''; })()}
         <p class="v40-muted" style="margin-top:-4px;">${cur.draw ? 'Simule ou toque no vencedor (= pra empate).' : 'Mata-mata não tem empate: simule (prorrogação e pênaltis se precisar) ou toque no vencedor.'}</p>
         <div class="v40-l4-match">${card(A, 'a')}${cur.draw ? `<button class="v40-l4-draw" data-fimpick="${cur.key}" data-side="d">=</button>` : '<div class="v40-vs">VS</div>'}${card(B, 'b')}</div>
         <div class="v40-fut-btns"><button class="v40-primary" id="v40FimOne" data-watch="1">▶️ Simular jogo</button><button id="v40FimQ">⚡ Direto pro resultado</button><button id="v40FimPhase">⏩ Simular a fase</button><button id="v40FimAll">⏭ Simular tudo</button></div>`;
@@ -233,10 +241,13 @@
     const ko = S.games.filter(x => x.phase !== 'grupos' && x.phase !== 'turno' && x.phase !== 'returno');
     if (ko.length && ed.fmt !== 'one') {
       const phases = [...new Set(ko.map(x => x.phase))];
-      h += `<div class="stat-card"><h4>⚔️ Mata-mata</h4><div class="v40-ko-bracket">${phases.map(ph => { const gs = ko.filter(x => x.phase === ph); return `<div class="v40-ko-round"><div class="v40-ko-rname">${ph === 'third' ? '🥉 3º lugar' : koName(+ph.slice(1))}</div>${gs.map(m => `<div class="v40-ko-m">${(ed.score || {})[m.key] ? `<small class="v40-fut-sc">${V40.futTxt(ed.score[m.key])}</small>` : ''}<span class="${m.done && m.w === m.a ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.a)}</span><span class="${m.done && m.w === m.b ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.b)}</span></div>`).join('')}</div>`; }).join('')}</div></div>`;
+      h += `<div class="stat-card"><h4>⚔️ Mata-mata</h4><div class="v40-ko-bracket">${phases.map(ph => { const gs = ko.filter(x => x.phase === ph); return `<div class="v40-ko-round"><div class="v40-ko-rname">${ph === 'third' ? '🥉 3º lugar' : koName(+ph.slice(1))}</div>${gs.map(m => `<div class="v40-ko-m">${m.a && m.b && clsOf(m.a, m.b) ? '<small>⚡ clássico</small>' : ''}${(ed.score || {})[m.key] ? `<small class="v40-fut-sc">${V40.futTxt(ed.score[m.key])}</small>` : ''}<span class="${m.done && m.w === m.a ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.a)}</span><span class="${m.done && m.w === m.b ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.b)}</span></div>`).join('')}</div>`; }).join('')}</div></div>`;
     }
     const played = (ed.log || []).slice().reverse().slice(0, 12).map(k => S.games.find(x => x.key === k)).filter(x => x && x.done && x.a && x.b);
-    if (played.length) h += `<div class="stat-card v40-recap-list"><h4>🗒️ Últimos resultados</h4>${played.map(m => { const A = teamOf(ed, m.a), B = teamOf(ed, m.b), sc = (ed.score || {})[m.key]; return `<div class="v40-row"><span style="flex:1">${nm(ed, m.a)} <b>×</b> ${nm(ed, m.b)}<br><small class="v40-muted">${sc ? `<b>${V40.futTxt(sc)}</b> · ` : ''}${m.w ? 'venceu ' + esc(teamOf(ed, m.w).name) : 'empate'} · ${esc(m.label)}</small></span>${V40.futReplayBtn(def.pre + '|' + ed.n + '|' + m.key, A, B, sc, ed.res[m.key])}</div>`; }).join('')}</div>`;
+    if (played.length) h += `<div class="stat-card v40-recap-list"><h4>🗒️ Últimos resultados</h4>${played.map(m => { const A = teamOf(ed, m.a), B = teamOf(ed, m.b), sc = (ed.score || {})[m.key]; return `<div class="v40-row"><span style="flex:1">${nm(ed, m.a)} <b>×</b> ${nm(ed, m.b)}${clsTag(m.a, m.b)}<br><small class="v40-muted">${sc ? `<b>${V40.futTxt(sc)}</b> · ` : ''}${m.w ? 'venceu ' + esc(teamOf(ed, m.w).name) : 'empate'} · ${esc(m.label)}</small></span>${V40.futReplayBtn(def.pre + '|' + ed.n + '|' + m.key, A, B, sc, ed.res[m.key])}</div>`; }).join('')}</div>`;
+    { const prs = [], seen = new Set();
+      S.games.forEach(g => { if (!g.a || !g.b || !['grupos', 'turno', 'returno'].includes(g.phase)) return; const k2 = g.a < g.b ? g.a + '|' + g.b : g.b + '|' + g.a; if (seen.has(k2)) return; seen.add(k2); prs.push([g.a, g.b]); });
+      h += clsCard(clsList(prs), p => nm(ed, p)); }
     h += `<div class="stat-card"><button id="v40FimUndo" ${(ed.log || []).length ? '' : 'disabled'}>↺ Desfazer último</button> <button id="v40FimReset">🗑 Recomeçar</button>${(ed.fmt === 'gk' || ed.fmt === 'g32' || ed.fmt === 'rr2') ? V40.penPanelHtml('v40FimPen', ed.seeds.map(p => teamOf(ed, p)), ed.pen) : ''}</div>`;
     return h;
   }
@@ -252,7 +263,8 @@
       try { const A = teamOf(ed, g.a), B = teamOf(ed, g.b); sm = V40.futSimAs(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, !g.draw, [], [], side); } catch (e) {}
       record(def, g.key, sm, sm ? null : side); V40.renderLiga();
     }));
-    V40.penPanelWire(el, 'v40FimPen', (pid, n) => { const ed = V40.get(def.key, null); if (!ed) return; ed.pen = ed.pen || {}; ed.pen[pid] = (n ? (ed.pen[pid] || 0) + n : 0); if (!ed.pen[pid]) delete ed.pen[pid]; V40.set(def.key, ed); });
+    V40.penPanelWire(el, 'v40FimPen', (pid, n) => { const ed = V40.get(def.key, null);
+      if (!ed) { const P = V40.get('pen-pend', null) || {}; const m = P[def.key] || {}; m[pid] = n ? (m[pid] || 0) + n : 0; if (!m[pid]) delete m[pid]; P[def.key] = m; V40.set('pen-pend', P); return; } ed.pen = ed.pen || {}; ed.pen[pid] = (n ? (ed.pen[pid] || 0) + n : 0); if (!ed.pen[pid]) delete ed.pen[pid]; V40.set(def.key, ed); });
     const b1 = el.querySelector('#v40FimOne'); if (b1) b1.addEventListener('click', () => play(def, 'one', b1));
     const bq = el.querySelector('#v40FimQ'); if (bq) bq.addEventListener('click', () => play(def, 'one', bq));
     const bp = el.querySelector('#v40FimPhase'); if (bp) bp.addEventListener('click', () => play(def, 'phase', bp));

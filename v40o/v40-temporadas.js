@@ -270,7 +270,7 @@
         const t = tb(k), s = split(t.length);
         const list = kind === 'inf' ? t.slice(0, s.inf) : kind === 'nex' ? t.slice(s.inf, s.inf + s.nex) : t.slice(t.length - s.pio);
         const off = kind === 'inf' ? 0 : kind === 'nex' ? s.inf : t.length - s.pio;
-        return { ok: list.length >= 4, lock: '🔒 Poucos times', list, html: `<p class="v40-muted">${list.length} times (do ${off + 1}º ao ${off + list.length}º da ${T}).</p>${list.map((r, n) => `<div class="v40-row"><span style="width:3em">${off + n + 1}º</span><span style="flex:1">${r.icon || ''} ${esc(r.name)}</span><b>${r.P}</b></div>`).join('')}` };
+        return { ok: list.length >= 4, lock: '🔒 Poucos times', list, html: `<p class="v40-muted">${list.length} times (do ${off + 1}º ao ${off + list.length}º da ${T}).</p>${list.map((r, n) => { const pn = ((V40.get('pen-pend', null) || {})[`temp${k}-${kind}`] || {})[r.pid]; return `<div class="v40-row"><span style="width:3em">${off + n + 1}º</span><span style="flex:1">${r.icon || ''} ${esc(r.name)}${pn ? ` <small style="color:#e05a5a">⚠️ começa com −${pn} pts</small>` : ''}</span><b>${r.P}</b></div>`; }).join('')}` };
       },
       start(pv) {
         const seeds = pv.list.map(r => r.pid), by = F.liveBy();
@@ -386,6 +386,7 @@
     else if (nxt) {
       const left = pr.total - pr.played;
       if (k > 1 && !(st.log || []).length) h += `<p style="margin:4px 0;font-weight:800;color:var(--gold,#e8b84a);">🎉 Jogo de abertura: o atual campeão (Liga ${NAMES[k - 2]}) começa a ${T}</p>`;
+      { const f = V40.classicPids && V40.classicPids(nxt[0].t.pid, nxt[1].t.pid); if (f && V40.classicBanner) h += V40.classicBanner(f); }
       h += `<div class="v40-l4-match"><div class="v40-l4-team">${nxt[0].t.icon} ${esc(nxt[0].t.name)}</div><span class="v40-l4-draw">×</span><div class="v40-l4-team">${nxt[1].t.icon} ${esc(nxt[1].t.name)}</div></div>
         <div class="v40-fut-btns"><button class="v40-primary" id="v40TpOne" data-watch="1">▶️ Simular jogo</button><button id="v40TpQ">⚡ Direto pro resultado</button>${left > 1 ? `<button id="v40TpAll" data-n="${left}">⏭ Simular os ${left} que faltam</button>` : ''}</div>`;
     } else h += `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou.</b><br><span class="v40-muted">A ${T} acaba quando a lista chegar a ${pct(k)}%; até lá, cada título novo entra e joga contra todos.</span></div>`;
@@ -395,7 +396,7 @@
     const last = (st.log || []).slice(-10).reverse();
     if (last.length) {
       const M = {}; members(k, st).forEach(x => { M[x.i] = x.t; });
-      h += `<div class="stat-card v40-recap-list"><h4>🗒️ Últimos resultados</h4>${last.map(key => { const [i, j] = key.split('_').map(Number), A = M[i], B = M[j]; if (!A || !B) return ''; const r = st.res[key], sc = st.sc[key]; return `<div class="v40-row"><span style="flex:1">${A.icon} ${esc(A.name)} <b>×</b> ${B.icon} ${esc(B.name)}<br><small class="v40-muted">${sc ? `<b>${sc[0]} × ${sc[1]}</b> · ` : ''}${r === 'd' ? 'empate' : 'venceu ' + esc((r === 'a' ? A : B).name)}</small></span>${V40.futReplayBtn('tp' + k + '|' + key, A, B, sc, r)}</div>`; }).join('')}</div>`;
+      h += `<div class="stat-card v40-recap-list"><h4>🗒️ Últimos resultados</h4>${last.map(key => { const [i, j] = key.split('_').map(Number), A = M[i], B = M[j]; if (!A || !B) return ''; const r = st.res[key], sc = st.sc[key]; return `<div class="v40-row"><span style="flex:1">${A.icon} ${esc(A.name)} <b>×</b> ${B.icon} ${esc(B.name)}${V40.clsTag ? V40.clsTag(A.pid, B.pid) : ''}<br><small class="v40-muted">${sc ? `<b>${sc[0]} × ${sc[1]}</b> · ` : ''}${r === 'd' ? 'empate' : 'venceu ' + esc((r === 'a' ? A : B).name)}</small></span>${V40.futReplayBtn('tp' + k + '|' + key, A, B, sc, r)}</div>`; }).join('')}</div>`;
     }
     if (st.teams && st.teams.length) h += `<div class="stat-card">${V40.penPanelHtml('v40TpPen', members(k, st).map(x => x.t), st.pen)}</div>`;
     return h;

@@ -339,7 +339,9 @@
     { id: 'estranho', re: /Doctor Strange/, name: 'Clássico Místico', emoji: '🔮', c: ['#3d1a5b', '#ff9f1c'], pat: 'rings' },
     { id: 'quarteto', re: /Fantastic Four/, name: 'Clássico Fantástico', emoji: '🔵', c: ['#1f4e9c', '#dfe7f5'], pat: 'rings' },
     { id: 'hulk', re: /Hulk/, name: 'Clássico Esmaga', emoji: '💚', c: ['#1b5e20', '#6a1b9a'], pat: 'grid' },
-    { id: 'demolidor', re: /Daredevil/, name: "Clássico de Hell's Kitchen", emoji: '😈', c: ['#6a040f', '#111111'], pat: 'city' },
+    { id: 'blade', re: /^Blade/, name: 'Clássico do Caçador de Vampiros', emoji: '🧛', c: ['#2b0000', '#9d0208'], pat: 'goo' },
+    { id: 'motoqueiro', re: /Ghost Rider|Motoqueiro Fantasma/, name: 'Clássico do Inferno', emoji: '🔥', c: ['#1a1a1a', '#e85d04'], pat: 'bolt' },
+    { id: 'demolidor', re: /Daredevil|Elektra|Demolidor/, name: "Clássico de Hell's Kitchen", emoji: '😈', c: ['#6a040f', '#111111'], pat: 'city' },
     { id: 'ruas', re: /Jessica Jones|Luke Cage|Iron Fist|Defenders|Punisher/, name: 'Clássico das Ruas', emoji: '🏙️', c: ['#2b2d42', '#ef233c'], pat: 'city' },
     { id: 'westview', re: /WandaVision|Agatha|VisionQuest/, name: 'Clássico de Westview', emoji: '📺', c: ['#ad1457', '#ffca28'], pat: 'tv' },
     { id: 'loki', re: /^Loki/, name: 'Clássico da TVA', emoji: '🐍', c: ['#14532d', '#d4af37'], pat: 'clock' },
@@ -362,6 +364,14 @@
     const kind = simpleKind(it) === 'serie' ? 'serie' : 'filme';
     const f = franchiseOf({ items: [it], kind, base: V40.shortName(it) });
     return f && f.pat ? f : null;
+  };
+  V40.classicBanner = f => classicBanner(f);
+  // ⚡ clássico entre dois times pelo id (qualquer competição)
+  V40.classicPids = function (a, b) {
+    if (!a || !b || a === b) return null;
+    let by = V40._clsBy; if (!by || Date.now() - (V40._clsAt || 0) > 3000) { by = {}; try { V40.ligaTeams().forEach(t => { by[t.pid] = t; }); } catch (e) {} V40._clsBy = by; V40._clsAt = Date.now(); }
+    const A = by[a], B = by[b];
+    return V40.isClassic(A, B) ? A.franchise : null;
   };
   V40.isClassic = (a, b) => !!(a && b && a.franchise && b.franchise && a.franchise.id === b.franchise.id);
   const classicBanner = f => `<div class="v40-classic" data-pat="${f.pat}" style="--c1:${f.c[0]};--c2:${f.c[1]}">
