@@ -92,7 +92,10 @@
       A.J++; B.J++; A.GP += g[0]; A.GC += g[1]; B.GP += g[1]; B.GC += g[0];
       if (r === 'd') { A.E++; B.E++; A.P++; B.P++; } else if (r === 'a') { A.V++; B.D++; A.P += 3; } else { B.V++; A.D++; B.P += 3; }
     });
-    return Object.values(R).map(x => Object.assign(x, { SG: x.GP - x.GC })).sort((p, q) => (q.P - p.P) || (q.V - p.V) || (q.SG - p.SG) || (q.GP - p.GP) || p.name.localeCompare(q.name, 'pt-BR')).map((x, n) => Object.assign(x, { pos: n + 1 }));
+    const out = Object.values(R).map(x => Object.assign(x, { SG: x.GP - x.GC })).sort((p, q) => (q.P - p.P) || (q.V - p.V) || (q.SG - p.SG) || (q.GP - p.GP) || p.name.localeCompare(q.name, 'pt-BR'));
+    // troca de posição decidida à mão (ex.: Elektra rebaixada no lugar do 1º da zona, 18/12/2026)
+    (st.swap || []).forEach(([a, b]) => { const ia = out.findIndex(x => x.pid === a), ib = out.findIndex(x => x.pid === b); if (ia >= 0 && ib >= 0) { const t = out[ia]; out[ia] = out[ib]; out[ib] = t; } });
+    return out.map((x, n) => Object.assign(x, { pos: n + 1 }));
   }
   function progress(k, st) {
     st = st || get(k); if (!st) return { n: 0, played: 0, total: 0 };
@@ -228,6 +231,7 @@
   }
 
   // ---------- copas de cada temporada ----------
+  V40._tempCupDef = (k, kind) => cupDef(k, kind);
   const tb = k => standings(k);
   function cupDef(k, kind) {
     const T = NAMES[k - 1];
@@ -394,6 +398,45 @@
       if (rb && rs) rb.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pid = rs.value; const nm0 = (rs.selectedOptions[0] || {}).textContent || ''; if (!confirm(`Refazer os jogos de ${nm0.replace(/ \(\d+ jogos\)$/, '')} na ${NAMES[k - 1]}?`)) return; const n = redoTeam(k, pid); V40.toast(n ? `🔁 ${n} jogo(s) voltaram pra simular` : 'Esse time ainda não tinha jogos'); V40.renderLiga(); });
     } else F.wireComp(cupDef(k, V40.tempSel.part), el);
   }
+  // 18/12/2026 (pedido): Elektra (nota 2) tinha subido pra nota 8 por um bug e caiu na Copa Nexus.
+  // Volta a nota 2, ela vai pro rebaixamento no lugar do 1º da zona (que vai pra Copa Nexus),
+  // e a Copa Nexus recomeça do zero com os mesmos grupos
+  setTimeout(() => {
+    try {
+      if (V40.get('elektra-down-1218', false)) return;
+      const it = (typeof items !== 'undefined' ? items : []).find(x => x.key === 'k32');
+      if (it && it.rating !== 2) { it.rating = 2; delete it.ratingAuto; try { save(); render(); } catch (e) {} }
+      const by = F.liveBy(); const pid = Object.keys(by).find(p => /^Elektra$/i.test((by[p].name || '').trim()));
+      if (!pid) return;
+      let did = false;
+      for (let k = 1; k <= NT; k++) {
+        const nx = V40.get(`temp${k}-nex`, null);
+        if (!nx || !(nx.seeds || []).includes(pid)) continue;
+        const st = get(k); if (!st) continue;
+        const t0 = standings(k), s = split(t0.length), z = t0[t0.length - s.pio];
+        if (!z || z.pid === pid) continue;
+        st.swap = (st.swap || []).concat([[pid, z.pid]]); put(k, st);
+        const zt = { pid: z.pid, name: z.name, icon: z.icon || '🎬' };
+        nx.seeds = nx.seeds.map(p => p === pid ? z.pid : p);
+        nx.teams = (nx.teams || []).filter(t => t.pid !== pid).concat([zt]);
+        nx.res = {}; nx.log = []; nx.score = {}; nx.champion = null; nx.vice = null; delete nx.finishedAt;
+        V40.set(`temp${k}-nex`, nx);
+        const sb = V40.get(`temp${k}-sb`, null);
+        if (sb && (sb.seeds || []).includes(z.pid)) {
+          sb.seeds = sb.seeds.map(p => p === z.pid ? pid : p);
+          sb.teams = (sb.teams || []).filter(t => t.pid !== z.pid).concat([{ pid, name: by[pid].name, icon: by[pid].icon || '🎬' }]);
+          try { F.solve(sb).games.forEach(g => { if ((g.a === pid || g.b === pid) && sb.res[g.key]) { delete sb.res[g.key]; delete (sb.score || {})[g.key]; } }); } catch (e) {}
+          const keys = new Set(Object.keys(sb.res)); sb.log = (sb.log || []).filter(x => keys.has(x));
+          if (sb.champion) { sb.champion = null; sb.vice = null; delete sb.finishedAt; }
+          V40.set(`temp${k}-sb`, sb);
+        }
+        V40.set('elektra-down-1218', true); did = true;
+        V40.toast(`⛓️ Elektra rebaixada na ${NAMES[k - 1]} (nota 2) · ${z.name} vai pra Copa Nexus, que recomeçou do zero`);
+      }
+      if (!did) V40.set('elektra-down-1218', true);
+      try { V40.renderLiga(); } catch (e) {}
+    } catch (e) { console.error(e); }
+  }, 2500);
   // 18/12/2026 (pedido): o jogo já feito na T2 (Spider-Noir × X-Men: A Série Animada T4) sai dos
   // concluídos, fica guardado e vira o 2º jogo da T2 (o 1º é a abertura do campeão da T1)
   setTimeout(() => {

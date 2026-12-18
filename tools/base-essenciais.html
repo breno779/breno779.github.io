@@ -1195,7 +1195,8 @@ function reconcileWithNewList(oldItems, oldVersion) {
     const fresh = { ...def, id: nid++ };
     if (match) {
       fresh.done = match.done || fresh.done;
-      if (match.rating) fresh.rating = match.rating <= 5 ? match.rating * 2 : match.rating;
+      // (18/12/2026) não dobra mais notas baixas: a conversão antiga de 5 estrelas pra 10 transformava 2 em 4 e depois em 8
+      if (match.rating) fresh.rating = match.rating;
       if (match.favorite) fresh.favorite = match.favorite;
       // preserva o texto salvo — permite editar o nome/descrição de um item sem perder o
       // progresso/nota dele quando o conteúdo padrão for atualizado depois.
