@@ -371,7 +371,7 @@
   // jogos de uma edição diferente, vindos de outro aparelho ou da nuvem, não se misturam.
   // 'serie-1218b' (pedido): NÃO é Liga nova — os jogos antigos (por temporada) voltam, cada temporada
   // vira a série inteira; se duas temporadas já tinham jogado contra o mesmo time, fica o 1º jogo.
-  const L4_EP = V40.ligaWholeSeries ? 'serie-1218c' : undefined;
+  const L4_EP = V40.ligaWholeSeries ? 'serie-1218d' : undefined;
   V40.L4_EP = L4_EP;
   const toWhole = id => { const m = /^T:s:(.+)\|[^|]*$/.exec(id); return m ? 'T:S:' + m[1] : id; };
   (function wholeSeriesMerge() {
@@ -379,6 +379,16 @@
     try {
       const cur = V40.get(L4_KEY, null);
       if (cur && cur.ep === L4_EP) return;
+      // 'serie-1218d' (pedido): confronto repetido NÃO soma (fica só o 1º jogo, senão a série com 5
+      // temporadas ficava com 100 jogos). Só T1 × T2 da mesma série continua dando os pontos pra série.
+      if (cur && cur.ep === 'serie-1218c') {
+        try { V40.set('backup-liga-1218c', { legacy: cur.legacy }); } catch (e) {}
+        cur.legacy = (cur.legacy || []).filter(g => g.a === g.b);
+        cur.ep = L4_EP;
+        V40.set(L4_KEY, cur);
+        setTimeout(() => { try { V40.toast('↩️ Corrigido: confronto repetido conta só o 1º jogo — cada série tem os jogos normais de novo'); } catch (e) {} }, 1200);
+        return;
+      }
       let bk = V40.get('backup-liga-1218', null);
       // aparelho que ainda não tinha passado pelo reset: a Liga daqui É a antiga
       if (!bk && cur && !cur.ep) { bk = { liga4: cur, history: V40.get('liga4-history', null), liberta: V40.get('liga4-liberta', null), at: new Date().toISOString() }; V40.set('backup-liga-1218', bk); }
@@ -398,7 +408,7 @@
           // v0/sc0 são do ponto de vista de a0 (1º do par antigo) → a
           if (a === b) { if (keepAll) { same++; out.legacy.push({ a, b, v: v0, sc: sc0 || null, at: out.log.length }); } return; }
           const nk = a < b ? a + '§' + b : b + '§' + a;
-          if (out.res[nk]) { if (keepAll) { dup++; out.legacy.push({ a, b, v: v0, sc: sc0 || null, at: out.log.length }); } return; }
+          if (out.res[nk]) { if (keepAll) dup++; return; }   // confronto repetido: fica só o 1º
           let v = v0, sc = sc0;
           if (nk.split('§')[0] !== a) {                      // ordem do par virou: vira o resultado
             if (v !== 'd') v = v === 'a' ? 'b' : 'a';
@@ -413,7 +423,7 @@
       V40.set(L4_KEY, out);
       V40.set('liga4-history', []);
       V40.set('liga4-liberta', (bk && bk.liberta) || null);
-      if (Object.keys(out.res).length) setTimeout(() => { try { V40.toast(`↩️ Liga antiga de volta: ${out.log.length} jogos, agora com cada série como um time só` + (dup ? ` (+${dup + same} jogo(s) entre temporadas contando pontos pra série)` : '')); } catch (e) {} }, 1200);
+      if (Object.keys(out.res).length) setTimeout(() => { try { V40.toast(`↩️ Liga antiga de volta: ${out.log.length} jogos, agora com cada série como um time só` + (dup ? (same ? ` (+${same} jogo(s) T1×T2 contando pontos pra série)` : '') : '')); } catch (e) {} }, 1200);
     } catch (e) { console.error(e); }
   })();
   // nº de rodadas que a Liga tinha antes do reset (backup-liga-1218) × tamanho da rodada de agora
