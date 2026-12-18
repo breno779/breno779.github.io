@@ -80,7 +80,7 @@
   // ---------- 29/80 galeria · 30 ranking geral · 66 rivalidades · 21 mercado ----------
   function galleryHtml() {
     const rows = [];
-    V40.get('liga4-campeoes', []).forEach(c => rows.push({ comp: '♾️ Liga do Infinito', n: c.n, name: c.name, d: (c.at || '').slice(0, 10) }));
+    V40.get('liga4-campeoes', []).forEach(c => rows.push({ comp: '♾️ Copa do Infinito', n: c.n, name: c.name, d: (c.at || '').slice(0, 10) }));
     V40.get('mundial-campeoes', []).forEach(c => rows.push({ comp: '🌀 Super Mundial', n: c.n, name: c.name, d: c.d }));
     (V40.get('extra-cup-champs', []) || []).forEach(c => rows.push({ comp: c.comp, n: c.n, name: c.name, d: c.d }));
     const count = {};

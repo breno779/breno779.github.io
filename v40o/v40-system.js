@@ -12,7 +12,7 @@
   V40.BUILD = BUILD;
   const MODE = window.V40_MODE || 'beta';
   V40.MODE = MODE;
-  V40.VERSION_LABEL = MODE === 'beta' ? 'v40.8.93 beta' : 'v40.8.93';
+  V40.VERSION_LABEL = MODE === 'beta' ? 'v40.8.92 beta' : 'v40.8.92';
 
   // =================== APARÊNCIA ===================
   let mql = null;
@@ -217,7 +217,7 @@
   const NEWS = [
     ['🚀', 'v40.8.30 — o pacotão', 'Cronograma: ⏪ adiar / ⏩ adiantar, folga e dia lento tocando no calendário, 🐢 semana lenta, ⏭ pular por enquanto, 📝 só resumo, contagem regressiva, 📜 mudanças. Lista: onde parei, tempo restante, meta da semana, ranking das notas, pular episódios, crossovers, 🎟 cinema, 📓 diário, 💊 cápsula do tempo, 🔗 ligar listas. Telas: você × internet, retrospectiva, mapa de crossovers, onde assistir, PDF, atalhos. Futebol: cartões, substituições, pênaltis, notas dos jogadores, craque do jogo, estádio e clima, estatísticas, minuto a minuto, 8× e próximo gol; Artilharia com Geral, Bola e Luva de Ouro, recordes, ranking geral, confronto direto, galeria; 🏟 Copas extras (Vilões, Heróis, Franquias, Desafio do Rei…); 27 conquistas; 🎮 Diversão: bolão, modo técnico, pergunta do dia, card FIFA, Hall da Fama, álbum, moedas e temas, "E se…?".'],
     ['🌌', 'v40.5 — Liga do Multiverso', 'Todos contra todos (você escolhe cada jogo, 3/1/0), cada temporada é um time, clássicos com arte, 1 rodada por dia, narração dos jogos, confronto direto e jogo extra pelo título, aba 📊 Números.'],
-    ['♾️', 'v40.5 — Liga do Infinito', 'Vagas crescem com a Liga (8 até 51 times, +1 por time, até 32 com fase de grupos), galeria das Manoplas e troféus novos da Liga.'],
+    ['♾️', 'v40.5 — Copa do Infinito', 'Vagas crescem com a Liga (8 até 51 times, +1 por time, até 32 com fase de grupos), galeria das Manoplas e troféus novos da Liga.'],
     ['🏠', 'v40.5 — Início e lista', 'Rodada do dia, próximas estreias com pôster, maratona do fim de semana, retrospectiva do mês, onde assistir na linha, aviso das cenas pós-créditos.'],
     ['☁️', 'v40.5 — Nuvem', 'Capas chegam pela sincronização (sem precisar da chave em todo aparelho) e a opção 🤝 Juntar sozinho. Listas do Doomsday com a v40 completa.'],
     ['🥇', 'Aba Liga', 'Pontos corridos por título (158 participantes; What If T1 e T2 valem 1 cada), campeonato de heróis em 3 tabelas, mata-mata dos 10, por fase, duelo, histórico, artilheiro e melhor defesa, imagem pra compartilhar.'],
@@ -244,7 +244,7 @@
     ['Como marco vários episódios?', 'Abra os episódios ▸ "✓ Marcar todos até hoje", ou segure o dedo num episódio pra marcar todos até ele.'],
     ['Onde ficam os extras de cada título?', 'Toque no NOME do título na Lista: aparecem quero rever, coleções, notas detalhadas, cartão do herói e duelo.'],
     ['A nota ainda conta na Liga?', 'Na tabela do campeonato não: lá vale quem você escolhe em cada jogo. A nota continua valendo no campeonato de heróis, no Por fase e no Duelo.'],
-    ['Como funciona o campeonato?', 'Todos contra todos: em ⚽ Jogos você escolhe o vencedor de cada partida ou dá empate (vitória 3, empate 1, derrota 0). Séries contam como 1 time. Os primeiros jogam a ♾️ Liga do Infinito: 8 vagas até 51 times, +1 por time novo, até 32 (com fase de grupos).'],
+    ['Como funciona o campeonato?', 'Todos contra todos: em ⚽ Jogos você escolhe o vencedor de cada partida ou dá empate (vitória 3, empate 1, derrota 0). Séries contam como 1 time. Os primeiros jogam a ♾️ Copa do Infinito: 8 vagas até 51 times, +1 por time novo, até 32 (com fase de grupos).'],
     ['Mudei o ritmo e quero voltar', 'Início ▸ ⏱ Episódios por dia ▸ escolha de novo. Vale a partir de amanhã; o passado não muda.'],
     ['Fiquei atrasado', 'Início ▸ botão vermelho de atraso ▸ escolha recomeçar de hoje ou diluir.'],
     ...(MODE === 'beta' ? [['A beta mexe no meu app de verdade?', 'Não. A beta tem a gaveta dela. Ela copiou seu progresso quando abriu pela primeira vez, e dá pra copiar de novo em Config.']] : []),

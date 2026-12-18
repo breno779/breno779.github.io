@@ -3,7 +3,7 @@
  *  A nota vira a "força" do time: quanto maior a diferença, maior a chance de vencer — mas sem
  *  garantia (zebra existe). Placar sorteado com distribuição de Poisson (como gols de verdade),
  *  minutos dos gols, prorrogação e pênaltis no mata-mata.
- *  Usado pela Liga do Multiverso, Liga do Infinito, Liga dos Episódios e Copa dos Campeões.
+ *  Usado pela Liga do Multiverso, Copa do Infinito, Liga dos Episódios e Copa dos Campeões.
  * ===================================================================== */
 (function () {
   'use strict';

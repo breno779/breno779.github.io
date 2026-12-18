@@ -1,7 +1,7 @@
 /* =====================================================================
  * UCM Watchlist — v40.8.8 — 🌀 Super Mundial do Multiverso da Loucura
  *  Reúne os campeões de todas as competições:
- *   🏅 campeão da Liga do Multiverso · ♾️ campeão da Liga do Infinito ·
+ *   🏅 campeão da Liga do Multiverso · ♾️ campeão da Copa do Infinito ·
  *   🏆 campeão da Copa dos Campeões (o melhor episódio)
  *  + 1 convidado (o melhor colocado da Liga que ainda não está no Mundial) → 4 times.
  *  Semifinais e final em jogo único (empate: prorrogação e pênaltis), simulado no futebol.
@@ -24,9 +24,9 @@
       ligaDone = prog.total > 0 && prog.played >= prog.total;
     } catch (e) {}
     out.push({ id: 'liga', label: '🏅 Campeão da Liga do Multiverso', team: ligaDone && table[0] ? table[0] : null });
-    // ♾️ Liga do Infinito
+    // ♾️ Copa do Infinito
     const lib = V40.get('liga4-liberta', null);
-    out.push({ id: 'copa', label: '♾️ Campeão da Liga do Infinito', team: lib && lib.champion && by[lib.champion] ? by[lib.champion] : null });
+    out.push({ id: 'copa', label: '♾️ Campeão da Copa do Infinito', team: lib && lib.champion && by[lib.champion] ? by[lib.champion] : null });
     // 🏆 Copa dos Campeões (episódios)
     const ec = V40.get('eps-copa', null);
     // o episódio campeão não joga sozinho: quem entra é a TEMPORADA dele (time da Liga do Multiverso)
@@ -99,7 +99,7 @@
     const ed = V40.get(KEY, null);
     const ready = sl.filter(s => s.team && !s.dup).length >= 4;
     const rules = `<details class="v40-help"><summary>📜 Regulamento</summary><ol style="margin:6px 0 0 18px;padding:0;font-size:0.8rem;">
-      <li>Jogam os campeões de todas as competições: Liga do Multiverso, Liga do Infinito e a <b>temporada</b> do melhor episódio (campeão da Copa dos Campeões). Episódio sozinho não joga: quem representa é a temporada dele.</li>
+      <li>Jogam os campeões de todas as competições: Liga do Multiverso, Copa do Infinito e a <b>temporada</b> do melhor episódio (campeão da Copa dos Campeões). Episódio sozinho não joga: quem representa é a temporada dele.</li>
       <li>A 4ª vaga é de um convidado: o melhor colocado da Liga do Multiverso que ainda não está no Mundial (se um time ocupa duas vagas, entra mais um convidado).</li>
       <li>Semifinais (1º × 4º e 2º × 3º, na ordem das vagas) e Grande Final, em jogo único. Empate: prorrogação e pênaltis.</li>
       <li>Simulação de futebol: a nota é a força de cada time e os personagens são os jogadores.</li>
@@ -201,7 +201,7 @@
 
   // =====================================================================
   // 🌀 18/12/2026 — lista Doomsday: Super Mundial com 14 times (pra ver o melhor filme/série da lista)
-  //  · vagas: campeão de cada competição (Liga, Liga do Infinito, Copa dos Campeões → temporada do
+  //  · vagas: campeão de cada competição (Liga, Copa do Infinito, Copa dos Campeões → temporada do
   //    episódio, e cada copa extra) + o Vingadores: Doomsday (anfitrião). Campeão repetido, campeão
   //    que não é filme/série (seleção, vilão, dupla…) ou copa sem campeão → vaga de convidado
   //    (o melhor da Liga que ainda não está).
@@ -220,7 +220,7 @@
     const out = [];
     out.push({ label: '🏅 Liga do Multiverso', team: ligaDone && table[0] ? by[table[0].pid] : null, wait: !ligaDone });
     const lib = V40.get('liga4-liberta', null);
-    out.push({ label: '♾️ Liga do Infinito', team: lib && lib.champion ? by[lib.champion] || null : null, wait: !(lib && lib.champion) });
+    out.push({ label: '♾️ Copa do Infinito', team: lib && lib.champion ? by[lib.champion] || null : null, wait: !(lib && lib.champion) });
     const ec = V40.get('eps-copa', null);
     const epT = ec && ec.champion ? epSeason(ec.champion, teams) : null;
     out.push({ label: '🏆 Copa dos Campeões (temporada do melhor episódio)', team: epT, wait: !(ec && ec.champion), note: ec && ec.champion && !epT ? 'temporada ainda não está na Liga' : null });
@@ -254,7 +254,7 @@
     out.push(hx);
     return { out, table, ligaDone, by, seen };
   }
-  // 18/12/2026: convidados são só 2 — o vice da Liga do Infinito e o anfitrião (Vingadores: Doomsday).
+  // 18/12/2026: convidados são só 2 — o vice da Copa do Infinito e o anfitrião (Vingadores: Doomsday).
   // As outras 12 vagas são dos campeões. Se um campeão repetir ou não for filme/série (ou a copa não
   // tiver campeão na hora de começar), entra um substituto: o melhor da Liga que ainda não está.
   function pick14() {
@@ -265,7 +265,7 @@
     const viceP = V40.libVice ? V40.libVice() : null;
     const vice = viceP && S.by[viceP] ? S.by[viceP] : null;
     S.vice = vice;
-    if (vice && !has(vice.pid)) chosen.push({ t: vice, why: '🎟️ Convidado — vice da Liga do Infinito' });
+    if (vice && !has(vice.pid)) chosen.push({ t: vice, why: '🎟️ Convidado — vice da Copa do Infinito' });
     const host = S.out.find(x => x.host);
     if (host && host.team && !has(host.team.pid)) chosen.push({ t: host.team, why: '🏟️ Convidado — anfitrião' });
     const subs = [];
@@ -349,8 +349,8 @@
     const ed = V40.get(KEY, null);
     if (ed && !isG14(ed)) return html0();
     const rules = `<details class="v40-help"><summary>📜 Regulamento (lista Doomsday)</summary><ol style="margin:6px 0 0 18px;padding:0;font-size:0.8rem;">
-      <li>14 times: o campeão de cada competição (Liga, Liga do Infinito, Copa dos Campeões — pela temporada do melhor episódio — e cada copa extra) + 2 convidados.</li>
-      <li>Convidados: o <b>vice da Liga do Infinito</b> e o <b>Vingadores: Doomsday</b> (anfitrião).</li>
+      <li>14 times: o campeão de cada competição (Liga, Copa do Infinito, Copa dos Campeões — pela temporada do melhor episódio — e cada copa extra) + 2 convidados.</li>
+      <li>Convidados: o <b>vice da Copa do Infinito</b> e o <b>Vingadores: Doomsday</b> (anfitrião).</li>
       <li>Campeão repetido, campeão que não é filme/série (seleção, vilão, dupla) ou copa sem campeão: entra um substituto, o melhor da Liga que ainda não está.</li>
       <li>2 grupos de 7, todos contra todos dentro do grupo (vitória 3, empate 1). Os 4 melhores de cada grupo vão pras quartas.</li>
       <li>Quartas: 1º A × 4º B, 2º B × 3º A, 1º B × 4º A, 2º A × 3º B. Depois semifinais, 3º lugar e final — sem empate (prorrogação e pênaltis).</li></ol></details>`;
@@ -371,7 +371,7 @@
       const hostRow = hostX ? `<div class="v40-row"><span style="flex:1">${hostX.label}<br><small>${hostX.team ? `${hostX.team.icon || ''} <b>${V40.esc(hostX.team.name)}</b>` : '⏳ falta marcar o filme'}</small></span></div>` : '';
       const extraSubs = subQ;   // substitutos que sobraram (vice repetido etc.)
       const pend = P.S.out.filter(x => x.wait).length;
-      const viceRow = `<div class="v40-row"><span style="flex:1">🎟️ Convidado — vice da Liga do Infinito<br><small class="${P.S.vice ? '' : 'v40-muted'}">${P.S.vice ? `${P.S.vice.icon || ''} <b>${V40.esc(P.S.vice.name)}</b>` : '⏳ ainda sem final'}</small></span></div>`;
+      const viceRow = `<div class="v40-row"><span style="flex:1">🎟️ Convidado — vice da Copa do Infinito<br><small class="${P.S.vice ? '' : 'v40-muted'}">${P.S.vice ? `${P.S.vice.icon || ''} <b>${V40.esc(P.S.vice.name)}</b>` : '⏳ ainda sem final'}</small></span></div>`;
       const can = P.S.ligaDone && P.chosen.length >= N14;
       return `<div class="stat-card"><h4>🌀 Super Mundial — 14 times</h4><p class="v40-muted" style="margin:0 0 6px;">Pra saber qual é o melhor filme ou série da lista Doomsday.</p>${rules}</div>
         <div class="stat-card"><h4>🎫 Vagas (${P.base.length}/14 definidas)</h4>${rows}${viceRow}${hostRow}${extraSubs.length ? `<div class="v40-row"><span style="flex:1">🔁 Outros substitutos (${extraSubs.length})<br><small>${extraSubs.map(c => `${c.t.icon || ''} ${V40.esc(c.t.name)}`).join(' · ')}</small></span></div>` : ''}
