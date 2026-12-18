@@ -140,6 +140,32 @@
     }
     return best;
   }
+  // 🔁 nota mudou (18/12/2026): os jogos do time nas temporadas voltam pra simular (e o resultado
+  // guardado dele é esquecido, pra sair de novo com a força nova)
+  function redoTeam(k, pid) {
+    const st = get(k); if (!st) return 0;
+    const idx = st.teams.indexOf(pid); if (idx < 0) return 0;
+    const hit = key => key.split('_').map(Number).includes(idx);
+    const gone = Object.keys(st.res).filter(hit);
+    gone.forEach(key => { delete st.res[key]; delete st.sc[key]; });
+    st.log = st.log.filter(key => !hit(key));
+    if (st.pre) { Object.keys(st.pre.res || {}).filter(hit).forEach(key => { delete st.pre.res[key]; if (st.pre.sc) delete st.pre.sc[key]; }); }
+    delete st.champAt; delete st.champ;
+    put(k, st);
+    const G = V40.get('temp-pre', null);
+    if (G) { let ch = 0; Object.keys(G).forEach(x => { if (x.split('§').includes(pid)) { delete G[x]; ch++; } }); if (ch) V40.set('temp-pre', G); }
+    return gone.length;
+  }
+  V40.tempRedoTeam = redoTeam;
+  V40.tempRedoKeys = function (keys) {
+    const ks = new Set(keys); let n = 0, names = new Set();
+    let teams = []; try { teams = V40.ligaTeams(); } catch (e) { return 0; }
+    teams.filter(t => (t.units || []).some(u => u.it && ks.has(u.it.key))).forEach(t => { for (let k = 1; k <= NT; k++) { const g = redoTeam(k, t.pid); if (g) { n += g; names.add(t.name); } } });
+    if (n) V40.toast(`📅 Temporadas: ${n} jogo(s) de ${[...names].slice(0, 3).join(', ')} voltaram pra simular`);
+    return n;
+  };
+  const oldRedo = V40.ligaRedoKeys;
+  if (oldRedo) V40.ligaRedoKeys = function (keys, why) { const r = oldRedo.apply(this, arguments); try { V40.tempRedoKeys(keys); } catch (e) {} return r; };
   async function playLeague(k, n, btn) {
     if (V40.guard && !V40.guard()) return;
     let done = 0;
@@ -298,6 +324,9 @@
         <div class="v40-fut-btns"><button class="v40-primary" id="v40TpOne" data-watch="1">▶️ Simular jogo</button><button id="v40TpQ">⚡ Direto pro resultado</button>${left > 1 ? `<button id="v40TpAll" data-n="${left}">⏭ Simular os ${left} que faltam</button>` : ''}</div>`;
     } else h += `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou.</b><br><span class="v40-muted">A ${T} acaba quando a lista chegar a ${pct(k)}%; até lá, cada título novo entra e joga contra todos.</span></div>`;
     h += `</div>`;
+    if (!locked && tab.length) h += `<div class="stat-card"><details class="v40-help"><summary>🔁 Refazer os jogos de um time (mudou a nota?)</summary>
+      <p class="v40-muted" style="margin:4px 0;">Os jogos dele nesta temporada voltam pra simular, com a força (nota) de agora.</p>
+      <div style="display:flex;gap:6px;"><select id="v40TpRedoSel" style="flex:1;min-width:0;">${tab.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map(r => `<option value="${esc(r.pid)}">${esc(r.name)} (${r.J} jogos)</option>`).join('')}</select><button id="v40TpRedo">🔁 Refazer</button></div></details></div>`;
     h += `<div class="stat-card"><h4>📋 Tabela da ${T}</h4><p class="v40-muted" style="margin-top:-4px;">🟢 1º–${s.inf}º Copa do Infinito · 🔵 ${s.inf + 1}º–${s.inf + s.nex}º Copa Nexus · 🔴 ${s.pio} últimos rebaixados (⛓️ Liga da Balsa)</p>
       <div class="v40-l4table">${tab.map((r, n) => `<div class="v40-l4row ${n < s.inf ? 'v40-q' : n >= tab.length - s.pio ? 'v40-z' : 'v40-nx'}"><span class="lpos">${n + 1}º</span><span class="lname">${r.icon} ${V40.teamLink ? V40.teamLink(r.t) : esc(r.name)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div></div>`;
     const last = (st.log || []).slice(-10).reverse();
@@ -330,6 +359,8 @@
       const o = el.querySelector('#v40TpOne'); if (o) o.addEventListener('click', () => playLeague(k, 1, o));
       const q = el.querySelector('#v40TpQ'); if (q) q.addEventListener('click', () => playLeague(k, 1, q));
       const a = el.querySelector('#v40TpAll'); if (a) a.addEventListener('click', () => playLeague(k, +a.dataset.n || 1, a));
+      const rb = el.querySelector('#v40TpRedo'), rs = el.querySelector('#v40TpRedoSel');
+      if (rb && rs) rb.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pid = rs.value; const nm0 = (rs.selectedOptions[0] || {}).textContent || ''; if (!confirm(`Refazer os jogos de ${nm0.replace(/ \(\d+ jogos\)$/, '')} na ${NAMES[k - 1]}?`)) return; const n = redoTeam(k, pid); V40.toast(n ? `🔁 ${n} jogo(s) voltaram pra simular` : 'Esse time ainda não tinha jogos'); V40.renderLiga(); });
     } else F.wireComp(cupDef(k, V40.tempSel.part), el);
   }
   // 18/12/2026 (pedido): de 4 pra 8 temporadas — tudo das temporadas recomeça, mas os resultados das
