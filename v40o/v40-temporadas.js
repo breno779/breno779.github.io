@@ -77,11 +77,18 @@
     if (!st) st = { teams: [], res: {}, sc: {}, log: [], created: new Date().toISOString() };
     const have = new Set(st.teams);
     let add = 0;
-    eligible(k, cuts, live).forEach(t => { if (!have.has(t.pid)) { st.teams.push(t.pid); add++; } });
+    const el = eligible(k, cuts, live), elS = new Set(el.map(t => t.pid));
+    el.forEach(t => { if (!have.has(t.pid)) { st.teams.push(t.pid); add++; } });
+    // quem virou rebaixado depois (e ainda não jogou nada nesta temporada) sai; quem voltou, volta
+    const out0 = JSON.stringify(st.out || []);
+    st.out = (st.out || []).filter(p => !elS.has(p));
+    if (k > 1) st.teams.forEach((p, i) => { if (elS.has(p) || st.out.includes(p)) return; if (!Object.keys(st.res).some(key => key.split('_').map(Number).includes(i))) st.out.push(p); });
+    if (!st.out.length) delete st.out;
+    if (JSON.stringify(st.out || []) !== out0) add++;
     if (add || !get(k)) put(k, st);
     return st;
   }
-  function members(k, st) { const by = F.liveBy(); return (st.teams || []).map((p, i) => ({ i, t: by[p] })).filter(x => x.t); }
+  function members(k, st) { const by = F.liveBy(), out = st.out || []; return (st.teams || []).map((p, i) => ({ i, t: by[p] })).filter(x => x.t && !out.includes(x.t.pid)); }
   function standings(k, st) {
     st = st || get(k); if (!st) return [];
     const M = members(k, st), R = {};
@@ -94,7 +101,7 @@
     });
     const out = Object.values(R).map(x => Object.assign(x, { SG: x.GP - x.GC })).sort((p, q) => (q.P - p.P) || (q.V - p.V) || (q.SG - p.SG) || (q.GP - p.GP) || p.name.localeCompare(q.name, 'pt-BR'));
     // troca de posição decidida à mão (ex.: Elektra rebaixada no lugar do 1º da zona, 18/12/2026)
-    (st.swap || []).forEach(([a, b]) => { const ia = out.findIndex(x => x.pid === a), ib = out.findIndex(x => x.pid === b); if (ia >= 0 && ib >= 0) { const t = out[ia]; out[ia] = out[ib]; out[ib] = t; } });
+    (st.swap || []).forEach(([a, b]) => { const ia = out.findIndex(x => x.pid === a), ib = out.findIndex(x => x.pid === b); if (ia >= 0 && ib >= 0 && ia < ib) { const t = out[ia]; out[ia] = out[ib]; out[ib] = t; } });
     return out.map((x, n) => Object.assign(x, { pos: n + 1 }));
   }
   function progress(k, st) {
@@ -129,6 +136,8 @@
   function sittingOut(k) { const pr = promoted(k); return relegated(k).filter(p => !pr.includes(p)); }
   V40.tempSittingOut = sittingOut;
   function relegated(k) {
+    // a Liga da Balsa já montada é quem manda (não muda se a tabela mexer depois)
+    const sbEd = V40.get(`temp${k}-sb`, null); if (sbEd && Array.isArray(sbEd.seeds)) return sbEd.seeds.slice();
     if (!leagueDone(k)) return [];
     const tb = standings(k); const s = split(tb.length);
     return tb.slice(tb.length - s.pio).map(r => r.pid);
@@ -161,8 +170,10 @@
   }
   // 🔁 nota mudou (18/12/2026): os jogos do time nas temporadas voltam pra simular (e o resultado
   // guardado dele é esquecido, pra sair de novo com a força nova)
+  const cupsStarted = k => ['inf', 'nex', 'sb'].some(x => V40.get(`temp${k}-${x}`, null));
   function redoTeam(k, pid) {
     const st = get(k); if (!st) return 0;
+    if (cupsStarted(k)) return 0;   // temporada já fechada (copas começaram): não mexe mais
     const idx = st.teams.indexOf(pid); if (idx < 0) return 0;
     const hit = key => key.split('_').map(Number).includes(idx);
     const gone = Object.keys(st.res).filter(hit);
@@ -232,6 +243,7 @@
 
   // ---------- copas de cada temporada ----------
   V40._tempCupDef = (k, kind) => cupDef(k, kind);
+  V40._tempStand = k => standings(k);
   const tb = k => standings(k);
   function cupDef(k, kind) {
     const T = NAMES[k - 1];
@@ -348,6 +360,9 @@
     const T = NAMES[k - 1], cuts = cutoffs();
     if (!canOpen(k)) return `<div class="stat-card"><h4>🏅 Liga ${T}</h4><p class="v40-muted">🔒 Começa quando a Liga ${NAMES[k - 2]} terminar (pra saber quem foi rebaixado).</p></div>`;
     const st = sync(k), pr = progress(k, st), tab = standings(k, st), done = leagueDone(k), s = split(tab.length);
+    // cor da linha: depois que as copas foram montadas, vale onde o time está de verdade
+    const edOf = x => V40.get(`temp${k}-${x}`, null), eI = edOf('inf'), eN = edOf('nex'), eB = edOf('sb');
+    const zoneOf = (pid, n) => (eI || eN || eB) ? ((eI && eI.seeds.includes(pid)) ? 'v40-q' : (eB && eB.seeds.includes(pid)) ? 'v40-z' : (eN && eN.seeds.includes(pid)) ? 'v40-nx' : '') : (n < s.inf ? 'v40-q' : n >= tab.length - s.pio ? 'v40-z' : 'v40-nx');
     const cutTxt = cuts[k - 1] ? `corte em ${pct(k)}% da lista (${V40.fmtBR(cuts[k - 1], true)})` : `aberta até a lista chegar a ${pct(k)}% — títulos novos vão entrando`;
     const locked = !cuts[k - 1];
     const nxt = !done && !locked && nextPair(k, st);
@@ -364,7 +379,7 @@
     } else h += `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou.</b><br><span class="v40-muted">A ${T} acaba quando a lista chegar a ${pct(k)}%; até lá, cada título novo entra e joga contra todos.</span></div>`;
     h += `</div>`;
     h += `<div class="stat-card"><h4>📋 Tabela da ${T}</h4><p class="v40-muted" style="margin-top:-4px;">🟢 1º–${s.inf}º Copa do Infinito · 🔵 ${s.inf + 1}º–${s.inf + s.nex}º Copa Nexus · 🔴 ${s.pio} últimos rebaixados (⛓️ Liga da Balsa)</p>
-      <div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${tab.map((r, n) => `<div class="v40-l4row g9 ${n < s.inf ? 'v40-q' : n >= tab.length - s.pio ? 'v40-z' : 'v40-nx'}"><span class="lpos">${n + 1}º</span><span class="lname">${r.icon} ${V40.teamLink ? V40.teamLink(r.t) : esc(r.name)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div></div>`;
+      <div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${tab.map((r, n) => `<div class="v40-l4row g9 ${zoneOf(r.pid, n)}"><span class="lpos">${n + 1}º</span><span class="lname">${r.icon} ${V40.teamLink ? V40.teamLink(r.t) : esc(r.name)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div></div>`;
     const last = (st.log || []).slice(-10).reverse();
     if (last.length) {
       const M = {}; members(k, st).forEach(x => { M[x.i] = x.t; });
@@ -398,6 +413,27 @@
       if (rb && rs) rb.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pid = rs.value; const nm0 = (rs.selectedOptions[0] || {}).textContent || ''; if (!confirm(`Refazer os jogos de ${nm0.replace(/ \(\d+ jogos\)$/, '')} na ${NAMES[k - 1]}?`)) return; const n = redoTeam(k, pid); V40.toast(n ? `🔁 ${n} jogo(s) voltaram pra simular` : 'Esse time ainda não tinha jogos'); V40.renderLiga(); });
     } else F.wireComp(cupDef(k, V40.tempSel.part), el);
   }
+  // 18/12/2026: temporada já fechada (copas começaram) que perdeu jogos (nota mudou) — completa sozinha
+  setTimeout(async () => {
+    try {
+      for (let k = 1; k <= NT; k++) {
+        if (!cupsStarted(k)) continue;
+        let st = get(k); if (!st) continue;
+        const champ = st.champ, champAt = st.champAt;
+        const M = members(k, st); let n = 0;
+        for (let a = 0; a < M.length; a++) for (let b = a + 1; b < M.length; b++) {
+          const i = Math.min(M[a].i, M[b].i), j = Math.max(M[a].i, M[b].i), key = pk(i, j);
+          st = get(k); if (st.res[key]) continue;
+          const TA = M[a].i === i ? M[a].t : M[b].t, TB = M[a].i === i ? M[b].t : M[a].t;
+          const sm = await F.simGame({ teams: [] }, { a: TA.pid, b: TB.pid, draw: true });
+          st = get(k); st.res[key] = sm.w; st.sc[key] = [sm.ga, sm.gb]; st.log.push(key); put(k, st); n++;
+        }
+        st = get(k);
+        if (n || !st.champAt) { st.champAt = champAt || st.champAt || V40.today(); st.champ = champ || st.champ || (standings(k, st)[0] || {}).pid; put(k, st); }
+        if (n) { V40.toast(`📅 ${NAMES[k - 1]}: ${n} jogo(s) que tinham sumido foram jogados de novo`); try { V40.renderLiga(); } catch (e) {} }
+      }
+    } catch (e) { console.error(e); }
+  }, 6000);
   // 18/12/2026 (pedido): Elektra (nota 2) tinha subido pra nota 8 por um bug e caiu na Copa Nexus.
   // Volta a nota 2, ela vai pro rebaixamento no lugar do 1º da zona (que vai pra Copa Nexus),
   // e a Copa Nexus recomeça do zero com os mesmos grupos
