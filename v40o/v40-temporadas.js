@@ -373,14 +373,14 @@
     const inf = [], nex = [], lig = [];
     for (let k = 1; k <= NT; k++) {
       const T = NAMES[k - 1];
-      inf.push(card(`Campeão ${T}`, champOf(`temp${k}-inf`), C.inf, { icon: '♾️' }));
-      nex.push(card(`Campeão ${T}`, champOf(`temp${k}-nex`), C.nex, { icon: '🌐' }));
-      lig.push(card(`Campeão ${T}`, leagueDone(k) ? (standings(k)[0] || {}).pid : null, C.liga, { icon: '🏅' }));
+      inf.push(card(`${T}`, champOf(`temp${k}-inf`), C.inf, { icon: '♾️' }));
+      nex.push(card(`${T}`, champOf(`temp${k}-nex`), C.nex, { icon: '🌐' }));
+      lig.push(card(`${T}`, leagueDone(k) ? (standings(k)[0] || {}).pid : null, C.liga, { icon: '🏅' }));
     }
     let campPid = null;
     const ec = V40.get('eps-copa', null);
     if (ec && ec.champion) { const p = String(ec.champion).split(':'), key = p[1], e = +p[2]; const t = V40.ligaTeams().find(x => x.kind === 'serie' && (x.units || []).some(u => u.it && u.it.key === key && e >= (u.from || 0) && (u.to == null || e < u.to))); campPid = t && t.pid; }
-    const camp = [card('Temporada campeã', campPid, C.camp, { icon: '🏆' })];
+    const camp = [card('Temporada', campPid, C.camp, { icon: '🏆' })];
     const nChamp = used.size;
     const NCH = 3 * NT + 1;
     const free = Math.max(0, 32 - NCH + dups);   // vagas de campeão: 3 por temporada + Copa dos Campeões; repetido devolve a vaga pro ranking
@@ -389,9 +389,9 @@
     const legend = [['♾️ Copa do Infinito', C.inf], ['🌐 Copa Nexus', C.nex], ['🏅 Liga da temporada', C.liga], ['🏆 Copa dos Campeões', C.camp], ['📈 Ranking geral (pote mais fraco)', C.rank]];
     return `<div class="stat-card v40-cl">
       <div class="v40-cl-head"><small>TODOS OS CLASSIFICADOS</small><h3>🌀 SUPER MUNDIAL</h3><small>${nChamp} de ${NCH - dups} campeões definidos · ${free} vagas pelo ranking · 32 no total</small></div>
-      ${row('♾️ Copa do Infinito', C.inf, inf)}
-      ${row('🌐 Copa Nexus', C.nex, nex)}
-      ${row('🏅 Liga da temporada', C.liga, lig)}
+      ${row('♾️ Copa do Infinito · campeões', C.inf, inf)}
+      ${row('🌐 Copa Nexus · campeões', C.nex, nex)}
+      ${row('🏅 Liga da temporada · campeões', C.liga, lig)}
       ${row('🏆 Copa dos Campeões', C.camp, camp)}
       ${row('📈 Ranking geral (Liga do Infinito)', C.rank, ranks)}
       <div class="v40-cl-leg">${legend.map(([l, c]) => `<span style="border-color:${c};color:${c}">${l}</span>`).join('')}</div>
@@ -399,13 +399,13 @@
   }
   try {
     const st = document.createElement('style');
-    st.textContent = `.v40-cl{background:radial-gradient(ellipse at top,#2a2433 0%,#141219 70%);}
+    st.textContent = `.v40-cl{background:radial-gradient(ellipse at top,#2a2433 0%,#141219 70%);column-span:all !important;-webkit-column-span:all !important;display:block !important;width:100% !important;max-width:none !important;box-sizing:border-box}
       .v40-cl-head{text-align:center;margin-bottom:10px}.v40-cl-head h3{margin:2px 0;font-family:Bangers,'Luckiest Guy',Impact,sans-serif;letter-spacing:2px;font-size:1.9rem;color:#e8b84a}
       .v40-cl-head small{letter-spacing:2px;opacity:.75;font-size:.7rem}
       .v40-cl-row{margin:10px 0}.v40-cl-rt{font-weight:800;font-size:.8rem;margin-bottom:4px;letter-spacing:.5px}
-      .v40-cl-cards{display:flex;flex-wrap:wrap;gap:8px}
-      .v40-cl-card{width:96px;text-align:center}.v40-cl-card .lab{font-size:.62rem;font-weight:800;border-top:3px solid var(--c);padding-top:3px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
-      .v40-cl-card .box{position:relative;height:132px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;overflow:hidden}
+      .v40-cl-cards{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}@media (max-width:640px){.v40-cl-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+      .v40-cl-card{min-width:0;text-align:center}.v40-cl-card .lab{font-size:.62rem;font-weight:800;border-top:3px solid var(--c);padding-top:3px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
+      .v40-cl-card .box{position:relative;aspect-ratio:2/3;height:auto;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;overflow:hidden}
       .v40-cl-card .box img{width:100%;height:100%;object-fit:cover}.v40-cl-card .ph{font-size:2rem;opacity:.35}
       .v40-cl-card.on .box{border-color:var(--c);box-shadow:0 0 10px color-mix(in srgb,var(--c) 45%,transparent)}
       .v40-cl-card.off .box{background:repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 6px,transparent 6px 12px)}
