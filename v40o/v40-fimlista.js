@@ -81,6 +81,8 @@
       groups.forEach((m, g) => PAIRS4.forEach(([x, y], k) => { if (m[x] && m[y]) gg.push({ key: 'g' + g + '_' + k, a: m[x], b: m[y], g, label: `Grupo ${GN[g]} · ${ed.legs === 2 ? 'turno · ' : ''}rodada ${Math.floor(k / 2) + 1}`, phase: 'grupos', draw: true, ord: Math.floor(k / 2) * 100 + g * 2 + (k % 2) }); }));
       // turno e returno nos grupos (18/12/2026: a partir da T2): mesmos confrontos, mando invertido
       if (ed.legs === 2) groups.forEach((m, g) => PAIRS4.forEach(([x, y], k) => { if (m[x] && m[y]) gg.push({ key: 'g' + g + '_' + k + 'r', a: m[y], b: m[x], g, label: `Grupo ${GN[g]} · returno · rodada ${Math.floor(k / 2) + 4}`, phase: 'grupos', draw: true, ord: 1000 + Math.floor(k / 2) * 100 + g * 2 + (k % 2) }); }));
+      // abertura: o campeão da edição anterior faz o 1º jogo (18/12/2026)
+      if (ed.opener) { const og = gg.find(x => x.a === ed.opener || x.b === ed.opener); if (og) { og.ord = -1; og.label += ' · 🎉 abertura (atual campeão)'; } }
       gg.sort((p, q) => p.ord - q.ord);
       gg.forEach(x => { x.done = !!res[x.key]; x.w = x.done ? (res[x.key] === 'a' ? x.a : res[x.key] === 'b' ? x.b : null) : undefined; });
       out.games.push(...gg);

@@ -130,8 +130,23 @@
     const tb = standings(k); const s = split(tb.length);
     return tb.slice(tb.length - s.pio).map(r => r.pid);
   }
+  // 🎉 abertura (18/12/2026): o campeão da Liga da temporada anterior faz o 1º jogo, contra o vice dela.
+  // st.order: confrontos marcados pra logo depois da abertura (ex.: um resultado guardado pro 2º jogo)
+  function openingPair(k, st, M) {
+    if (k < 2 || !leagueDone(k - 1)) return null;
+    const tb0 = standings(k - 1); const c = tb0[0], v = tb0[1];
+    if (!c) return null;
+    const A = M.find(x => x.t.pid === c.pid); if (!A) return null;
+    let B = v && M.find(x => x.t.pid === v.pid);
+    if (!B) B = M.find(x => x !== A);
+    return B ? [A, B] : null;
+  }
   function nextPair(k, st) {
-    const M = members(k, st); const J = {}; M.forEach(x => { J[x.i] = 0; });
+    const M = members(k, st);
+    const op = openingPair(k, st, M);
+    if (op && !st.res[pk(op[0].i, op[1].i)] && !(st.log || []).length) return op;
+    for (const key of (st.order || [])) { if (st.res[key]) continue; const [i, j] = key.split('_').map(Number); const A = M.find(x => x.i === i), B = M.find(x => x.i === j); if (A && B) return [A, B]; }
+    const J = {}; M.forEach(x => { J[x.i] = 0; });
     Object.keys(st.res).forEach(key => { const [i, j] = key.split('_').map(Number); if (i in J && j in J) { J[i]++; J[j]++; } });
     let best = null, bs = Infinity;
     for (let a = 0; a < M.length; a++) for (let b = a + 1; b < M.length; b++) {
@@ -236,7 +251,8 @@
         const G = Math.max(2, Math.floor(seeds.length / 4));
         let ko = 2; while (ko * 2 <= 2 * G) ko *= 2;
         if (ko < 2 * G && ko * 2 - 2 * G <= G && ko * 2 <= 32) ko *= 2;   // completa com os melhores 3º
-        V40.set(this.key, { n: k, created: new Date().toISOString(), fmt: 'gk', legs: k >= 2 ? 2 : 1, G, ko, seeds: seeds.slice(0, G * 4), teams: F.snap(seeds, by), res: {}, log: [], score: {} });
+        const opener = k > 1 ? champOf(`temp${k - 1}-${kind}`) : null;
+        V40.set(this.key, { n: k, created: new Date().toISOString(), fmt: 'gk', legs: k >= 2 ? 2 : 1, opener: opener && seeds.includes(opener) ? opener : null, G, ko, seeds: seeds.slice(0, G * 4), teams: F.snap(seeds, by), res: {}, log: [], score: {} });
       },
       onChampion(ed, S) { V40.toast(`${base.title.split(' ')[0]} ${F.teamOf(ed, S.champion).name} é campeão d${kind === 'sb' ? 'a' : 'a'} ${base.title.replace(/^\S+\s*/, '')}!`); try { V40.confetti && V40.confetti(true); } catch (e) {} if (kind === 'sb' && k === LAST) V40.set('fim-piores-4', S.table.slice(-4).map(r => r.pid)); },
       onUnchampion() { if (kind === 'sb' && k === LAST) V40.set('fim-piores-4', null); },
@@ -338,6 +354,7 @@
     else if (done) h += `<div class="v40-daydone">🏆 <b>Campeão da Liga ${T}: ${tab[0] ? `${tab[0].icon} ${esc(tab[0].name)}` : '—'}</b><br><span class="v40-muted">Agora tem ♾️ Copa do Infinito, 🌐 Copa Nexus e ⛓️ Liga da Balsa da ${T} (nos botões acima).</span></div>`;
     else if (nxt) {
       const left = pr.total - pr.played;
+      if (k > 1 && !(st.log || []).length) h += `<p style="margin:4px 0;font-weight:800;color:var(--gold,#e8b84a);">🎉 Jogo de abertura: o atual campeão (Liga ${NAMES[k - 2]}) começa a ${T}</p>`;
       h += `<div class="v40-l4-match"><div class="v40-l4-team">${nxt[0].t.icon} ${esc(nxt[0].t.name)}</div><span class="v40-l4-draw">×</span><div class="v40-l4-team">${nxt[1].t.icon} ${esc(nxt[1].t.name)}</div></div>
         <div class="v40-fut-btns"><button class="v40-primary" id="v40TpOne" data-watch="1">▶️ Simular jogo</button><button id="v40TpQ">⚡ Direto pro resultado</button>${left > 1 ? `<button id="v40TpAll" data-n="${left}">⏭ Simular os ${left} que faltam</button>` : ''}</div>`;
     } else h += `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou.</b><br><span class="v40-muted">A ${T} acaba quando a lista chegar a ${pct(k)}%; até lá, cada título novo entra e joga contra todos.</span></div>`;
@@ -377,6 +394,29 @@
       if (rb && rs) rb.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pid = rs.value; const nm0 = (rs.selectedOptions[0] || {}).textContent || ''; if (!confirm(`Refazer os jogos de ${nm0.replace(/ \(\d+ jogos\)$/, '')} na ${NAMES[k - 1]}?`)) return; const n = redoTeam(k, pid); V40.toast(n ? `🔁 ${n} jogo(s) voltaram pra simular` : 'Esse time ainda não tinha jogos'); V40.renderLiga(); });
     } else F.wireComp(cupDef(k, V40.tempSel.part), el);
   }
+  // 18/12/2026 (pedido): o jogo já feito na T2 (Spider-Noir × X-Men: A Série Animada T4) sai dos
+  // concluídos, fica guardado e vira o 2º jogo da T2 (o 1º é a abertura do campeão da T1)
+  setTimeout(() => {
+    try {
+      if (V40.get('temp2-open-1218', false)) return;
+      const st = get(2); if (!st) return;
+      V40.set('temp2-open-1218', true);
+      const by = F.liveBy();
+      const keys = Object.keys(st.res || {});
+      if (!keys.length) return;
+      const nm0 = i => ((by[st.teams[i]] || {}).name || '');
+      let key = keys.find(x => { const [i, j] = x.split('_').map(Number); const n = [nm0(i), nm0(j)]; return n.some(a => /Spider-Noir/.test(a)) && n.some(a => /Série Animada T4/.test(a)); });
+      if (!key && keys.length === 1) key = keys[0];
+      if (!key) return;
+      st.pre = st.pre || { res: {}, sc: {} }; st.pre.res = st.pre.res || {}; st.pre.sc = st.pre.sc || {};
+      st.pre.res[key] = st.res[key]; if (st.sc[key]) st.pre.sc[key] = st.sc[key];
+      delete st.res[key]; delete st.sc[key]; st.log = (st.log || []).filter(x => x !== key);
+      st.order = [key];
+      put(2, st);
+      V40.toast('📅 T2: o jogo já feito ficou guardado — vai ser o 2º jogo, depois da abertura do campeão da T1');
+      try { V40.renderLiga(); } catch (e) {}
+    } catch (e) { console.error(e); }
+  }, 2000);
   // 18/12/2026 (pedido): de 4 pra 8 temporadas — tudo das temporadas recomeça, mas os resultados das
   // ligas antigas ficam guardados por confronto ('temp-pre'): o mesmo confronto sai igual na 1ª vez
   try {
