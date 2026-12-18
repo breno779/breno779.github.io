@@ -612,6 +612,9 @@
     teams.forEach(t => { J[t.pid] = 0; });
     Object.keys(st.res).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
     const AH = aheadInfo(teams, st);
+    // ⚖️ meta do igualar = nº de jogos da maioria; quem está abaixo joga ENTRE SI primeiro (ninguém passa da meta)
+    const fqE = {}; Object.values(J).forEach(v => { fqE[v] = (fqE[v] || 0) + 1; });
+    const TGT = +Object.keys(fqE).sort((x, y) => (fqE[y] - fqE[x]) || (y - x))[0];
     let best = null, bestScore = Infinity, bestSkip = null, bestSkipScore = Infinity;
     const seed = st.log.length * 7919;
     for (let i = 0; i < teams.length; i++) {
@@ -621,7 +624,8 @@
         if (st.res[k]) continue;
         // equilibra quem jogou menos; o resto é "sorteio" fixo pra não repetir sempre o mesmo time
         let score = Math.max(J[a.pid], J[b.pid]) * 100000 + (J[a.pid] + J[b.pid]) * 1000 + ((i * 131 + j * 977 + seed) % 997);
-        if (AH.need && ((AH.A.has(a.pid) && J[a.pid] < AH.mx) || (AH.A.has(b.pid) && J[b.pid] < AH.mx))) score -= 1e9;   // ⏩ os jogos de quem foi visto antes vêm primeiro
+        if (AH.need && ((AH.A.has(a.pid) && J[a.pid] < AH.mx) || (AH.A.has(b.pid) && J[b.pid] < AH.mx))) score -= 1e9;
+        else if (J[a.pid] < TGT && J[b.pid] < TGT) score -= 5e8;   // os dois atrasados: jogo de igualar   // ⏩ os jogos de quem foi visto antes vêm primeiro
         if (skipped.has(k)) { if (score < bestSkipScore) { bestSkipScore = score; bestSkip = [a, b]; } continue; }
         if (score < bestScore) { bestScore = score; best = [a, b]; }
       }
@@ -1069,7 +1073,7 @@
         <div class="v40-fut-btns">
           <button class="v40-primary" id="v40L4Sim" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">▶️ Simular jogo</button>
           <button id="v40L4SimQ" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">⚡ Direto pro resultado</button>
-          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.ahead ? `<button class="v40-l4simday" data-n="${daily.ahead}">⏩ Jogos de ${V40.esc((daily.aheadNames || []).join(', '))} — visto antes da data (${daily.ahead})</button>` : ''}${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.left > daily.minLeft ? `<button class="v40-l4simday" data-n="${daily.left}">${daily.even ? `⚖️ Igualar: ${daily.evenBelow} time(s) chegam a ${daily.evenTo} jogos (${daily.left} jogos)` : `⏩ Simular até o máximo de hoje (${daily.left} jogos)`}</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
+          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.ahead ? `<button class="v40-l4simday" data-n="${daily.ahead}">⏩ Jogos de ${V40.esc((daily.aheadNames || []).join(', '))} — visto antes da data (${daily.ahead})</button>` : ''}${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.evenNeed > 0 ? `<button class="v40-l4simday" data-n="${Math.min(daily.evenNeed, daily.left)}">⚖️ Igualar: ${daily.evenBelow} time(s) chegam a ${daily.evenTo} jogos (${Math.min(daily.evenNeed, daily.left)} jogos)</button>` : ''}${daily.left > Math.max(daily.minLeft, daily.evenNeed || 0) ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular até o máximo de hoje (${daily.left} jogos)</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
         </div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <button id="v40L4Skip" data-k="${V40.esc(pairKey(m[0].pid, m[1].pid))}">⏭ Pular este jogo</button>
