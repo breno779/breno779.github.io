@@ -603,12 +603,13 @@
   // ---------- 🌍 Classificados (quadro estilo "Todos os classificados do Mundial de Clubes") ----------
   function classHtml() {
     const by = F.liveBy(), used = new Set();
-    let dups = 0;
+    let dups = 0; const dupNames = [];
     const rc = V40.get('fim-recopa', null), seed1 = rc && rc.champion;
     const card = (label, pid, color, opts) => {
       opts = opts || {};
       const t = pid && by[pid];
-      if (t && used.has(t.pid) && !opts.rank) { dups++; return `<div class="v40-cl-card dup" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box">${t.poster ? `<img src="${t.poster}" alt="" onerror="this.remove()">` : `<span class="ph">${t.icon}</span>`}<i>🔁 já classificado — vaga vai pro ranking</i></div><div class="nm">${esc(t.name)}</div></div>`; }
+      // campeão repetido: pôster colorido, aviso embaixo, e a vaga vira uma plaquinha a mais no ranking
+      if (t && used.has(t.pid) && !opts.rank) { dups++; dupNames.push(`${t.name} (${label})`); return `<div class="v40-cl-card on dup2" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box">${t.poster ? `<img src="${t.poster}" alt="" onerror="this.outerHTML='<span class=&quot;ph&quot;>${t.icon}</span>'">` : `<span class="ph">${t.icon}</span>`}</div><div class="nm">${esc(t.name)}</div><div class="dupnote">🔁 já classificado — vaga vai pro ranking</div></div>`; }
       if (t) { used.add(t.pid); return `<div class="v40-cl-card on" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box">${t.poster ? `<img src="${t.poster}" alt="" onerror="this.outerHTML='<span class=&quot;ph&quot;>${t.icon}</span>'">` : `<span class="ph">${t.icon}</span>`}</div><div class="nm">${esc(t.name)}</div></div>`; }
       return `<div class="v40-cl-card off" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box"><span class="ph">${opts.icon || '❔'}</span>${opts.now ? `<i>agora: ${esc(opts.now)}</i>` : ''}</div><div class="nm">&nbsp;</div></div>`;
     };
@@ -632,7 +633,12 @@
     const hostCard = host ? (() => { const dupH = used.has(host.pid); used.add(host.pid); return `<div class="v40-cl-card on" style="--c:#ff8a3d"><div class="lab">Mundo Bélico</div><div class="box">${host.poster ? `<img src="${host.poster}" alt="" onerror="this.outerHTML='<span class=&quot;ph&quot;>🏟️</span>'">` : '<span class="ph">🏟️</span>'}${dupH ? '<i>já classificado</i>' : ''}</div><div class="nm">${esc(host.name)}</div></div>`; })() : '';
     const free = Math.max(0, 32 - NCH - (host ? 1 : 0) + dups);   // 3 por temporada + Copa dos Campeões + sede; repetido devolve a vaga pro ranking
     const rk = ranking().filter(r => by[r.pid] && !used.has(r.pid));
-    const ranks = Array.from({ length: free }, (_, n) => card(`Ranking ${n + 1}`, null, C.rank, { icon: '📈', now: rk[n] ? by[rk[n].pid].name + ` (${rk[n].pos}º geral)` : null }));
+    const base = free - dups;
+    const ranks = Array.from({ length: free }, (_, n) => {
+      let h = card(`Ranking ${n + 1}`, null, C.rank, { icon: '📈', now: rk[n] ? by[rk[n].pid].name + ` (${rk[n].pos}º geral)` : null });
+      if (n >= base && dupNames[n - base]) h = h.replace(/<\/div>$/, `<div class="dupnote">🔁 vaga extra: ${esc(dupNames[n - base])} repetiu</div></div>`);
+      return h;
+    });
     const legend = [['♾️ Copa do Infinito', C.inf], ['🌐 Copa Nexus', C.nex], ['🏅 Liga da temporada', C.liga], ['🏆 Copa dos Campeões', C.camp], ['📈 Ranking geral (pote mais fraco)', C.rank], ['🏟️ Convidado (Sede) — Mundo Bélico', '#ff8a3d']];
     return `<div class="stat-card v40-cl">
       <div class="v40-cl-head"><small>TODOS OS CLASSIFICADOS</small><h3>🌀 SUPER MUNDIAL</h3><small>${nChamp} de ${NCH - dups} campeões definidos · ${free} vagas pelo ranking · 32 no total</small></div>
@@ -659,6 +665,7 @@
       .v40-cl-card.off .box{background:repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 6px,transparent 6px 12px)}
       .v40-cl-card .box i{position:absolute;bottom:4px;left:4px;right:4px;font-size:.58rem;font-style:normal;background:rgba(0,0,0,.65);border-radius:4px;padding:2px}
       .v40-cl-card.dup .box img{opacity:.35;filter:grayscale(1)}
+      .v40-cl-card .dupnote{font-size:.68em;line-height:1.25;margin-top:3px;padding:3px 4px;border-radius:6px;background:rgba(229,72,77,.15);color:#ff9a9e;text-align:center}
       .v40-cl-card .nm{font-size:.66rem;font-weight:700;margin-top:3px;line-height:1.15;max-height:2.3em;overflow:hidden}
       .v40-cl-card.s1 .box{border-width:2px}.s1b{position:absolute;top:4px;left:4px;background:#e8b84a;color:#000;font-size:.6rem;border-radius:4px;padding:1px 4px}
       .v40-cl-leg{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.v40-cl-leg span{border:1px solid;border-radius:999px;padding:2px 8px;font-size:.66rem;font-weight:700}`;
