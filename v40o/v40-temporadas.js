@@ -261,11 +261,18 @@
     const base = {
       inf: { title: `♾️ Copa do Infinito ${T}`, short: `a Copa do Infinito ${T}`, pre: 'ti' + k, rules: [`Os primeiros da tabela da ${T} (até 64).`, (k >= 2 ? 'Fase de grupos de 4 (um de cada pote) em turno e returno (6 jogos cada), pode empatar' : 'Fase de grupos de 4 (um de cada pote), pode empatar') + ' → mata-mata em jogo único (prorrogação e pênaltis), com disputa de 3º lugar.', 'Quando não dá pra todos os 2º colocados passarem, entram os melhores; quando sobra vaga, entram os melhores 3º.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
       nex: { title: `🌐 Copa Nexus ${T}`, short: `a Copa Nexus ${T}`, pre: 'tn' + k, rules: [`Os do meio da tabela da ${T} (depois da Copa do Infinito, antes dos rebaixados).`, (k >= 2 ? 'Grupos de 4 em turno e returno' : 'Grupos de 4') + ' → mata-mata (2 primeiros + melhores 3º), jogo único, com 3º lugar.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
+      rc: { title: `🔁 Recopa ${T}`, short: `a Recopa ${T}`, pre: 'tr' + k, rules: [`Campeão da ♾️ Copa do Infinito ${T} × campeão da 🌐 Copa Nexus ${T}.`, 'Jogo único: empate vai pra prorrogação e pênaltis.', 'Vale só o título (entra na 🏛️ Estante). Não dá vaga nem cabeça de chave no Super Mundial.'] },
       sb: { title: `⛓️ Liga da Balsa ${T}`, short: `a Liga da Balsa ${T}`, pre: 'tb' + k, rules: [`A Balsa é a prisão dos rebaixados: os últimos da ${T} (cerca de 20%, até 12) jogam entre si logo depois da temporada, turno e returno (pode empatar).`, k < LAST ? `🟢 O primeiro terço sobe de volta e joga a ${NAMES[k]}. Os outros ficam presos: fora da ${NAMES[k]}, voltam na ${k < LAST - 1 ? NAMES[k + 1] : 'temporada seguinte'}.` : 'É a última: o campeão é o melhor dos piores dos piores.', k === LAST ? 'Os 4 últimos desta Liga da Balsa são oficialmente os 4 piores filmes/séries da lista. 🪦' : 'O campeão é o melhor dos piores dos piores.'] }
     }[kind];
     return Object.assign(base, {
       key: `temp${k}-${kind}`,
       preview() {
+        if (kind === 'rc') {
+          const a = champOf(`temp${k}-inf`), b = champOf(`temp${k}-nex`), by = F.liveBy();
+          const nmB = p => p && by[p] ? `${by[p].icon || ''} ${esc(by[p].name)}` : '<i class="v40-muted">sem campeão ainda</i>';
+          const list = [a, b].filter(Boolean).map(p => ({ pid: p, name: (by[p] || {}).name || p, icon: (by[p] || {}).icon }));
+          return { ok: !!(a && b && a !== b), lock: '🔒 Precisa dos campeões da Copa do Infinito e da Copa Nexus', list: a && b ? list : [], a, b, html: `<div class="v40-row"><span style="flex:1">♾️ Copa do Infinito ${T}</span><b>${nmB(a)}</b></div><div class="v40-row"><span style="flex:1">🌐 Copa Nexus ${T}</span><b>${nmB(b)}</b></div>` };
+        }
         if (!leagueDone(k)) return { ok: false, lock: `🔒 Abre quando a Liga ${T} terminar`, html: `<p class="v40-muted">A ${T} ainda está em andamento.</p>` };
         const t = tb(k), s = split(t.length);
         const list = kind === 'inf' ? t.slice(0, s.inf) : kind === 'nex' ? t.slice(s.inf, s.inf + s.nex) : t.slice(t.length - s.pio);
@@ -274,6 +281,7 @@
       },
       start(pv) {
         const seeds = pv.list.map(r => r.pid), by = F.liveBy();
+        if (kind === 'rc') { put2(this.key, { n: k, created: new Date().toISOString(), fmt: 'one', seeds, teams: F.snap(seeds, by), res: {}, log: [], score: {} }); return; }
         const pend = (V40.get('pen-pend', null) || {})[this.key]; const pen = {}; if (pend) Object.keys(pend).forEach(p => { if (seeds.includes(p)) pen[p] = pend[p]; });
         if (kind === 'sb') { put2(this.key, { n: k, created: new Date().toISOString(), fmt: 'rr2', seeds, teams: F.snap(seeds, by), res: {}, log: [], score: {}, pen }); return; }
         const G = Math.max(2, Math.floor(seeds.length / 4));
@@ -348,7 +356,7 @@
     for (let k = 1; k <= NT; k++) {
       const T = NAMES[k - 1];
       if (leagueDone(k)) { const c = standings(k)[0]; if (c) put3(c.pid, c.name, c.icon, `🏅 Liga ${T}`); }
-      [['inf', '♾️ Copa do Infinito'], ['nex', '🌐 Copa Nexus'], ['sb', '⛓️ Liga da Balsa']].forEach(([kind, lab]) => { const c = champOf(`temp${k}-${kind}`); if (c) put3(c, null, null, `${lab} ${T}`); });
+      [['inf', '♾️ Copa do Infinito'], ['nex', '🌐 Copa Nexus'], ['rc', '🔁 Recopa'], ['sb', '⛓️ Liga da Balsa']].forEach(([kind, lab]) => { const c = champOf(`temp${k}-${kind}`); if (c) put3(c, null, null, `${lab} ${T}`); });
     }
     const rc = V40.get('fim-recopa', null); if (rc && rc.champion) put3(rc.champion, null, null, '🔁 Recopa');
     (V40.get('mundial-campeoes', []) || []).forEach(c => put3(c.pid, c.name, null, `🌀 Super Mundial${c.n > 1 ? ' ' + c.n : ''}`));
@@ -401,11 +409,11 @@
     if (st.teams && st.teams.length) h += `<div class="stat-card">${V40.penPanelHtml('v40TpPen', members(k, st).map(x => x.t), st.pen)}</div>`;
     return h;
   }
-  const PARTS = [['liga', '🏅 Liga'], ['inf', '♾️ Copa do Infinito'], ['nex', '🌐 Copa Nexus'], ['sb', '⛓️ Liga da Balsa']];
+  const PARTS = [['liga', '🏅 Liga'], ['inf', '♾️ Copa do Infinito'], ['nex', '🌐 Copa Nexus'], ['rc', '🔁 Recopa'], ['sb', '⛓️ Liga da Balsa']];
   function seasonIcon(k) { if (leagueDone(k)) return '✅'; if (canOpen(k)) return cutoffs()[k - 1] ? '⏳' : '▶️'; return '🔒'; }
   function tempHtml() {
     const sel = V40.tempSel;
-    const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">A lista em 8 temporadas (uma a cada 12,5%). Cada uma tem Liga, Copa do Infinito, Copa Nexus e a ⛓️ Liga da Balsa dos rebaixados (o primeiro terço sobe pra próxima). Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
+    const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">A lista em 8 temporadas (uma a cada 12,5%). Cada uma tem Liga, Copa do Infinito, Copa Nexus, 🔁 Recopa e a ⛓️ Liga da Balsa dos rebaixados (o primeiro terço sobe pra próxima). Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
       <div class="v40-subtabs">${NAMES.map((n, i) => `<button data-tk="${i + 1}" class="${sel.k === i + 1 ? 'on' : ''}">${seasonIcon(i + 1)} ${n}</button>`).join('')}</div>
       <div class="v40-subtabs" style="margin-top:6px;">${PARTS.map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
     let body = '';
@@ -649,17 +657,17 @@
   } catch (e) {}
 
   // abas: 📅 Temporadas e 🏛️ Estante (a Recopa já vem do fim da lista); a Copa do Infinito da tabela geral sai
-  V40.ligaExtraTabs = [{ key: 'temporadas', label: '📅 Temporadas', html: tempHtml, wire: tempWire }].concat(V40.ligaExtraTabs || [], [{ key: 'classificados', label: '🌍 Classificados', html: classHtml, wire: () => {} }, { key: 'estante', label: '🏛️ Estante', html: estanteHtml, wire: () => {} }]);
+  V40.ligaExtraTabs = [{ key: 'temporadas', label: '📅 Temporadas', html: tempHtml, wire: tempWire }].concat((V40.ligaExtraTabs || []).filter(x => x.key !== 'recopa'), [{ key: 'classificados', label: '🌍 Classificados', html: classHtml, wire: () => {} }, { key: 'estante', label: '🏛️ Estante', html: estanteHtml, wire: () => {} }]);
   V40.ligaHideTabs = ['mata'];
 
   // ⚽ artilharia: copas e Liga da Balsa das temporadas
   V40.artSources = V40.artSources || [];
   V40.artSources.push(function () {
     const out = [];
-    for (let k = 1; k <= NT; k++) [['inf', '♾️ Copa do Infinito'], ['nex', '🌐 Copa Nexus'], ['sb', '⛓️ Liga da Balsa']].forEach(([kind, lab], o) => {
+    for (let k = 1; k <= NT; k++) [['inf', '♾️ Copa do Infinito'], ['nex', '🌐 Copa Nexus'], ['sb', '⛓️ Liga da Balsa'], ['rc', '🔁 Recopa']].forEach(([kind, lab], o) => {
       const ed = V40.get(`temp${k}-${kind}`, null); if (!ed) return;
       let games = [];
-      try { const S = F.solve(ed); const pre = `t${kind === 'inf' ? 'i' : kind === 'nex' ? 'n' : 'b'}${k}`; games = S.games.filter(m => m.done && m.a && m.b).map(m => ({ id: pre + '|' + ed.n + '|' + m.key, A: F.teamOf(ed, m.a), B: F.teamOf(ed, m.b), sc: (ed.score || {})[m.key], r: ed.res[m.key] })); } catch (e) {}
+      try { const S = F.solve(ed); const pre = `t${kind === 'inf' ? 'i' : kind === 'nex' ? 'n' : kind === 'rc' ? 'r' : 'b'}${k}`; games = S.games.filter(m => m.done && m.a && m.b).map(m => ({ id: pre + '|' + ed.n + '|' + m.key, A: F.teamOf(ed, m.a), B: F.teamOf(ed, m.b), sc: (ed.score || {})[m.key], r: ed.res[m.key] })); } catch (e) {}
       out.push({ key: `temp${k}${kind}`, order: 2 + k / 10 + o / 100, title: `${lab} ${NAMES[k - 1]}`, started: true, games });
     });
     return out;
@@ -672,7 +680,7 @@
     for (let k = 1; k <= NT; k++) {
       const T = NAMES[k - 1];
       if (leagueDone(k)) { const c = standings(k)[0]; if (c) t.push({ cup: '🏅', comp: `Liga ${T}`, who: c.name, icon: c.icon }); }
-      [['inf', '♾️', 'Copa do Infinito'], ['nex', '🌐', 'Copa Nexus'], ['sb', '⛓️', 'Liga da Balsa']].forEach(([kind, cup, lab]) => { const ed = V40.get(`temp${k}-${kind}`, null); if (ed && ed.champion) t.push({ cup, comp: `${lab} ${T}`, who: F.teamOf(ed, ed.champion).name, icon: F.teamOf(ed, ed.champion).icon }); });
+      [['inf', '♾️', 'Copa do Infinito'], ['nex', '🌐', 'Copa Nexus'], ['rc', '🔁', 'Recopa'], ['sb', '⛓️', 'Liga da Balsa']].forEach(([kind, cup, lab]) => { const ed = V40.get(`temp${k}-${kind}`, null); if (ed && ed.champion) t.push({ cup, comp: `${lab} ${T}`, who: F.teamOf(ed, ed.champion).name, icon: F.teamOf(ed, ed.champion).icon }); });
     }
     const E = estante()[0];
     if (E) t.push({ cup: '🏛️', comp: 'Mais títulos na estante', who: E.name, icon: E.icon, sub: `${E.list.length} títulos` });
