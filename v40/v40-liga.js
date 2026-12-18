@@ -1258,7 +1258,9 @@
     }));
     // ⚽ simula: escala os personagens de cada time e joga
     const simMatch = async (A, B, ko) => {
-      const [la, lb] = await V40.futPrepare(A.pid, V40.teamCastDesc(A), B.pid, V40.teamCastDesc(B));
+      // elenco com tempo máximo: se a internet engasgar, o jogo sai sem esperar (não trava a simulação)
+      let la = [], lb = [];
+      try { [la, lb] = await Promise.race([V40.futPrepare(A.pid, V40.teamCastDesc(A), B.pid, V40.teamCastDesc(B)), new Promise(r => setTimeout(() => r([[], []]), 6000))]) || [[], []]; } catch (e) {}
       return V40.futSim(V40.teamStrength(A), V40.teamStrength(B), ko, la, lb);
     };
     V40._simMatch = simMatch;
@@ -1282,13 +1284,17 @@
       const target = +simD.dataset.n || 0;
       busy(simD);
       let n = 0, guardN = 0;
-      while (n < target && V40.ligaDaily(teams).left > 0 && guardN++ < 500) {
+      let err = null;
+      while (n < target && guardN++ < target + 50) {
+        if (n % 20 === 0 && V40.ligaDaily(teams).left <= 0) break;
         const m = nextMatch(teams);
         if (!m) break;
-        l4Result(m[0].pid, m[1].pid, null, await simMatch(m[0], m[1], false), true);
+        try { l4Result(m[0].pid, m[1].pid, null, await simMatch(m[0], m[1], false), true); }
+        catch (e) { err = e; console.error(e); break; }
         n++;
-        simD.textContent = `⏳ ${n} jogo(s)…`;
+        simD.textContent = `⏳ ${n} de ${target} jogos…`;
       }
+      if (err) V40.toast('⚠️ Parou num jogo com erro: ' + (err && err.message || err));
       V40.sound('tick');
       const lim = V40.ligaDaily();
       if (lim.flex ? (lim.done >= lim.min && lim.done - n < lim.min) : lim.left === 0) { V40.set('liga4-rodadas-cheias', (V40.get('liga4-rodadas-cheias', 0) || 0) + 1); try { checkAchievements(); } catch (e) {} }
@@ -2231,6 +2237,46 @@
     const decep = rk.map((x, k) => ({ t: x.r, s: x.s, exp: k + 1, pos: table.findIndex(r => r.pid === x.r.pid) + 1 })).filter(x => x.pos - x.exp >= 3).sort((a, b) => (b.pos - b.exp) - (a.pos - a.exp)).slice(0, 4);
     return { tro, boot, assist, ball, goleadas, zebras, vergonhas, lant, decep, libS, lib, by };
   }
+  // 👑 liderança da Liga (pedido em 18/12/2026): refaz a tabela jogo a jogo, na ordem em que foram
+  // jogados, e conta quantos jogos cada time ficou em 1º e quantas vezes ele assumiu a ponta
+  V40.ligaLeadership = function (teams) {
+    teams = teams || V40.ligaTeams();
+    const st = l4();
+    const ids = new Set(teams.map(t => t.pid));
+    const T = {}; teams.forEach(t => { T[t.pid] = { pid: t.pid, name: t.name, icon: t.icon, P: 0, V: 0, SG: 0, GP: 0, games: 0, times: 0, longest: 0, run: 0 }; });
+    const log = (st.log || []).filter((k, i, a) => st.res[k] && a.indexOf(k) === i).filter(k => { const [a, b] = k.split('§'); return ids.has(a) && ids.has(b); });
+    let leader = null, total = 0;
+    const better = (x, y) => (x.P - y.P) || (x.V - y.V) || (x.SG - y.SG) || (x.GP - y.GP) || (String(y.name).localeCompare(String(x.name)));
+    log.forEach(k => {
+      const [a, b] = k.split('§'); const r = st.res[k];
+      const g = V40.futGoals((st.score || {})[k], r);
+      const A = T[a], B = T[b];
+      A.GP += g[0]; B.GP += g[1]; A.SG += g[0] - g[1]; B.SG += g[1] - g[0];
+      if (r === 'd') { A.P++; B.P++; } else if (r === 'a') { A.P += 3; A.V++; } else { B.P += 3; B.V++; }
+      let top = null; Object.values(T).forEach(x => { if (!top || better(x, top) > 0) top = x; });
+      if (!top || !top.P) return;
+      total++;
+      if (top !== leader) { if (leader) leader.run = 0; top.times++; leader = top; }
+      top.games++; top.run++; top.longest = Math.max(top.longest, top.run);
+    });
+    const rows = Object.values(T).filter(x => x.games).sort((x, y) => (y.games - x.games) || (y.times - x.times));
+    return { rows, total };
+  };
+  function leadHtml(teams) {
+    let L = null; try { L = V40.ligaLeadership(teams); } catch (e) { return ''; }
+    if (!L || !L.rows.length) return '';
+    const esc = V40.esc, top = L.rows[0];
+    const most = L.rows.slice().sort((x, y) => (y.times - x.times) || (y.games - x.games))[0];
+    const pct = x => Math.round(x.games / Math.max(1, L.total) * 100);
+    return `<div class="stat-card v40-recap-list"><h4>👑 Liderança da Liga</h4>
+      <div class="v40-trophies">
+        <div class="v40-trophy"><span class="cup">⏱️</span><div class="comp">Mais tempo na liderança</div><div class="who">${top.icon || ''} ${esc(top.name)}</div><div class="tsub"><b>${top.games}</b> jogos em 1º (${pct(top)}% da Liga)<br>maior sequência: ${top.longest} jogos</div></div>
+        <div class="v40-trophy" style="animation-delay:.15s"><span class="cup">🔁</span><div class="comp">Mais vezes assumiu a ponta</div><div class="who">${most.icon || ''} ${esc(most.name)}</div><div class="tsub"><b>${most.times}</b> vez${most.times === 1 ? '' : 'es'}</div></div>
+      </div>
+      <div class="v40-row head" style="font-size:.8em;opacity:.7;margin-top:8px;"><span style="flex:1">Time</span><span style="width:4.5em;text-align:right">vezes</span><span style="width:6em;text-align:right">jogos em 1º</span></div>
+      ${L.rows.map(x => `<div class="v40-row"><span style="flex:1">${x.icon || ''} ${esc(x.name)}</span><span style="width:4.5em;text-align:right">${x.times}×</span><span style="width:6em;text-align:right"><b>${x.games}</b> <small class="v40-muted">${pct(x)}%</small></span></div>`).join('')}
+      <p class="v40-muted" style="margin:6px 0 0;">Contado jogo a jogo, na ordem em que a Liga foi jogada (${L.total} jogos com líder).</p></div>`;
+  }
   function recapHtml(teams, table, prog) {
     const isDoom = typeof FINALS_END !== 'undefined';
     if (!isDoom) {
@@ -2261,6 +2307,7 @@
         ${award('🅰️', 'Garçom de Ouro · mais assistências', D.assist, D.assist ? `<b>${D.assist.a}</b> assistências em ${D.assist.j} jogos` : '', 2)}
         ${!D.boot && !D.ball && !D.assist ? '<p class="v40-muted">Sem jogos com placar ainda.</p>' : ''}</div>
         ${!D.ball ? '<p class="v40-muted" style="margin:6px 0 0;">⚽ A Bola de Ouro sai quando o Super Mundial for jogado.</p>' : ''}</div>
+      ${leadHtml(teams)}
       ${libPic}
       <div class="stat-card v40-recap-list"><h4>💥 Goleadas</h4>${D.goleadas.map(x => gRow(x)).join('') || '<p class="v40-muted">—</p>'}</div>
       <div class="stat-card v40-recap-list"><h4>🦓 Zebras</h4>${D.zebras.map(x => gRow(x, `${esc(x.W.name)} era o mais fraco (força ${x.gap.toFixed(1)} menor)`)).join('') || '<p class="v40-muted">Nenhuma zebra — os favoritos mandaram.</p>'}</div>
