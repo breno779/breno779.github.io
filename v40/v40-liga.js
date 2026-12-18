@@ -676,8 +676,8 @@
     return `<details class="v40-help"><summary>🗓 Calendário das finais</summary>
       ${row('liga', f.liga, '🏅 Último dia da Liga do Multiverso')}
       ${row('camp', f.camp, '🏆 Copa dos Campeões (episódios)')}
-      ${row('inf', f.inf1, V40.ligaMainList ? '♾️ Copa do Infinito, 🌐 Copa Nexus e 💀 Liga dos Piores — dia 1' : '♾️ Copa do Infinito — dia 1')}
-      ${row('inf', f.inf2, V40.ligaMainList ? '♾️ Copa do Infinito e 🌐 Copa Nexus até a final · 🔁 Recopa' : '♾️ Copa do Infinito — dia 2 (até a final)')}
+      ${row('inf', f.inf1, V40.ligaMainList ? '♾️ Copa do Infinito, 🏟️ Liga do Infinito, 🌐 Copa Nexus e 💀 Liga dos Piores — dia 1' : '♾️ Copa do Infinito — dia 1')}
+      ${row('inf', f.inf2, V40.ligaMainList ? '♾️ Copa do Infinito, 🏟️ Liga do Infinito e 🌐 Copa Nexus até a final · 🔁 Recopa' : '♾️ Copa do Infinito — dia 2 (até a final)')}
       ${row('mundial', f.mundial, '🌀 Super Mundial do Multiverso da Loucura (último dia da lista)')}
       <p class="v40-muted" style="margin:6px 0 0;">As datas acompanham o fim da lista: se a lista andar, o calendário anda junto.</p></details>`;
   };
@@ -798,7 +798,7 @@
         <h4>📋 Classificação</h4>
         <div class="v40-l4row head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>SG</span><span class="lpts">P</span></div>
         ${rows}
-        <div class="v40-legend"><span><i class="zc"></i>1º ao ${V40.libSlots(table.length)}º: Copa do Infinito${V40.libSlots(table.length) < 32 ? ` (cada time novo abre mais 1 vaga, até 32)` : ''}</span></div>
+        <div class="v40-legend"><span><i class="zc"></i>1º ao ${V40.libSlots(table.length)}º: Copa do Infinito${V40.libSlots(table.length) < LIB_MAX() ? ` (cada time novo abre mais 1 vaga, até ${LIB_MAX()})` : ''}</span></div>
         <p class="v40-muted" style="margin:6px 0 0;">Vitória 3 · empate 1 · derrota 0. Desempate: vitórias ▸ saldo de gols ▸ gols marcados ▸ confronto direto ▸ ordem alfabética. Jogo decidido na mão conta 1×0 (ou 0×0 no empate). Cada temporada é um time; só entra o que você concluiu. ⚡ Clássico = mesma franquia ou mesma série. ▲▼ = desde a rodada anterior.</p>
       </div>
       <button class="big-action v40-share-btn" id="v40ShareLiga">📤 Compartilhar a tabela como imagem</button>`;
@@ -1076,7 +1076,8 @@
   // 8/16/32, os melhores colocados passam direto da 1ª fase (como bye).
   const LIB_KEY = 'liga4-liberta';
   // 18/12/2026 (pedido): na Guerras Secretas a Copa do Infinito vai até 64 (a Libertadores do Multiverso)
-  const LIB_MAX = () => (V40.ligaMainList ? 64 : 32);
+  // 18/12/2026: a Copa do Infinito continua com até 32; os 64 primeiros jogam a ♾️ Liga do Infinito (v40-fimlista.js)
+  const LIB_MAX = () => 32;
   V40.libSlots = n => Math.max(0, Math.min(LIB_MAX(), n <= 51 ? Math.min(8, n) : 8 + (n - 51)));
   const GROUP_NAMES = 'ABCDEFGHIJKLMNOP';
   const GROUP_PAIRS = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]];
@@ -1216,7 +1217,7 @@
         <li>⚡ Clássico: jogo entre títulos da mesma franquia ou temporadas da mesma série.</li>
         <li>Vagas na Copa do Infinito: 8 com até 51 times; cada time novo abre mais 1 vaga, até ${LIB_MAX()}.</li>
         <li>Com ${LIB_MAX() === 64 ? '64 vagas: fase de grupos (16 grupos de 4, pode empatar) e os 2 primeiros de cada grupo vão pros 16-avos. O 1º e o 2º da Liga ficam em lados opostos da chave: só se cruzam na final' : '32 vagas: fase de grupos (8 grupos de 4, pode empatar) e os 2 primeiros de cada grupo vão pras oitavas'}. Com menos: mata-mata direto, e os melhores colocados passam direto da 1ª fase quando a chave não fecha.</li>
-        ${V40.ligaMainList ? '<li>Fim da lista: do 1º ao 64º → Copa do Infinito · do 65º até o 13º de baixo → 🌐 Copa Nexus · os 12 últimos → 💀 Liga dos Piores. Campeões da Copa do Infinito e da 🌐 Copa Nexus se enfrentam na 🔁 Recopa (o vencedor é o cabeça de chave nº 1 do Super Mundial).</li>' : ''}
+        ${V40.ligaMainList ? '<li>Fim da lista: a Copa do Infinito continua (até 32) e, além dela, do 1º ao 64º → 🏟️ Liga do Infinito · do 65º até o 13º de baixo → 🌐 Copa Nexus · os 12 últimos → 💀 Liga dos Piores. Campeões da Liga do Infinito e da Copa Nexus se enfrentam na 🔁 Recopa (o vencedor é o cabeça de chave nº 1 do Super Mundial).</li>' : ''}
         <li>No mata-mata não tem empate: na simulação, empate vai pra prorrogação e pênaltis.</li>
       </ol></details>`;
     if (!ed) {
