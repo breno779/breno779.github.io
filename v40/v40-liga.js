@@ -384,6 +384,18 @@
       if (cur && Object.keys(cur.res || {}).length) setTimeout(() => { try { V40.toast('📺 Liga recomeçada: agora cada série é um time só (força = média das temporadas que você viu)'); } catch (e) {} }, 1200);
     } catch (e) {}
   })();
+  // nº de rodadas que a Liga tinha antes do reset (backup-liga-1218) × tamanho da rodada de agora
+  V40.ligaOldRounds = function () {
+    const bk = V40.get('backup-liga-1218', null);
+    if (!bk) return 0;
+    const h = Array.isArray(bk.history) ? bk.history : [];
+    const r = h.length ? (h[h.length - 1].r || 0) : 0;
+    if (r) return r;
+    const res = (bk.liga4 && bk.liga4.res) || {};
+    const ids = new Set(); Object.keys(res).forEach(k => k.split('§').forEach(x => ids.add(x)));
+    return Math.floor(Object.keys(res).length / Math.max(1, Math.floor(ids.size / 2)));
+  };
+  V40.ligaCatchTarget = function (rodada) { return V40.ligaWholeSeries ? V40.ligaOldRounds() * rodada : 0; };
   const l4 = () => { const s = V40.get(L4_KEY, null); return s && s.res ? migrateL4(s) : (L4_EP ? { res: {}, log: [], ep: L4_EP } : { res: {}, log: [] }); };
   // v40.4 → v40.4.1: filmes passaram a ter id próprio (antes 'T:filme:Nome')
   function migrateL4(st) {
@@ -610,6 +622,14 @@
       const tot = n * (n - 1) / 2, playedAll = Object.keys(st.res || {}).length;
       const size = Math.max(today + Math.max(0, tot - playedAll), rodada);
       return { size, min: 0, rodada, pace, flex: true, unlimited: true, done: today, left: Math.max(0, size - today), minLeft: 0 };
+    }
+    // 18/12/2026 (pedido): depois do reset da série inteira, dá pra jogar sem o limite do dia até a
+    // Liga voltar ao nº de rodadas que tinha antes do reset; daí volta o normal (1 obrigatória, até 3)
+    const catchT = V40.ligaCatchTarget ? V40.ligaCatchTarget(rodada) : 0;
+    const playedNow = Object.keys(st.res || {}).length;
+    if (catchT > playedNow) {
+      const size = Math.max(3 * rodada, today + (catchT - playedNow)), min = rodada;
+      return { size, min, rodada, pace, flex: true, catchUp: catchT, done: Math.min(today, size), left: Math.max(0, size - today), minLeft: Math.max(0, min - today) };
     }
     // a partir de 14/11/2026 (pedido): 1 rodada obrigatória por dia, podendo jogar até 3
     if (V40.today() >= '2026-11-14') {
