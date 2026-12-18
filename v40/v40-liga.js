@@ -569,6 +569,12 @@
     let pace = null;
     try { pace = V40.ligaPace(teams); } catch (e) {}
     const today = st.day && st.day.d === V40.today() ? st.day.keys.length : 0;
+    // lista Doomsday (18/12/2026): sem limite por dia — dá pra jogar todos os que faltam de uma vez
+    if (typeof FINALS_END !== 'undefined') {
+      const tot = n * (n - 1) / 2, playedAll = Object.keys(st.res || {}).length;
+      const size = Math.max(today + Math.max(0, tot - playedAll), rodada);
+      return { size, min: 0, rodada, pace, flex: true, unlimited: true, done: today, left: Math.max(0, size - today), minLeft: 0 };
+    }
     // a partir de 14/11/2026 (pedido): 1 rodada obrigatória por dia, podendo jogar até 3
     if (V40.today() >= '2026-11-14') {
       const size = 3 * rodada, min = rodada;
@@ -798,7 +804,7 @@
     if (ls) { try { const T = V40.ligaStandings(teams); const p = pid => T.findIndex(t => t.pid === pid) + 1; const pa = p(st.lastSim.a), pb = p(st.lastSim.b); if (pa && pb) ls += `<div class="v40-posnow v40-muted" style="text-align:center;font-size:.75rem;margin:-4px 0 8px;">📈 Na tabela agora: ${V40.esc(by[st.lastSim.a].name)} em ${pa}º · ${V40.esc(by[st.lastSim.b].name)} em ${pb}º</div>`; } catch (e) {} }
     const narr = (st.narr ? `<div class="v40-narr">📣 ${V40.esc(st.narr)}</div>` : '') + ls;
     const pc = daily.pace;
-    const dailyBar = `<div class="v40-daily"><span>📅 Jogos de hoje: <b>${daily.done}/${daily.flex ? daily.min : daily.size}</b>${daily.flex ? ` <small class="v40-muted">${daily.minLeft ? 'rodada obrigatória' : '✓ obrigatória feita'} · máximo ${daily.size} (3 rodadas)</small>` : (daily.size > daily.rodada ? ` <small class="v40-muted">(${Math.round(daily.size / daily.rodada * 10) / 10} rodadas)</small>` : '')}</span><div class="v40-l4-bar"><i style="width:${Math.min(100, daily.done / (daily.flex ? daily.min : daily.size) * 100)}%"></i></div>${daily.flex && !daily.minLeft ? `<div class="v40-l4-bar" style="margin-top:4px;opacity:.7"><i style="width:${daily.done / daily.size * 100}%"></i></div>` : ''}${pc && pc.end ? `<small class="v40-muted">🎯 Pra acabar até ${V40.fmtBR(pc.ligaEnd || pc.end, true)} (depois vêm as finais): ~${pc.perDay} jogos/dia · faltam ~${pc.remaining} jogos contando os ${pc.projN} times do fim</small>` : ''}</div>`;
+    const dailyBar = daily.unlimited ? `<div class="v40-daily"><span>📅 Jogos de hoje: <b>${daily.done}</b> <small class="v40-muted">· sem limite na lista Doomsday · faltam ${daily.left}</small></span></div>` : `<div class="v40-daily"><span>📅 Jogos de hoje: <b>${daily.done}/${daily.flex ? daily.min : daily.size}</b>${daily.flex ? ` <small class="v40-muted">${daily.minLeft ? 'rodada obrigatória' : '✓ obrigatória feita'} · máximo ${daily.size} (3 rodadas)</small>` : (daily.size > daily.rodada ? ` <small class="v40-muted">(${Math.round(daily.size / daily.rodada * 10) / 10} rodadas)</small>` : '')}</span><div class="v40-l4-bar"><i style="width:${Math.min(100, daily.done / (daily.flex ? daily.min : daily.size) * 100)}%"></i></div>${daily.flex && !daily.minLeft ? `<div class="v40-l4-bar" style="margin-top:4px;opacity:.7"><i style="width:${daily.done / daily.size * 100}%"></i></div>` : ''}${pc && pc.end ? `<small class="v40-muted">🎯 Pra acabar até ${V40.fmtBR(pc.ligaEnd || pc.end, true)} (depois vêm as finais): ~${pc.perDay} jogos/dia · faltam ~${pc.remaining} jogos contando os ${pc.projN} times do fim</small>` : ''}</div>`;
     const finished = prog.played >= prog.total;
     return `${extraHtml}
       <div class="stat-card">
@@ -814,7 +820,7 @@
         <div class="v40-fut-btns">
           <button class="v40-primary" id="v40L4Sim" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">▶️ Simular jogo</button>
           <button id="v40L4SimQ" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">⚡ Direto pro resultado</button>
-          ${daily.flex ? `${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.left > daily.minLeft ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular até o máximo de hoje (${daily.left} jogos)</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
+          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.left > daily.minLeft ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular até o máximo de hoje (${daily.left} jogos)</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
         </div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <button id="v40L4Skip" data-k="${V40.esc(pairKey(m[0].pid, m[1].pid))}">⏭ Pular este jogo</button>
