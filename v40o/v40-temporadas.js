@@ -103,25 +103,14 @@
     // troca de posição decidida à mão (ex.: Elektra rebaixada no lugar do 1º da zona, 18/12/2026)
     // ⚠️ punição (18/12/2026, Elektra na T2): escalou jogador irregular — perde os pontos que precisar
     // pra ser a 1ª rebaixada, e o 1º rebaixado (b) se salva. Nenhum jogo é apagado.
+    // ⚠️ punição: perde só o necessário pra ficar abaixo do 1º rebaixado (b), podendo ficar negativo;
+    // a tabela continua por pontos (sem posição forçada)
+    let resort = false;
     (st.swap || []).forEach(([a, b]) => {
       const A = out.find(x => x.pid === a), B = out.find(x => x.pid === b); if (!A || !B) return;
-      const sbE = V40.get(`temp${k}-sb`, null);
-      if (sbE && Array.isArray(sbE.seeds) && sbE.seeds.includes(a)) {
-        const Z = new Set(sbE.seeds), safe = out.filter(x => !Z.has(x.pid)), zone = out.filter(x => Z.has(x.pid) && x !== A);
-        const topP = zone.length ? zone[0].P : A.P;
-        if (A.P >= topP) { A.pen = A.P - topP; A.P = topP; zone.unshift(A); }
-        else { let i = zone.findIndex(x => x.P < A.P || (x.P === A.P && x.SG < A.SG)); if (i < 0) i = zone.length; zone.splice(i, 0, A); }
-        out.length = 0; safe.concat(zone).forEach(x => out.push(x)); return;
-      }
-      const z0 = out.length - split(out.length).pio;
-      const rest = out.filter(x => x !== A && x !== B);
-      rest.splice(z0 - 1, 0, B);
-      const C = rest[z0];
-      const newP = Math.max(0, Math.min(A.P, B.P, C ? C.P : B.P));
-      A.pen = A.P - newP; A.P = newP;
-      rest.splice(z0, 0, A);
-      out.length = 0; rest.forEach(x => out.push(x));
+      if (A.P >= B.P) { A.pen = A.P - (B.P - 1); A.P = B.P - 1; resort = true; }
     });
+    if (resort) out.sort((p, q) => (q.P - p.P) || (q.V - p.V) || (q.SG - p.SG) || (q.GP - p.GP) || p.name.localeCompare(q.name, 'pt-BR'));
     return out.map((x, n) => Object.assign(x, { pos: n + 1 }));
   }
   function progress(k, st) {
@@ -382,7 +371,7 @@
     const st = sync(k), pr = progress(k, st), tab = standings(k, st), done = leagueDone(k), s = split(tab.length);
     // cor da linha: depois que as copas foram montadas, vale onde o time está de verdade
     const edOf = x => V40.get(`temp${k}-${x}`, null), eI = edOf('inf'), eN = edOf('nex'), eB = edOf('sb');
-    const zoneOf = (pid, n) => (eI || eN || eB) ? ((eI && eI.seeds.includes(pid)) ? 'v40-q' : (eB && eB.seeds.includes(pid)) ? 'v40-z' : (eN && eN.seeds.includes(pid)) ? 'v40-nx' : '') : (n < s.inf ? 'v40-q' : n >= tab.length - s.pio ? 'v40-z' : 'v40-nx');
+    const zoneOf = (pid, n) => (eI && eI.seeds.includes(pid)) ? 'v40-q' : (eB && eB.seeds.includes(pid)) ? 'v40-z' : (eN && eN.seeds.includes(pid)) ? 'v40-nx' : eB ? '' : (n < s.inf && !eI) ? 'v40-q' : n >= tab.length - s.pio ? 'v40-z' : (!eN && n >= s.inf) ? 'v40-nx' : '';
     const cutTxt = cuts[k - 1] ? `corte em ${pct(k)}% da lista (${V40.fmtBR(cuts[k - 1], true)})` : `aberta até a lista chegar a ${pct(k)}% — títulos novos vão entrando`;
     const locked = !cuts[k - 1];
     const nxt = !done && !locked && nextPair(k, st);
@@ -452,8 +441,31 @@
         if (n || !st.champAt) { st.champAt = champAt || st.champAt || V40.today(); st.champ = champ || st.champ || (standings(k, st)[0] || {}).pid; put(k, st); }
         if (n) { V40.toast(`📅 ${NAMES[k - 1]}: ${n} jogo(s) que tinham sumido foram jogados de novo`); try { V40.renderLiga(); } catch (e) {} }
       }
+      nexResync();
     } catch (e) { console.error(e); }
   }, 6000);
+  // 18/12/2026: a Copa Nexus da temporada da Elektra acompanha a tabela de agora (os jogos dela foram
+  // refeitos e a tabela mexeu) — se os times não batem, remonta e zera; Balsa ainda não montada segue a tabela
+  function nexResync() {
+    try {
+      if (V40.get('nex-resync-1218', false)) return;
+      if (!V40.get('elektra-down-1218', false)) return;
+      let wait = false;
+      for (let k = 1; k <= NT; k++) {
+        const st = get(k); if (!st || !st.swap) continue;
+        if (!leagueDone(k)) { wait = true; continue; }
+        const t = standings(k), sp = split(t.length);
+        const same = (ed, list) => { const h = new Set(ed.seeds); return list.length === ed.seeds.length && list.every(r => h.has(r.pid)); };
+        const nx = V40.get(`temp${k}-nex`, null), nl = t.slice(sp.inf, sp.inf + sp.nex);
+        if (nx && !same(nx, nl)) { V40.del(`temp${k}-nex`); cupDef(k, 'nex').start({ list: nl }); V40.toast(`🌐 Copa Nexus ${NAMES[k - 1]} remontada pela tabela atual (zerada)`); }
+        const sb = V40.get(`temp${k}-sb`, null), bl = t.slice(t.length - sp.pio);
+        if (sb && !Object.keys(sb.res || {}).length && !same(sb, bl)) { V40.del(`temp${k}-sb`); cupDef(k, 'sb').start({ list: bl }); }
+      }
+      if (!wait) V40.set('nex-resync-1218', true);
+      try { V40.renderLiga(); } catch (e) {}
+    } catch (e) { console.error(e); }
+  }
+  setTimeout(nexResync, 9000);
   // 18/12/2026 (pedido): Elektra (nota 2) tinha subido pra nota 8 por um bug e caiu na Copa Nexus.
   // Volta a nota 2, ela vai pro rebaixamento no lugar do 1º da zona (que vai pra Copa Nexus),
   // e a Copa Nexus recomeça do zero com os mesmos grupos
