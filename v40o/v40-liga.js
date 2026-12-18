@@ -367,22 +367,49 @@
     </div>`;
   // 18/12/2026: Liga recomeçada com a série inteira como time (só na Guerras Secretas). 'ep' marca a
   // edição nova — jogos de antes (por temporada), vindos de outro aparelho ou da nuvem, não voltam.
-  const L4_EP = V40.ligaWholeSeries ? 'serie-1218' : undefined;
+  // 18/12/2026: Liga com a série inteira como time (só na Guerras Secretas). 'ep' marca a edição —
+  // jogos de uma edição diferente, vindos de outro aparelho ou da nuvem, não se misturam.
+  // 'serie-1218b' (pedido): NÃO é Liga nova — os jogos antigos (por temporada) voltam, cada temporada
+  // vira a série inteira; se duas temporadas já tinham jogado contra o mesmo time, fica o 1º jogo.
+  const L4_EP = V40.ligaWholeSeries ? 'serie-1218b' : undefined;
   V40.L4_EP = L4_EP;
-  (function wholeSeriesReset() {
+  const toWhole = id => { const m = /^T:s:(.+)\|[^|]*$/.exec(id); return m ? 'T:S:' + m[1] : id; };
+  (function wholeSeriesMerge() {
     if (!L4_EP) return;
     try {
       const cur = V40.get(L4_KEY, null);
       if (cur && cur.ep === L4_EP) return;
-      if (cur || V40.get('liga4-history', null) || V40.get('liga4-liberta', null)) {
-        if (!V40.get('backup-liga-1218', null)) V40.set('backup-liga-1218', { liga4: cur, history: V40.get('liga4-history', null), liberta: V40.get('liga4-liberta', null), at: new Date().toISOString() });
-      }
-      V40.set(L4_KEY, { res: {}, log: [], ep: L4_EP });
+      let bk = V40.get('backup-liga-1218', null);
+      // aparelho que ainda não tinha passado pelo reset: a Liga daqui É a antiga
+      if (!bk && cur && !cur.ep) { bk = { liga4: cur, history: V40.get('liga4-history', null), liberta: V40.get('liga4-liberta', null), at: new Date().toISOString() }; V40.set('backup-liga-1218', bk); }
+      if (cur && cur.ep && !V40.get('backup-liga-1218b', null)) V40.set('backup-liga-1218b', cur);   // a "Liga nova" de hoje, por garantia
+      const old = (bk && bk.liga4) || { res: {}, log: [] };
+      const out = { res: {}, log: [], score: {}, ep: L4_EP, day: null, months: old.months || {} };
+      let dup = 0, same = 0;
+      const addFrom = (src, map) => {
+        const log = (src.log || []).filter((k, i, arr) => src.res && src.res[k] && arr.indexOf(k) === i);
+        Object.keys(src.res || {}).forEach(k => { if (!log.includes(k)) log.push(k); });
+        log.forEach(k => {
+          const [a0, b0] = k.split('§'); const a = map(a0), b = map(b0);
+          if (a === b) { same++; return; }                   // temporada × temporada da mesma série
+          const nk = a < b ? a + '§' + b : b + '§' + a;
+          if (out.res[nk]) { dup++; return; }                // já teve esse confronto: fica o 1º
+          let v = src.res[k], sc = (src.score || {})[k];
+          if (nk.split('§')[0] !== a) {                      // ordem do par virou: vira o resultado
+            if (v !== 'd') v = v === 'a' ? 'b' : 'a';
+            if (Array.isArray(sc)) sc = sc.length > 2 ? [sc[1], sc[0], sc[3], sc[2]] : [sc[1], sc[0]];
+          }
+          out.res[nk] = v; out.log.push(nk); if (sc) out.score[nk] = sc;
+        });
+      };
+      addFrom(old, toWhole);                                 // 1º: os jogos da Liga antiga
+      if (cur && cur.ep) addFrom(cur, x => x);               // depois: os que você jogou hoje na edição zerada
+      if (cur && cur.ep && cur.day && cur.day.d === V40.today()) out.day = { d: cur.day.d, keys: (cur.day.keys || []).filter(k => out.res[k]) };
+      V40.set(L4_KEY, out);
       V40.set('liga4-history', []);
-      V40.set('liga4-liberta', null);
-      try { const SK = ['v40fut-sims-oficial']; SK.forEach(k => { const all = JSON.parse(localStorage.getItem(k) || '{}') || {}; let ch = 0; Object.keys(all).forEach(id => { if (id.startsWith('l4|')) { delete all[id]; ch++; } }); if (ch) localStorage.setItem(k, JSON.stringify(all)); }); } catch (e) {}
-      if (cur && Object.keys(cur.res || {}).length) setTimeout(() => { try { V40.toast('📺 Liga recomeçada: agora cada série é um time só (força = média das temporadas que você viu)'); } catch (e) {} }, 1200);
-    } catch (e) {}
+      V40.set('liga4-liberta', (bk && bk.liberta) || null);
+      if (Object.keys(out.res).length) setTimeout(() => { try { V40.toast(`↩️ Liga antiga de volta: ${out.log.length} jogos, agora com cada série como um time só` + (dup ? ` (${dup} jogo(s) repetido(s) de temporadas ficaram só com o 1º)` : '')); } catch (e) {} }, 1200);
+    } catch (e) { console.error(e); }
   })();
   // nº de rodadas que a Liga tinha antes do reset (backup-liga-1218) × tamanho da rodada de agora
   V40.ligaOldRounds = function () {
@@ -395,7 +422,7 @@
     const ids = new Set(); Object.keys(res).forEach(k => k.split('§').forEach(x => ids.add(x)));
     return Math.floor(Object.keys(res).length / Math.max(1, Math.floor(ids.size / 2)));
   };
-  V40.ligaCatchTarget = function (rodada) { return V40.ligaWholeSeries ? V40.ligaOldRounds() * rodada : 0; };
+  V40.ligaCatchTarget = function () { return 0; };   // 18/12: a Liga antiga voltou, não precisa mais recuperar rodadas
   const l4 = () => { const s = V40.get(L4_KEY, null); return s && s.res ? migrateL4(s) : (L4_EP ? { res: {}, log: [], ep: L4_EP } : { res: {}, log: [] }); };
   // v40.4 → v40.4.1: filmes passaram a ter id próprio (antes 'T:filme:Nome')
   function migrateL4(st) {
