@@ -211,6 +211,17 @@
   }
   V40.tempRanking = ranking;
 
+  // 🏟️ convidado (sede): Vingadores: Guerras Secretas — o Mundo Bélico, onde o filme se passa (pedido 18/12/2026)
+  const HOST_KEY = 'k166';
+  const HOST_LABEL = '🏟️ Convidado (Sede) — Mundo Bélico';
+  V40.tempHost = function () {
+    let t = null;
+    try { t = V40.ligaTeams(true).find(x => (x.units || []).some(u => u.it && u.it.key === HOST_KEY)) || null; } catch (e) {}
+    if (t) return t;
+    const it = (typeof items !== 'undefined' ? items : []).find(i => i.key === HOST_KEY);
+    if (!it) return null;
+    return { pid: 'T:x:' + HOST_KEY, base: 'Vingadores: Guerras Secretas', name: 'Vingadores: Guerras Secretas', icon: '🎬', kind: 'filme', units: [{ it, from: 0, to: null }], items: [it], poster: V40.posterUrl ? V40.posterUrl(it, 'w185') : null };
+  };
   // ---------- 🌀 Super Mundial e 🔁 Recopa ----------
   V40.tempRecopaPair = () => [champOf(`temp${LAST}-inf`), champOf(`temp${LAST}-nex`)];
   V40.tempMundialSlots = function () {
@@ -232,11 +243,14 @@
       add('🏆 Copa dos Campeões (temporada do melhor episódio)', t && t.pid, false);
     } else rows.push({ label: '🏆 Copa dos Campeões', champ: null, wait: true });
     const nChamp = chosen.length;
+    const host = V40.tempHost();
+    if (host) { by[host.pid] = by[host.pid] || host; rows.push({ label: HOST_LABEL, champ: host, wait: false }); if (!has(host.pid)) chosen.push({ t: host, why: HOST_LABEL, how: 'host' }); }
     ranking().forEach(r => { if (chosen.length < 32 && by[r.pid] && !has(r.pid)) chosen.push({ t: by[r.pid], why: `📈 Ranking geral (${r.pos}º da Liga do Infinito) — pote mais fraco`, how: 'rank' }); });
     return { rows, chosen, nChamp, F: { table: [], by }, ordered: true };
   };
   const MREG = F.MUNDIAL.rules;
   MREG.length = 0;
+  MREG.push('🏟️ Convidado (Sede): Vingadores: Guerras Secretas — o Mundo Bélico, onde o filme se passa, sedia o Super Mundial.');
   MREG.push('32 vagas. Campeões: 🔁 Recopa (cabeça nº 1), e de cada temporada (T1–T8) o campeão da Liga, da ♾️ Copa do Infinito e da 🌐 Copa Nexus, mais a 🏆 Copa dos Campeões.', 'Campeão que já tem vaga não abre vaga de vice: as vagas que sobram vão pelo 📈 ranking geral — a tabela da Liga do Infinito com a lista toda (os melhores que não se classificaram pelas copas).', 'Quem entra pelo ranking vai pros potes mais fracos → cai em grupo com os cabeças de chave (chave mais difícil).', 'Copas extras e Copas Surpresa não dão vaga — contam na 🏛️ Estante de títulos.', '8 grupos de 4 → oitavas → quartas → semis → 3º lugar → final.');
 
   // ---------- 🏛️ Estante de títulos ----------
@@ -383,10 +397,13 @@
     const camp = [card('Temporada', campPid, C.camp, { icon: '🏆' })];
     const nChamp = used.size;
     const NCH = 3 * NT + 1;
-    const free = Math.max(0, 32 - NCH + dups);   // vagas de campeão: 3 por temporada + Copa dos Campeões; repetido devolve a vaga pro ranking
+    // convidado (sede): Vingadores: Guerras Secretas
+    const host = V40.tempHost();
+    const hostCard = host ? (() => { const dupH = used.has(host.pid); used.add(host.pid); return `<div class="v40-cl-card on" style="--c:#ff8a3d"><div class="lab">Mundo Bélico</div><div class="box">${host.poster ? `<img src="${host.poster}" alt="" onerror="this.outerHTML='<span class=&quot;ph&quot;>🏟️</span>'">` : '<span class="ph">🏟️</span>'}${dupH ? '<i>já classificado</i>' : ''}</div><div class="nm">${esc(host.name)}</div></div>`; })() : '';
+    const free = Math.max(0, 32 - NCH - (host ? 1 : 0) + dups);   // 3 por temporada + Copa dos Campeões + sede; repetido devolve a vaga pro ranking
     const rk = ranking().filter(r => by[r.pid] && !used.has(r.pid));
     const ranks = Array.from({ length: free }, (_, n) => card(`Ranking ${n + 1}`, null, C.rank, { icon: '📈', now: rk[n] ? by[rk[n].pid].name + ` (${rk[n].pos}º geral)` : null }));
-    const legend = [['♾️ Copa do Infinito', C.inf], ['🌐 Copa Nexus', C.nex], ['🏅 Liga da temporada', C.liga], ['🏆 Copa dos Campeões', C.camp], ['📈 Ranking geral (pote mais fraco)', C.rank]];
+    const legend = [['♾️ Copa do Infinito', C.inf], ['🌐 Copa Nexus', C.nex], ['🏅 Liga da temporada', C.liga], ['🏆 Copa dos Campeões', C.camp], ['📈 Ranking geral (pote mais fraco)', C.rank], ['🏟️ Convidado (Sede) — Mundo Bélico', '#ff8a3d']];
     return `<div class="stat-card v40-cl">
       <div class="v40-cl-head"><small>TODOS OS CLASSIFICADOS</small><h3>🌀 SUPER MUNDIAL</h3><small>${nChamp} de ${NCH - dups} campeões definidos · ${free} vagas pelo ranking · 32 no total</small></div>
       ${row('♾️ Copa do Infinito · campeões', C.inf, inf)}
@@ -394,6 +411,7 @@
       ${row('🏅 Liga da temporada · campeões', C.liga, lig)}
       ${row('🏆 Copa dos Campeões', C.camp, camp)}
       ${row('📈 Ranking geral (Liga do Infinito)', C.rank, ranks)}
+      ${hostCard ? row('🏟️ Convidado (Sede)', '#ff8a3d', [hostCard]) : ''}
       <div class="v40-cl-leg">${legend.map(([l, c]) => `<span style="border-color:${c};color:${c}">${l}</span>`).join('')}</div>
       <p class="v40-muted" style="margin:8px 0 0;font-size:.75rem;">As vagas do ranking vão pros melhores da tabela geral da Liga do Infinito que não se classificaram pelas copas — só se confirmam no fim da lista (em "agora" está quem ocuparia hoje). Campeão repetido não ocupa vaga dupla: ela vai pro ranking. 🔁 nº 1 = campeão da Recopa.</p></div>`;
   }
