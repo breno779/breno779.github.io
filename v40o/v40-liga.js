@@ -972,8 +972,12 @@
     if (all.length < 2) return '';
     const by = {}; all.forEach(t => { by[t.pid] = t; });
     const sel = V40.get(FKEY, { a: '', b: '' }) || { a: '', b: '' };
-    const opts = cur => '<option value="">— escolha —</option>' + all.slice().sort((x, y) => x.name.localeCompare(y.name, 'pt')).map(t =>
-      `<option value="${V40.esc(t.pid)}" ${t.pid === cur ? 'selected' : ''}>${t.icon} ${V40.esc(t.name)}${nowSet.has(t.pid) ? '' : ' ⏳'}</option>`).join('');
+    // 18/12/2026: nomes repetidos (ex.: Quarteto Fantástico 2005 e 2015) ganham o ano pra dar pra diferenciar
+    const cnt = {}; all.forEach(t => { cnt[t.name] = (cnt[t.name] || 0) + 1; });
+    const yearOf = t => { for (const u of (t.units || [])) { const m = String((u.it && u.it.text) || '').match(/\((\d{4})\)/); if (m) return m[1]; } const m2 = String(t.base || '').match(/\((\d{4})\)/); return m2 ? m2[1] : ''; };
+    const label = t => cnt[t.name] > 1 && yearOf(t) ? `${t.name} (${yearOf(t)})` : t.name;
+    const opts = cur => '<option value="">— escolha —</option>' + all.slice().sort((x, y) => label(x).localeCompare(label(y), 'pt')).map(t =>
+      `<option value="${V40.esc(t.pid)}" ${t.pid === cur ? 'selected' : ''}>${t.icon} ${V40.esc(label(t))}${nowSet.has(t.pid) ? '' : ' ⏳'}</option>`).join('');
     let res = '';
     if (sel.a && sel.b && sel.a !== sel.b && by[sel.a] && by[sel.b]) {
       const st = l4();
