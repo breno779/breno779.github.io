@@ -222,7 +222,9 @@
   // quando for marcado como visto (na lista Doomsday, hoje no cinema; na Guerras Secretas, quando
   // você rever lá no fim da lista).
   const SPECIAL_TEAMS = [];
-  V40.ligaWholeSeries = !window.V40_LIST && window.V40_MODE !== 'amigo';
+  // 18/12/2026: a série inteira como time foi desfeita a pedido ("volta ao normal") — temporadas separadas
+  V40.ligaWholeSeries = false;
+  V40.ligaMainList = !window.V40_LIST && window.V40_MODE !== 'amigo';
   V40.LIGA_SPECIALS = SPECIAL_TEAMS;
   V40.teamBase = teamBase;
   V40.seasonSizesOf = seasonSizesOf;
@@ -424,6 +426,30 @@
       V40.set('liga4-history', []);
       V40.set('liga4-liberta', (bk && bk.liberta) || null);
       if (Object.keys(out.res).length) setTimeout(() => { try { V40.toast(`↩️ Liga antiga de volta: ${out.log.length} jogos, agora com cada série como um time só` + (dup ? (same ? ` (+${same} jogo(s) T1×T2 contando pontos pra série)` : '') : '')); } catch (e) {} }, 1200);
+    } catch (e) { console.error(e); }
+  })();
+  // ↩️ 18/12/2026 (pedido: "esquece tudo, volta ao normal"): a Liga da Guerras Secretas volta a ser
+  // exatamente a de antes da junção das séries (backup-liga-1218), com as temporadas separadas.
+  (function restoreNormal() {
+    if (!V40.ligaMainList) return;
+    try {
+      if (V40.get('liga-volta-1218', false)) return;
+      const cur = V40.get(L4_KEY, null);
+      if (!cur || !cur.ep) { V40.set('liga-volta-1218', true); return; }   // já era a Liga normal
+      const apply = bk => {
+        if (!bk || !bk.liga4) return false;
+        try { V40.archivePut && V40.archivePut({ 'v40-backup-liga-serie-1218': cur }); } catch (e) {}
+        const lg = Object.assign({}, bk.liga4); delete lg.ep;
+        V40.set(L4_KEY, lg);
+        V40.set('liga4-history', bk.history || []);
+        V40.set('liga4-liberta', bk.liberta || null);
+        V40.set('liga-volta-1218', true);
+        setTimeout(() => { try { V40.toast(`↩️ Liga de volta ao normal: ${Object.keys(lg.res || {}).length} jogos, temporadas separadas`); V40.renderLiga && V40.renderLiga(); } catch (e) {} }, 800);
+        return true;
+      };
+      if (apply(V40.get('backup-liga-1218', null))) return;
+      // o backup pode ter ido pro arquivo do navegador (falta de espaço)
+      if (V40.archiveGet) V40.archiveGet('v40-backup-liga-1218').then(v => { try { apply(typeof v === 'string' ? JSON.parse(v) : v); } catch (e) {} });
     } catch (e) { console.error(e); }
   })();
   // nº de rodadas que a Liga tinha antes do reset (backup-liga-1218) × tamanho da rodada de agora
@@ -676,7 +702,7 @@
     const st = l4(); let avail = 0;
     // 18/12/2026 (pedido): se uns têm mais jogos que outros, libera além do limite do dia os jogos
     // que faltam pra todo mundo ficar com o mesmo número de jogos (completar a rodada)
-    if (!d.unlimited && teams.length > 1) {
+    if (false && !d.unlimited && teams.length > 1) {   // ⚖️ igualar: desfeito junto com a série inteira
       const J = {}; teams.forEach(t => { J[t.pid] = 0; });
       Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
       const vals = Object.values(J), mx = Math.max(...vals);

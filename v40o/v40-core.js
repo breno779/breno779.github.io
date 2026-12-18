@@ -21,6 +21,7 @@
       r.onsuccess = () => { try { const tx = r.result.transaction('kv', 'readwrite'); const os = tx.objectStore('kv'); Object.keys(obj).forEach(k => os.put({ v: obj[k], at: Date.now() }, k)); } catch (e) {} };
     } catch (e) {}
   }
+  V40.archivePut = archPut;
   V40.archiveGet = function (k) {
     return new Promise(res => { try { const r = indexedDB.open(ARCH_DB, 1); r.onupgradeneeded = () => { try { r.result.createObjectStore('kv'); } catch (e) {} }; r.onsuccess = () => { try { const g = r.result.transaction('kv').objectStore('kv').get(k); g.onsuccess = () => res(g.result ? g.result.v : null); g.onerror = () => res(null); } catch (e) { res(null); } }; r.onerror = () => res(null); } catch (e) { res(null); } });
   };
