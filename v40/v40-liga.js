@@ -482,10 +482,9 @@
       const A = by[g.a], B = by[g.b];
       if (!A || !B) return;
       const gg = V40.futGoals(g.sc, g.v);
-      if (A === B) {   // T1 × T2: a série ganha os pontos do vencedor (3) ou do empate (1)
-        A.J++; A.GP += gg[0] + gg[1]; A.GC += gg[0] + gg[1];
-        if (g.v === 'd') { A.E++; A.P++; } else { A.V++; A.P += 3; }
-        A.SG = A.GP - A.GC; return;
+      if (A === B) {   // T1 × T2: a série ganha só os PONTOS (3 vitória, 1 empate) — não conta como jogo,
+        A.P += g.v === 'd' ? 1 : 3; A.bonus = (A.bonus || 0) + (g.v === 'd' ? 1 : 3);   // pra todo mundo ter o mesmo nº de jogos
+        return;
       }
       A.J++; B.J++;
       A.GP += gg[0]; A.GC += gg[1]; B.GP += gg[1]; B.GC += gg[0]; A.SG = A.GP - A.GC; B.SG = B.GP - B.GC;
@@ -755,7 +754,7 @@
     const leader = table[0];
     const rows = table.map(t => `<div class="v40-l4row ${t.zone === 'liberta' ? 'lib' : ''}">
         <span class="lpos">${t.pos}º</span>
-        <span class="lname">${t.pos === 1 && t.J ? '👑 ' : ''}${t.icon} ${V40.teamLink(t)}${t.special ? ` <small class="v40-prog">${t.special}</small>` : ''}${t.inProgress ? ' <small class="v40-prog">em andamento</small>' : ''} ${moveHtml(prev && prev.titles[t.pid], t.pos)}</span>
+        <span class="lname">${t.pos === 1 && t.J ? '👑 ' : ''}${t.icon} ${V40.teamLink(t)}${t.special ? ` <small class="v40-prog">${t.special}</small>` : ''}${t.inProgress ? ' <small class="v40-prog">em andamento</small>' : ''}${t.bonus ? ` <small class="v40-prog" title="pontos dos jogos entre as temporadas (T1 × T2…)">+${t.bonus} pts T×T</small>` : ''} ${moveHtml(prev && prev.titles[t.pid], t.pos)}</span>
         <span>${t.J}</span><span>${t.V}</span><span>${t.E}</span><span>${t.D}</span><span>${t.SG > 0 ? '+' : ''}${t.SG}</span>
         <span class="lpts">${t.P}</span>
       </div>`).join('');
@@ -2345,7 +2344,7 @@
     seq.forEach(x => {
       const A = T[x.a], B = T[x.b], r = x.v;
       const g = V40.futGoals(x.sc, r);
-      if (A === B) { if (r === 'd') A.P++; else { A.P += 3; A.V++; } }
+      if (A === B) { A.P += r === 'd' ? 1 : 3; }
       else {
         A.GP += g[0]; B.GP += g[1]; A.SG += g[0] - g[1]; B.SG += g[1] - g[0];
         if (r === 'd') { A.P++; B.P++; } else if (r === 'a') { A.P += 3; A.V++; } else { B.P += 3; B.V++; }
