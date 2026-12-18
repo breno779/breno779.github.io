@@ -159,8 +159,8 @@
   function cupDef(k, kind) {
     const T = NAMES[k - 1];
     const base = {
-      inf: { title: `♾️ Copa do Infinito ${T}`, short: `a Copa do Infinito ${T}`, pre: 'ti' + k, rules: [`Os primeiros da tabela da ${T} (até 64).`, 'Fase de grupos de 4 (um de cada pote), pode empatar → mata-mata em jogo único (prorrogação e pênaltis), com disputa de 3º lugar.', 'Quando não dá pra todos os 2º colocados passarem, entram os melhores; quando sobra vaga, entram os melhores 3º.', 'O campeão tem vaga no 🌀 Super Mundial. Cada jogo vale pontos pro 📈 ranking das temporadas.'] },
-      nex: { title: `🌐 Copa Nexus ${T}`, short: `a Copa Nexus ${T}`, pre: 'tn' + k, rules: [`Do lugar seguinte à Copa do Infinito até o 13º de baixo da ${T}.`, 'Grupos de 4 → mata-mata (2 primeiros + melhores 3º), jogo único, com 3º lugar.', 'O campeão tem vaga no 🌀 Super Mundial. Os jogos também valem pro 📈 ranking.'] },
+      inf: { title: `♾️ Copa do Infinito ${T}`, short: `a Copa do Infinito ${T}`, pre: 'ti' + k, rules: [`Os primeiros da tabela da ${T} (até 64).`, 'Fase de grupos de 4 (um de cada pote), pode empatar → mata-mata em jogo único (prorrogação e pênaltis), com disputa de 3º lugar.', 'Quando não dá pra todos os 2º colocados passarem, entram os melhores; quando sobra vaga, entram os melhores 3º.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
+      nex: { title: `🌐 Copa Nexus ${T}`, short: `a Copa Nexus ${T}`, pre: 'tn' + k, rules: [`Do lugar seguinte à Copa do Infinito até o 13º de baixo da ${T}.`, 'Grupos de 4 → mata-mata (2 primeiros + melhores 3º), jogo único, com 3º lugar.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
       sb: { title: `⛓️ Liga da Balsa ${T}`, short: `a Liga da Balsa ${T}`, pre: 'tb' + k, rules: [`A Balsa é a prisão dos rebaixados: os 12 últimos da ${T} jogam entre si logo depois da temporada, turno e returno (pode empatar).`, k < 4 ? `🟢 Os ${PROMO} primeiros sobem de volta e jogam a ${NAMES[k]}. Os outros ficam presos: fora da ${NAMES[k]}, voltam na ${k < 3 ? NAMES[k + 1] : 'temporada seguinte'}.` : 'É a última: o campeão é o melhor dos piores dos piores.', k === 4 ? 'Os 4 últimos desta Liga da Balsa são oficialmente os 4 piores filmes/séries da lista. 🪦' : 'O campeão é o melhor dos piores dos piores.'] }
     }[kind];
     return Object.assign(base, {
@@ -190,22 +190,14 @@
   function put2(key, v) { V40.set(key, v); }
   const champOf = key => { const ed = V40.get(key, null); return ed && ed.champion ? ed.champion : null; };
 
-  // ---------- 📈 ranking das temporadas (pontos estilo FIFA nas copas) ----------
+  // ---------- 📈 ranking geral ----------
   // 2 por vitória, 1 por empate, +4 por passar da fase de grupos, +5 por chegar às oitavas,
   // +1 por fase depois disso (quartas, semi, final)
+  // 📈 ranking (18/12/2026, pedido): a tabela geral da Liga do Infinito (a lista toda) é o ranking —
+  // os melhores dela que não se classificaram pelas copas completam o Super Mundial
   function ranking() {
-    const P = {};
-    const add = (pid, n, why) => { if (!pid) return; P[pid] = P[pid] || { pid, pts: 0, info: [] }; P[pid].pts += n; };
-    for (let k = 1; k <= 4; k++) ['inf', 'nex'].forEach(kind => {
-      const ed = V40.get(`temp${k}-${kind}`, null); if (!ed) return;
-      let S; try { S = F.solve(ed); } catch (e) { return; }
-      S.games.forEach(g => { if (!g.done || !g.a || !g.b) return; if (g.w) add(g.w, 2); else { add(g.a, 1); add(g.b, 1); } });
-      const ko = S.games.filter(g => /^k\d+$/.test(g.phase));
-      const sizes = [...new Set(ko.map(g => +g.phase.slice(1)))].sort((a, b) => b - a);
-      if (S.games.some(g => g.phase === 'grupos') && sizes.length) ko.filter(g => +g.phase.slice(1) === sizes[0]).forEach(g => { add(g.a, 4); add(g.b, 4); });
-      ko.forEach(g => { const sz = +g.phase.slice(1); if (sz === 16) { add(g.a, 5); add(g.b, 5); } else if (sz < 16) { add(g.a, 1); add(g.b, 1); } });
-    });
-    return Object.values(P).sort((a, b) => b.pts - a.pts);
+    let tab = []; try { tab = V40.ligaStandings(); } catch (e) {}
+    return tab.map((r, n) => ({ pid: r.pid, pts: r.P, pos: n + 1 }));
   }
   V40.tempRanking = ranking;
 
@@ -230,14 +222,12 @@
       add('🏆 Copa dos Campeões (temporada do melhor episódio)', t && t.pid, false);
     } else rows.push({ label: '🏆 Copa dos Campeões', champ: null, wait: true });
     const nChamp = chosen.length;
-    ranking().forEach(r => { if (chosen.length < 32 && by[r.pid] && !has(r.pid)) chosen.push({ t: by[r.pid], why: `📈 Ranking das temporadas (${r.pts} pts) — pote mais fraco`, how: 'rank' }); });
-    // se ainda faltar (copas não jogadas), a tabela geral completa
-    if (chosen.length < 32) { let tab = []; try { tab = V40.ligaStandings(); } catch (e) {} tab.forEach(r => { if (chosen.length < 32 && by[r.pid] && !has(r.pid)) chosen.push({ t: by[r.pid], why: '🔁 Substituto (tabela geral)', how: 'sub' }); }); }
+    ranking().forEach(r => { if (chosen.length < 32 && by[r.pid] && !has(r.pid)) chosen.push({ t: by[r.pid], why: `📈 Ranking geral (${r.pos}º da Liga do Infinito) — pote mais fraco`, how: 'rank' }); });
     return { rows, chosen, nChamp, F: { table: [], by }, ordered: true };
   };
   const MREG = F.MUNDIAL.rules;
   MREG.length = 0;
-  MREG.push('32 vagas. Campeões: 🔁 Recopa (cabeça nº 1), e de cada temporada (T1–T4) o campeão da Liga, da ♾️ Copa do Infinito e da 🌐 Copa Nexus, mais a 🏆 Copa dos Campeões.', 'Campeão que já tem vaga não abre vaga de vice: as vagas que sobram vão pelo 📈 ranking das 4 temporadas (2 por vitória, 1 por empate, +4 por passar dos grupos, +5 por chegar às oitavas, +1 por fase depois disso, na Copa do Infinito e na Copa Nexus).', 'Quem entra pelo ranking vai pros potes mais fracos → cai em grupo com os cabeças de chave (chave mais difícil).', 'Copas extras e Copas Surpresa não dão vaga — contam na 🏛️ Estante de títulos.', '8 grupos de 4 → oitavas → quartas → semis → 3º lugar → final.');
+  MREG.push('32 vagas. Campeões: 🔁 Recopa (cabeça nº 1), e de cada temporada (T1–T4) o campeão da Liga, da ♾️ Copa do Infinito e da 🌐 Copa Nexus, mais a 🏆 Copa dos Campeões.', 'Campeão que já tem vaga não abre vaga de vice: as vagas que sobram vão pelo 📈 ranking geral — a tabela da Liga do Infinito com a lista toda (os melhores que não se classificaram pelas copas).', 'Quem entra pelo ranking vai pros potes mais fracos → cai em grupo com os cabeças de chave (chave mais difícil).', 'Copas extras e Copas Surpresa não dão vaga — contam na 🏛️ Estante de títulos.', '8 grupos de 4 → oitavas → quartas → semis → 3º lugar → final.');
 
   // ---------- 🏛️ Estante de títulos ----------
   function estante() {
@@ -297,14 +287,15 @@
   function seasonIcon(k) { if (leagueDone(k)) return '✅'; if (canOpen(k)) return cutoffs()[k - 1] ? '⏳' : '▶️'; return '🔒'; }
   function tempHtml() {
     const sel = V40.tempSel;
-    const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">A lista em 4 temporadas (25%, 50%, 75% e 100%). Cada uma tem Liga, Copa do Infinito, Copa Nexus e a ⛓️ Liga da Balsa dos rebaixados (os 4 primeiros sobem pra próxima). Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking.</p>
+    const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">A lista em 4 temporadas (25%, 50%, 75% e 100%). Cada uma tem Liga, Copa do Infinito, Copa Nexus e a ⛓️ Liga da Balsa dos rebaixados (os 4 primeiros sobem pra próxima). Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
       <div class="v40-subtabs">${NAMES.map((n, i) => `<button data-tk="${i + 1}" class="${sel.k === i + 1 ? 'on' : ''}">${seasonIcon(i + 1)} ${n}</button>`).join('')}</div>
       <div class="v40-subtabs" style="margin-top:6px;">${PARTS.map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
     let body = '';
     if (sel.part === 'liga') body = leagueHtml(sel.k);
     else body = F.compHtml(cupDef(sel.k, sel.part));
     const rk = ranking();
-    const rkHtml = rk.length ? `<details class="v40-help"><summary>📈 Ranking das temporadas (vagas extras do Super Mundial)</summary>${rk.slice(0, 40).map((r, n) => { const t = F.liveBy()[r.pid]; return t ? `<div class="v40-row"><span style="width:2.4em">${n + 1}º</span><span style="flex:1">${t.icon} ${esc(t.name)}</span><b>${r.pts}</b></div>` : ''; }).join('')}</details>` : '';
+    const rkHtml = '';
+    void rk;
     return head + body + (rkHtml ? `<div class="stat-card">${rkHtml}</div>` : '');
   }
   function tempWire(el) {
@@ -359,17 +350,17 @@
     const nChamp = used.size;
     const free = 32 - 13 + dups;   // 13 vagas de campeão (4 + 4 + 4 + 1); campeão repetido devolve a vaga pro ranking
     const rk = ranking().filter(r => by[r.pid] && !used.has(r.pid));
-    const ranks = Array.from({ length: free }, (_, n) => card(`Ranking ${n + 1}`, null, C.rank, { icon: '📈', now: rk[n] ? by[rk[n].pid].name + ` (${rk[n].pts})` : null }));
-    const legend = [['♾️ Copa do Infinito', C.inf], ['🌐 Copa Nexus', C.nex], ['🏅 Liga da temporada', C.liga], ['🏆 Copa dos Campeões', C.camp], ['📈 Ranking (pote mais fraco)', C.rank]];
+    const ranks = Array.from({ length: free }, (_, n) => card(`Ranking ${n + 1}`, null, C.rank, { icon: '📈', now: rk[n] ? by[rk[n].pid].name + ` (${rk[n].pos}º geral)` : null }));
+    const legend = [['♾️ Copa do Infinito', C.inf], ['🌐 Copa Nexus', C.nex], ['🏅 Liga da temporada', C.liga], ['🏆 Copa dos Campeões', C.camp], ['📈 Ranking geral (pote mais fraco)', C.rank]];
     return `<div class="stat-card v40-cl">
       <div class="v40-cl-head"><small>TODOS OS CLASSIFICADOS</small><h3>🌀 SUPER MUNDIAL</h3><small>${nChamp} de ${13 - dups} campeões definidos · ${free} vagas pelo ranking · 32 no total</small></div>
       ${row('♾️ Copa do Infinito', C.inf, inf)}
       ${row('🌐 Copa Nexus', C.nex, nex)}
       ${row('🏅 Liga da temporada', C.liga, lig)}
       ${row('🏆 Copa dos Campeões', C.camp, camp)}
-      ${row('📈 Ranking das temporadas', C.rank, ranks)}
+      ${row('📈 Ranking geral (Liga do Infinito)', C.rank, ranks)}
       <div class="v40-cl-leg">${legend.map(([l, c]) => `<span style="border-color:${c};color:${c}">${l}</span>`).join('')}</div>
-      <p class="v40-muted" style="margin:8px 0 0;font-size:.75rem;">As vagas do ranking só se confirmam no fim da lista (quem aparece em "agora" é quem está na frente hoje). Campeão repetido não ocupa vaga dupla: ela vai pro ranking. 🔁 nº 1 = campeão da Recopa.</p></div>`;
+      <p class="v40-muted" style="margin:8px 0 0;font-size:.75rem;">As vagas do ranking vão pros melhores da tabela geral da Liga do Infinito que não se classificaram pelas copas — só se confirmam no fim da lista (em "agora" está quem ocuparia hoje). Campeão repetido não ocupa vaga dupla: ela vai pro ranking. 🔁 nº 1 = campeão da Recopa.</p></div>`;
   }
   try {
     const st = document.createElement('style');

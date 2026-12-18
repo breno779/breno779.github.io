@@ -187,13 +187,17 @@
     if (def.extraTop) h += def.extraTop(ed, S);
     if (cur) {
       const done = S.games.filter(x => x.done).length;
-      h += `<p class="v40-muted" style="margin:4px 0;">${done} de ${S.games.filter(x => x.a !== null).length} jogos · próximo: <b>${esc(cur.label)}</b></p>
-        <div class="v40-l4-match"><div class="v40-l4-team">${nm(ed, cur.a)}</div><span class="v40-l4-draw">×</span><div class="v40-l4-team">${nm(ed, cur.b)}</div></div>
-        <p class="v40-muted" style="font-size:.78rem;">${cur.draw ? 'Pode empatar.' : 'Mata-mata: empate vai pra prorrogação e pênaltis.'}</p>
+      const A = teamOf(ed, cur.a), B = teamOf(ed, cur.b);
+      const card = (t, side) => (V40.teamCard ? V40.teamCard(t, `data-fimpick="${cur.key}" data-side="${side}"`) : `<button class="v40-l4-team" data-fimpick="${cur.key}" data-side="${side}">${t.icon || ''} ${esc(t.name)}</button>`);
+      h += `<p class="v40-muted" style="margin:4px 0;">${done} de ${S.games.filter(x => x.a !== null).length} jogos</p>
+        <h4 style="margin:6px 0;">⚔️ ${esc(cur.label)}</h4>
+        <p class="v40-muted" style="margin-top:-4px;">${cur.draw ? 'Simule ou toque no vencedor (= pra empate).' : 'Mata-mata não tem empate: simule (prorrogação e pênaltis se precisar) ou toque no vencedor.'}</p>
+        <div class="v40-l4-match">${card(A, 'a')}${cur.draw ? `<button class="v40-l4-draw" data-fimpick="${cur.key}" data-side="d">=</button>` : '<div class="v40-vs">VS</div>'}${card(B, 'b')}</div>
         <div class="v40-fut-btns"><button class="v40-primary" id="v40FimOne" data-watch="1">▶️ Simular jogo</button><button id="v40FimQ">⚡ Direto pro resultado</button><button id="v40FimPhase">⏩ Simular a fase</button><button id="v40FimAll">⏭ Simular tudo</button></div>`;
     }
     h += `</div>`;
-    if (S.groups) h += `<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-lib-groups">${S.groups.map(gr => `<div class="v40-lib-group"><div class="v40-ko-rname">Grupo ${GN[gr.g]}</div>${tableHtml(ed, gr.table, { mark: (k, r) => ((k === 0) || (k === 1 && (!S.bestSeconds || S.bestSeconds.includes(r.pid))) || (S.bestThirds || []).includes(r.pid)) ? 'v40-q' : '' })}</div>`).join('')}</div>${ed.ko > 2 * ed.G ? `<p class="v40-muted">Passam os 2 primeiros de cada grupo + os ${ed.ko - 2 * ed.G} melhores 3º colocados.</p>` : ed.ko < 2 * ed.G ? `<p class="v40-muted">Passam os 1º de cada grupo + os ${ed.ko - ed.G} melhores 2º colocados.</p>` : ''}</div>`;
+    const qual = (k, r) => (k === 0) || (k === 1 && (!S.bestSeconds || S.bestSeconds.includes(r.pid))) || (S.bestThirds || []).includes(r.pid);
+    if (S.groups) h += `<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-lib-groups">${S.groups.map(gr => `<div class="v40-lib-group"><div class="v40-ko-rname">Grupo ${GN[gr.g]}</div>${gr.table.map((r, k) => `<div class="v40-lib-grow ${qual(k, r) ? 'q' : ''}"><span>${k + 1}</span><span class="n">${nm(ed, r.pid)}</span><span>${r.J}</span><b>${r.P}</b></div>`).join('')}</div>`).join('')}</div><p class="v40-muted" style="margin:6px 0 0;">Em destaque: quem está classificando. Colunas: jogos e pontos.</p>${ed.ko > 2 * ed.G ? `<p class="v40-muted">Passam os 2 primeiros de cada grupo + os ${ed.ko - 2 * ed.G} melhores 3º colocados.</p>` : ed.ko < 2 * ed.G ? `<p class="v40-muted">Passam os 1º de cada grupo + os ${ed.ko - ed.G} melhores 2º colocados.</p>` : ''}</div>`;
     if (S.table) h += `<div class="stat-card"><h4>📋 Classificação</h4>${def.tableNote || ''}${tableHtml(ed, S.table, { mark: def.mark })}</div>`;
     const ko = S.games.filter(x => x.phase !== 'grupos' && x.phase !== 'turno' && x.phase !== 'returno');
     if (ko.length && ed.fmt !== 'one') {
@@ -208,6 +212,15 @@
   function wireComp(def, el) {
     const st = el.querySelector('#v40FimStart');
     if (st) st.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pv = def.preview(); if (!pv.ok) return; if (pv.confirm && !confirm(pv.confirm)) return; def.start(pv); V40.renderLiga(); });
+    el.querySelectorAll('[data-fimpick]').forEach(b => b.addEventListener('click', async () => {
+      if (V40.guard && !V40.guard()) return;
+      const ed = V40.get(def.key, null); if (!ed) return;
+      const g = solve(ed).games.find(x => x.key === b.dataset.fimpick); if (!g || g.done) return;
+      const side = b.dataset.side;
+      let sm = null;
+      try { const A = teamOf(ed, g.a), B = teamOf(ed, g.b); sm = V40.futSimAs(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, !g.draw, [], [], side); } catch (e) {}
+      record(def, g.key, sm, sm ? null : side); V40.renderLiga();
+    }));
     const b1 = el.querySelector('#v40FimOne'); if (b1) b1.addEventListener('click', () => play(def, 'one', b1));
     const bq = el.querySelector('#v40FimQ'); if (bq) bq.addEventListener('click', () => play(def, 'one', bq));
     const bp = el.querySelector('#v40FimPhase'); if (bp) bp.addEventListener('click', () => play(def, 'phase', bp));

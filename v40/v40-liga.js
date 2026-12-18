@@ -766,6 +766,7 @@
       <span class="nm">${V40.esc(t.name)}</span>${t.special ? `<small class="v40-muted">${t.special}</small>` : ''}
     </button>`;
   // posições da tabela nova a cada rodada (n/2 jogos), pras setinhas ▲▼
+  V40.teamCard = teamCard;
   function recordL4History(table, rodada) {
     const hist = V40.get('liga4-history', []);
     const titles = {};
