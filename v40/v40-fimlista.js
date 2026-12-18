@@ -2,10 +2,10 @@
  * UCM Watchlist — v40 — 🏁 fim da lista da Guerras Secretas (18/12/2026, pedido)
  *
  * Quando a Liga do Multiverso acaba, cada posição tem um rumo:
- *   · 1º ao 64º            → ♾️ Copa do Infinito (a "Libertadores"; fica em v40-liga.js, agora com 64)
+ *   · 1º ao 64º            → ♾️ Liga do Infinito (a "Libertadores"; fica em v40-liga.js, agora com 64)
  *   · 65º até o 13º de baixo → 🌐 Copa Nexus (a "Sul-Americana": 16-grupos de 4 → mata-mata de 32)
  *   · os 12 últimos         → 💀 Liga dos Piores (turno e returno; os 4 últimos são os piores da lista)
- *   · 🔁 Recopa: campeão da Copa do Infinito × campeão da Copa Nexus (o vencedor é o cabeça nº 1 do Mundial)
+ *   · 🔁 Recopa: campeão da Liga do Infinito × campeão da Copa Nexus (o vencedor é o cabeça nº 1 do Mundial)
  *   · 🌀 Super Mundial com 32 campeões (campeão repetido → vice daquela competição → melhor da Liga),
  *     8 grupos de 4 → oitavas → quartas → semis → 3º lugar → final.
  * Só na lista principal (Guerras Secretas). A lista Doomsday continua como está.
@@ -234,7 +234,7 @@
   // 🌐 Copa Nexus
   const NEXUS = {
     key: 'fim-nexus', pre: 'nx', short: 'a Copa Nexus', title: '🌐 Copa Nexus',
-    rules: ['Vai do 65º colocado da Liga do Multiverso até o 13º de baixo (os 12 últimos vão pra 💀 Liga dos Piores). Com 124 times na Liga, são 48.', 'Fase de grupos: grupos de 4 (um time de cada pote), todos contra todos, pode empatar.', 'Mata-mata de 32: os 2 primeiros de cada grupo + os melhores 3º colocados. Jogo único, empate vai pra prorrogação e pênaltis. Tem disputa de 3º lugar.', 'O campeão vai pro 🌀 Super Mundial e joga a 🔁 Recopa contra o campeão da Copa do Infinito.'],
+    rules: ['Vai do 65º colocado da Liga do Multiverso até o 13º de baixo (os 12 últimos vão pra 💀 Liga dos Piores). Com 124 times na Liga, são 48.', 'Fase de grupos: grupos de 4 (um time de cada pote), todos contra todos, pode empatar.', 'Mata-mata de 32: os 2 primeiros de cada grupo + os melhores 3º colocados. Jogo único, empate vai pra prorrogação e pênaltis. Tem disputa de 3º lugar.', 'O campeão vai pro 🌀 Super Mundial e joga a 🔁 Recopa contra o campeão da Liga do Infinito.'],
     preview() {
       const F = finalTable(); const R = V40.fimRumos(F.table.length);
       const list = F.table.slice(R.inf, R.inf + R.nexus);
@@ -278,10 +278,10 @@
   const infChamp = () => { const ed = V40.get('liga4-liberta', null); return ed && ed.champion ? ed.champion : null; };
   const RECOPA = {
     key: 'fim-recopa', pre: 'rc', short: 'a Recopa', title: '🔁 Recopa do Multiverso',
-    rules: ['Campeão da ♾️ Copa do Infinito × campeão da 🌐 Copa Nexus.', 'Jogo único: empate vai pra prorrogação e pênaltis.', 'Quem vencer é o cabeça de chave nº 1 do 🌀 Super Mundial.'],
+    rules: ['Campeão da ♾️ Liga do Infinito × campeão da 🌐 Copa Nexus.', 'Jogo único: empate vai pra prorrogação e pênaltis.', 'Quem vencer é o cabeça de chave nº 1 do 🌀 Super Mundial.'],
     preview() {
       const a = infChamp(), nx = V40.get('fim-nexus', null), b = nx && nx.champion; const by = liveBy();
-      const html = `<div class="v40-row"><span style="flex:1">♾️ Copa do Infinito</span><b>${a && by[a] ? esc(by[a].name) : '<i class="v40-muted">sem campeão ainda</i>'}</b></div><div class="v40-row"><span style="flex:1">🌐 Copa Nexus</span><b>${b && by[b] ? esc(by[b].name) : '<i class="v40-muted">sem campeão ainda</i>'}</b></div>`;
+      const html = `<div class="v40-row"><span style="flex:1">♾️ Liga do Infinito</span><b>${a && by[a] ? esc(by[a].name) : '<i class="v40-muted">sem campeão ainda</i>'}</b></div><div class="v40-row"><span style="flex:1">🌐 Copa Nexus</span><b>${b && by[b] ? esc(by[b].name) : '<i class="v40-muted">sem campeão ainda</i>'}</b></div>`;
       return { ok: !!(a && b && a !== b), lock: '🔒 Precisa dos 2 campeões', a, b, by, html };
     },
     start(pv) { V40.set(this.key, { n: nextN('recopa'), created: new Date().toISOString(), fmt: 'one', seeds: [pv.a, pv.b], teams: snap([pv.a, pv.b], pv.by), res: {}, log: [], score: {} }); },
@@ -298,7 +298,7 @@
     const rc = V40.get('fim-recopa', null), lib = V40.get('liga4-liberta', null), nx = V40.get('fim-nexus', null), pi = V40.get('fim-piores', null);
     let libVice = null; try { libVice = V40.libVice ? V40.libVice() : null; } catch (e) {}
     add('🔁 Recopa (cabeça nº 1)', rc && rc.champion, rc && rc.vice, !(rc && rc.champion));
-    add('♾️ Copa do Infinito', lib && lib.champion, libVice, !(lib && lib.champion));
+    add('♾️ Liga do Infinito', lib && lib.champion, libVice, !(lib && lib.champion));
     add('🌐 Copa Nexus', nx && nx.champion, nx && nx.vice, !(nx && nx.champion));
     add('🏅 Liga do Multiverso', F.done && F.table[0] && F.table[0].pid, F.done && F.table[1] && F.table[1].pid, !F.done);
     add('💀 Liga dos Piores (o melhor dos piores)', pi && pi.champion, pi && pi.vice, !(pi && pi.champion));
@@ -327,7 +327,7 @@
   V40.mundial32Slots = mundialSlots;
   const MUNDIAL = {
     key: 'mundial', pre: 'mun32', short: 'o Super Mundial', title: '🌀 Super Mundial do Multiverso',
-    rules: ['32 vagas, só de campeões: Recopa, Copa do Infinito, Copa Nexus, Liga do Multiverso, Liga dos Piores, Copa dos Campeões, cada edição das copas extras (e das Copas Surpresa) e edições anteriores do Mundial.', 'Campeão que já tem vaga (ganhou mais de uma) → a vaga vai pro vice daquela competição. Sem vice → o melhor da Liga que ainda não está.', 'Campeão que é personagem, seleção ou dupla → entra o filme/série dele.', 'Cabeça de chave nº 1: o campeão da 🔁 Recopa. Os outros potes seguem a tabela da Liga.', '8 grupos de 4 → os 2 primeiros vão pras oitavas → quartas → semis → 3º lugar → final. Mata-mata: prorrogação e pênaltis.'],
+    rules: ['32 vagas, só de campeões: Recopa, Liga do Infinito, Copa Nexus, Liga do Multiverso, Liga dos Piores, Copa dos Campeões, cada edição das copas extras (e das Copas Surpresa) e edições anteriores do Mundial.', 'Campeão que já tem vaga (ganhou mais de uma) → a vaga vai pro vice daquela competição. Sem vice → o melhor da Liga que ainda não está.', 'Campeão que é personagem, seleção ou dupla → entra o filme/série dele.', 'Cabeça de chave nº 1: o campeão da 🔁 Recopa. Os outros potes seguem a tabela da Liga.', '8 grupos de 4 → os 2 primeiros vão pras oitavas → quartas → semis → 3º lugar → final. Mata-mata: prorrogação e pênaltis.'],
     preview() {
       const M = mundialSlots(); const pend = M.rows.filter(r => r.wait).length;
       const f = V40.finals && V40.finals(); const lock = f && V40.today() < f.mundial ? `🔒 Abre em ${V40.fmtBR(f.mundial, true)}` : null;

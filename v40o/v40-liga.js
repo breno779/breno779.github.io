@@ -196,7 +196,7 @@
   // v40.4 — CAMPEONATO DE VERDADE: todos contra todos, você escolhe cada jogo
   //   vitória 3 · empate 1 · derrota 0. Séries viram 1 time só (todas as temporadas/partes
   //   juntas, What If T1+T2+T3 também). Entram os concluídos e os em andamento.
-  //   Copa do Infinito: 8 vagas até 51 times, +1 por time novo, até 32 (com fase de grupos).
+  //   Liga do Infinito: 8 vagas até 51 times, +1 por time novo, até 32 (com fase de grupos).
   // =====================================================================
   const L4_KEY = 'liga4';
   function teamBase(name) {
@@ -654,9 +654,9 @@
     return pick([`${nm(W)} venceu ${nm(L)}.`, `Vitória de ${nm(W)} sobre ${nm(L)}.`, `${nm(W)} passou por ${nm(L)}.`, `3 pontos pra ${nm(W)}!`]);
   }
   // 🎯 ritmo pra Liga acabar junto com a lista: a Liga até 2 dias antes do fim da lista e a
-  // Copa do Infinito nos 2 últimos dias (dia 1: grupos/1ª fase · dia 2: mata-mata até a final). Conta os times que ainda vão entrar (tudo lançado até lá).
+  // Liga do Infinito nos 2 últimos dias (dia 1: grupos/1ª fase · dia 2: mata-mata até a final). Conta os times que ainda vão entrar (tudo lançado até lá).
   // 🗓 calendário das finais (última semana da lista), marcado a pedido em 14/11/2026:
-  //  Liga do Multiverso até D-4 · Copa dos Campeões D-3 · Copa do Infinito D-2 e D-1 · 🌀 Super Mundial no último dia
+  //  Liga do Multiverso até D-4 · Copa dos Campeões D-3 · Liga do Infinito D-2 e D-1 · 🌀 Super Mundial no último dia
   // fim dos campeonatos: o fim da lista — na lista Doomsday os campeonatos podem ir até a véspera
   // do filme (FINALS_END = 16/12), mesmo a maratona acabando antes (14/12, pedido em 11/12/2026)
   V40.champEnd = function () {
@@ -676,8 +676,8 @@
     return `<details class="v40-help"><summary>🗓 Calendário das finais</summary>
       ${row('liga', f.liga, '🏅 Último dia da Liga do Multiverso')}
       ${row('camp', f.camp, '🏆 Copa dos Campeões (episódios)')}
-      ${row('inf', f.inf1, V40.ligaMainList ? '♾️ Copa do Infinito, 🌐 Copa Nexus e 💀 Liga dos Piores — dia 1' : '♾️ Copa do Infinito — dia 1')}
-      ${row('inf', f.inf2, V40.ligaMainList ? '♾️ Copa do Infinito e 🌐 Copa Nexus até a final · 🔁 Recopa' : '♾️ Copa do Infinito — dia 2 (até a final)')}
+      ${row('inf', f.inf1, V40.ligaMainList ? '♾️ Liga do Infinito, 🌐 Copa Nexus e 💀 Liga dos Piores — dia 1' : '♾️ Liga do Infinito — dia 1')}
+      ${row('inf', f.inf2, V40.ligaMainList ? '♾️ Liga do Infinito e 🌐 Copa Nexus até a final · 🔁 Recopa' : '♾️ Liga do Infinito — dia 2 (até a final)')}
       ${row('mundial', f.mundial, '🌀 Super Mundial do Multiverso da Loucura (último dia da lista)')}
       <p class="v40-muted" style="margin:6px 0 0;">As datas acompanham o fim da lista: se a lista andar, o calendário anda junto.</p></details>`;
   };
@@ -798,7 +798,7 @@
         <h4>📋 Classificação</h4>
         <div class="v40-l4row head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>SG</span><span class="lpts">P</span></div>
         ${rows}
-        <div class="v40-legend"><span><i class="zc"></i>1º ao ${V40.libSlots(table.length)}º: Copa do Infinito${V40.libSlots(table.length) < 32 ? ` (cada time novo abre mais 1 vaga, até 32)` : ''}</span></div>
+        <div class="v40-legend"><span><i class="zc"></i>1º ao ${V40.libSlots(table.length)}º: Liga do Infinito${V40.libSlots(table.length) < LIB_MAX() ? ` (cada time novo abre mais 1 vaga, até ${LIB_MAX()})` : ''}</span></div>
         <p class="v40-muted" style="margin:6px 0 0;">Vitória 3 · empate 1 · derrota 0. Desempate: vitórias ▸ saldo de gols ▸ gols marcados ▸ confronto direto ▸ ordem alfabética. Jogo decidido na mão conta 1×0 (ou 0×0 no empate). Cada temporada é um time; só entra o que você concluiu. ⚡ Clássico = mesma franquia ou mesma série. ▲▼ = desde a rodada anterior.</p>
       </div>
       <button class="big-action v40-share-btn" id="v40ShareLiga">📤 Compartilhar a tabela como imagem</button>`;
@@ -990,7 +990,7 @@
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <button id="v40L4Skip" data-k="${V40.esc(pairKey(m[0].pid, m[1].pid))}">⏭ Pular este jogo</button>
           <button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>
-        </div>${ls ? `<details class="v40-help" style="margin-top:10px;"><summary>⚽ Último jogo (placar e gols)</summary>${ls}</details>` : ''}` : (teams.length < 2 ? '<p>Precisa de pelo menos 2 times em campo.</p>' : !finished ? '' : (V40.ligaTeams(true).length > teams.length ? `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou!</b><br><span class="v40-muted">Os ${teams.length} times que estão na Liga já jogaram entre si. Os próximos jogos aparecem quando você terminar um filme ou uma série nova — o time novo entra e joga contra todos.</span></div><button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>` : `<p>🎉 Todos os jogos foram disputados! Hora da <button class="v40-link" data-goto="mata">♾️ Copa do Infinito ›</button></p><button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>`))}
+        </div>${ls ? `<details class="v40-help" style="margin-top:10px;"><summary>⚽ Último jogo (placar e gols)</summary>${ls}</details>` : ''}` : (teams.length < 2 ? '<p>Precisa de pelo menos 2 times em campo.</p>' : !finished ? '' : (V40.ligaTeams(true).length > teams.length ? `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou!</b><br><span class="v40-muted">Os ${teams.length} times que estão na Liga já jogaram entre si. Os próximos jogos aparecem quando você terminar um filme ou uma série nova — o time novo entra e joga contra todos.</span></div><button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>` : `<p>🎉 Todos os jogos foram disputados! Hora da <button class="v40-link" data-goto="mata">♾️ Liga do Infinito ›</button></p><button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>`))}
         <div class="v40-l4-bar" style="margin-top:10px;"><i style="width:${prog.played / Math.max(1, prog.total) * 100}%"></i></div>
         <p class="v40-muted">Rodada ${prog.rodada} · ${prog.n} times · cada time enfrenta todos os outros uma vez. Quem jogou menos entra em campo primeiro. Por dia (desde 14/11/2026): 1 rodada obrigatória (metade dos times), podendo jogar até 3 rodadas. Time novo (temporada ou filme que você concluir) entra com 0 pontos e os jogos dele vão aparecendo.</p>
       </div>
@@ -1059,9 +1059,9 @@
       ${V40.selecaoHtml ? V40.selecaoHtml(table) : ''}
       ${galleryHtml(champs)}`;
   }
-  // 🧤 galeria das Manoplas (campeões da Copa do Infinito)
+  // 🧤 galeria das Manoplas (campeões da Liga do Infinito)
   function galleryHtml(champs) {
-    if (!champs.length) return '<div class="stat-card"><h4>🧤 Galeria das Manoplas</h4><p class="v40-muted">Os campeões da Copa do Infinito aparecem aqui, edição por edição.</p></div>';
+    if (!champs.length) return '<div class="stat-card"><h4>🧤 Galeria das Manoplas</h4><p class="v40-muted">Os campeões da Liga do Infinito aparecem aqui, edição por edição.</p></div>';
     const all = V40.ligaTeams();
     return `<div class="stat-card"><h4>🧤 Galeria das Manoplas</h4><div class="v40-gallery">${champs.slice().reverse().map(c => {
       const t = all.find(x => x.pid === c.pid);
@@ -1069,13 +1069,13 @@
     }).join('')}</div></div>`;
   }
 
-  // ---------- 🏆 Copa do Infinito ----------
+  // ---------- 🏆 Liga do Infinito ----------
   // vagas: 8 com até 51 times; cada time a mais abre 1 vaga, até parar em 32.
   // Com 32: fase de grupos (8 grupos de 4, todos contra todos no grupo, pode empatar) → os 2
   // primeiros de cada grupo vão pras oitavas. Com 8 a 31: mata-mata direto; quando não fecha
   // 8/16/32, os melhores colocados passam direto da 1ª fase (como bye).
   const LIB_KEY = 'liga4-liberta';
-  // 18/12/2026 (pedido): na Guerras Secretas a Copa do Infinito vai até 64 (a Libertadores do Multiverso)
+  // 18/12/2026 (pedido): na Guerras Secretas a Liga do Infinito vai até 64 (a Libertadores do Multiverso)
   const LIB_MAX = () => (V40.ligaMainList ? 64 : 32);
   V40.libSlots = n => Math.max(0, Math.min(LIB_MAX(), n <= 51 ? Math.min(8, n) : 8 + (n - 51)));
   const GROUP_NAMES = 'ABCDEFGHIJKLMNOP';
@@ -1177,7 +1177,7 @@
     }
     return out;
   }
-  // vice da Copa do Infinito (perdedor da final) — vaga de convidado no Mundial da lista Doomsday
+  // vice da Liga do Infinito (perdedor da final) — vaga de convidado no Mundial da lista Doomsday
   V40.libVice = function () {
     try {
       const ed = V40.get(LIB_KEY, null); if (!ed) return null;
@@ -1198,7 +1198,7 @@
     if (ed) { try { const S = libSolve(ed); lib = S.games.filter(m => m.played && m.a && m.b).map(m => ({ id: 'lib|' + m.key, A: by[m.a], B: by[m.b], sc: (ed.score || {})[m.key], r: m.w === m.a ? 'a' : m.w === m.b ? 'b' : 'd' })); } catch (e) {} }
     return [
       { key: 'liga', order: 1, title: '🏅 Liga do Multiverso', started: lg.length > 0, games: lg },
-      { key: 'lib', order: 2, title: `♾️ Copa do Infinito${ed ? ` · edição ${ed.n}` : ''}`, started: !!ed, games: lib },
+      { key: 'lib', order: 2, title: `♾️ Liga do Infinito${ed ? ` · edição ${ed.n}` : ''}`, started: !!ed, games: lib },
     ];
   });
   function libHtml(teams, table, prog) {
@@ -1214,19 +1214,19 @@
         <li>⚽ Simulação: a nota vira a força do time (média das notas da temporada, ou a nota do filme); quanto maior a diferença, maior a chance de vencer — mas zebra existe. Jogo decidido na mão conta 1×0.</li>
         <li>Cada temporada é um time (partes da mesma temporada juntam). Filme é sempre independente. Só entra o que você concluiu.</li>
         <li>⚡ Clássico: jogo entre títulos da mesma franquia ou temporadas da mesma série.</li>
-        <li>Vagas na Copa do Infinito: 8 com até 51 times; cada time novo abre mais 1 vaga, até ${LIB_MAX()}.</li>
+        <li>Vagas na Liga do Infinito: 8 com até 51 times; cada time novo abre mais 1 vaga, até ${LIB_MAX()}.</li>
         <li>Com ${LIB_MAX() === 64 ? '64 vagas: fase de grupos (16 grupos de 4, pode empatar) e os 2 primeiros de cada grupo vão pros 16-avos. O 1º e o 2º da Liga ficam em lados opostos da chave: só se cruzam na final' : '32 vagas: fase de grupos (8 grupos de 4, pode empatar) e os 2 primeiros de cada grupo vão pras oitavas'}. Com menos: mata-mata direto, e os melhores colocados passam direto da 1ª fase quando a chave não fecha.</li>
-        ${V40.ligaMainList ? '<li>Fim da lista: do 1º ao 64º → Copa do Infinito · do 65º até o 13º de baixo → 🌐 Copa Nexus · os 12 últimos → 💀 Liga dos Piores. Campeões da Copa do Infinito e da 🌐 Copa Nexus se enfrentam na 🔁 Recopa (o vencedor é o cabeça de chave nº 1 do Super Mundial).</li>' : ''}
+        ${V40.ligaMainList ? '<li>Fim da lista: do 1º ao 64º → Liga do Infinito · do 65º até o 13º de baixo → 🌐 Copa Nexus · os 12 últimos → 💀 Liga dos Piores. Campeões da Liga do Infinito e da 🌐 Copa Nexus se enfrentam na 🔁 Recopa (o vencedor é o cabeça de chave nº 1 do Super Mundial).</li>' : ''}
         <li>No mata-mata não tem empate: na simulação, empate vai pra prorrogação e pênaltis.</li>
       </ol></details>`;
     if (!ed) {
       const top = table.slice(0, slotsNow);
       return `<div class="stat-card">
-        <h4>♾️ Copa do Infinito — edição ${champs.length + 1}</h4>
+        <h4>♾️ Liga do Infinito — edição ${champs.length + 1}</h4>
         ${slotsNow < 2 ? `<p>Precisa de pelo menos 2 times no campeonato. Agora: ${teams.length}.</p>` : `
         <p class="v40-muted" style="margin-top:-4px;"><b>${slotsNow} vagas</b> (${teams.length} times${slotsNow < LIB_MAX() ? ` · a próxima vaga abre com o ${Math.max(52, teams.length + 1)}º time` : ' · máximo'}) · ${(slotsNow === 32 || slotsNow === 64) ? 'com fase de grupos' : 'mata-mata direto'} · ${prog.played} de ${prog.total} jogos disputados</p>
         ${top.map((t, k) => `<div class="v40-l4row lib"><span class="lpos">${k + 1}º</span><span class="lname">${t.icon} ${V40.esc(t.name)}</span><span></span><span></span><span></span><span></span><span></span><span class="lpts">${t.P}</span></div>`).join('')}
-        ${(() => { const f = V40.finals(); const early = f && V40.today() < f.inf1; return `<button class="v40-primary" id="v40LibStart" style="margin-top:10px;width:100%;" ${early ? 'disabled' : ''}>${early ? `🔒 Abre em ${V40.fmtBR(f.inf1, true)}` : '▶️ Começar a Copa do Infinito'}</button>`; })()}
+        ${(() => { const f = V40.finals(); const early = f && V40.today() < f.inf1; return `<button class="v40-primary" id="v40LibStart" style="margin-top:10px;width:100%;" ${early ? 'disabled' : ''}>${early ? `🔒 Abre em ${V40.fmtBR(f.inf1, true)}` : '▶️ Começar a Liga do Infinito'}</button>`; })()}
         ${prog.played < prog.total ? `<p class="v40-muted">Ainda faltam ${prog.total - prog.played} jogos dos pontos corridos — o ideal é começar quando acabarem.</p>` : ''}
         ${(() => { try { const pc = V40.ligaPace(teams); return pc.end ? `<p class="v40-muted">📅 Marcada pra <b>${V40.fmtBR(pc.copa1, true)}</b> ${(slotsNow === 32 || slotsNow === 64) ? 'fase de grupos' : '1ª metade dos jogos'} · <b>${V40.fmtBR(pc.copa2, true)}</b> ${slotsNow === 64 ? '16-avos até a final' : slotsNow === 32 ? 'oitavas até a final' : 'até a final'} (no dia seguinte é o 🌀 Super Mundial).</p>` : ''; } catch (e) { return ''; } })()}`}
         ${V40.finalsHtml('inf')}
@@ -1307,7 +1307,7 @@
     V40.set(LIB_KEY, ed);
     if (!quiet) V40.renderLiga();
   }
-  // ⚽ simula o jogo atual da Copa do Infinito (ou a fase inteira)
+  // ⚽ simula o jogo atual da Liga do Infinito (ou a fase inteira)
   async function libSim(all, btn, noWatch) {
     if (!V40.guard()) return;
     const teams = V40.ligaTeams();
@@ -1452,9 +1452,9 @@
     const ls = document.getElementById('v40LibStart');
     if (ls) ls.addEventListener('click', () => {
       if (!V40.guard()) return;
-      const fz = V40.finals(); if (fz && V40.today() < fz.inf1) { V40.toast(`🔒 A Copa do Infinito está marcada pra ${V40.fmtBR(fz.inf1, true)}.`); return; }
+      const fz = V40.finals(); if (fz && V40.today() < fz.inf1) { V40.toast(`🔒 A Liga do Infinito está marcada pra ${V40.fmtBR(fz.inf1, true)}.`); return; }
       const prog = V40.ligaProgress();
-      if (prog.played < prog.total && !confirm(`Ainda faltam ${prog.total - prog.played} jogos dos pontos corridos. Começar a Copa do Infinito com a tabela de agora mesmo assim?`)) return;
+      if (prog.played < prog.total && !confirm(`Ainda faltam ${prog.total - prog.played} jogos dos pontos corridos. Começar a Liga do Infinito com a tabela de agora mesmo assim?`)) return;
       const table = V40.ligaStandings();
       const n = V40.libSlots(table.length);
       V40.set(LIB_KEY, { n: V40.get('liga4-campeoes', []).length + 1, created: new Date().toISOString(), seeds: table.slice(0, n).map(t => t.pid), format: (n === 32 || n === 64) ? 'groups' : 'ko', res: {}, log: [], champion: null });
@@ -1467,7 +1467,7 @@
     const lr = document.getElementById('v40LibReset');
     if (lr) lr.addEventListener('click', () => {
       const ed = V40.get(LIB_KEY, null);
-      if (ed && (ed.log || []).length && !confirm('Recomeçar a Copa do Infinito do zero? Os jogos já decididos nela se perdem.')) return;
+      if (ed && (ed.log || []).length && !confirm('Recomeçar a Liga do Infinito do zero? Os jogos já decididos nela se perdem.')) return;
       if (ed) V40.set('liga4-campeoes', V40.get('liga4-campeoes', []).filter(c => c.created !== ed.created));
       V40.set(LIB_KEY, null); V40.renderLiga();
     });
@@ -1485,7 +1485,7 @@
     const heroRows = V40.heroLeague();
     const hist = recordHistory(V40.leagueTable(all), heroRows);
     const hist4 = recordL4History(table, prog.rodada);
-    const tabs = [['titulos', '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Copa do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico'], ['artilharia', '⚽ Artilharia'], ['copas', '🏟 Copas extras'], ['recap', '🎬 Retrospectiva']];
+    const tabs = [['titulos', '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Liga do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico'], ['artilharia', '⚽ Artilharia'], ['copas', '🏟 Copas extras'], ['recap', '🎬 Retrospectiva']];
     // 18/12/2026: competições do fim da lista (Copa Nexus, Liga dos Piores, Recopa) vêm de v40-fimlista.js
     const extra = (V40.ligaExtraTabs || []);
     extra.forEach(x => tabs.push([x.key, x.label]));
@@ -2223,7 +2223,7 @@
     } catch (e) {}
     // títulos
     const tit = [];
-    try { const n = (V40.get('liga4-campeoes', []) || []).filter(c => c.pid === pid).length; if (n) tit.push(`♾️ ${n}× Copa do Infinito`); } catch (e) {}
+    try { const n = (V40.get('liga4-campeoes', []) || []).filter(c => c.pid === pid).length; if (n) tit.push(`♾️ ${n}× Liga do Infinito`); } catch (e) {}
     const box = (v, l) => `<div class="stat-card" style="flex:1;text-align:center;margin:0;padding:8px 4px;"><div class="v40-big" style="font-size:1.35rem;">${v}</div><small class="v40-muted">${l}</small></div>`;
     const res = g => `${g.gf}×${g.ga}`;
     const kind = T.kind === 'serie' ? `Série${T.season != null ? ' · temporada ' + T.season : ''}` : (T.special ? `Filme · ${T.special}` : 'Filme');
@@ -2296,7 +2296,7 @@
 
   // =====================================================================
   // 🎬 18/12/2026 — Retrospectiva: quem ganhou o quê (troféus animados), Chuteira de Ouro, Bola de
-  // Ouro (melhor do Super Mundial), Garçom de Ouro, a chave da Copa do Infinito e o resumo de
+  // Ouro (melhor do Super Mundial), Garçom de Ouro, a chave da Liga do Infinito e o resumo de
   // goleadas, vergonhas, zebras e decepções. Na Guerras Secretas só abre quando a lista terminar.
   // =====================================================================
   if (!document.getElementById('v40RecapCss')) {
@@ -2340,7 +2340,7 @@
     if (lib) { try { libS = libSolve(lib); } catch (e) {} }
     if (libS && libS.champion) {
       const vice = V40.libVice ? V40.libVice() : null;
-      tro.push({ cup: '🧤', comp: 'Copa do Infinito', who: nm(libS.champion) || libS.champion, icon: (by[libS.champion] || {}).icon, sub: [vice ? `vice: ${nm(vice) || vice}` : '', libS.third ? `3º: ${nm(libS.third)}` : ''].filter(Boolean).join(' · ') });
+      tro.push({ cup: '🧤', comp: 'Liga do Infinito', who: nm(libS.champion) || libS.champion, icon: (by[libS.champion] || {}).icon, sub: [vice ? `vice: ${nm(vice) || vice}` : '', libS.third ? `3º: ${nm(libS.third)}` : ''].filter(Boolean).join(' · ') });
     }
     const ec = V40.get('eps-copa', null);
     if (ec && ec.champion) { const inf = (ec.info || []).find(c => c.pid === ec.champion); tro.push({ cup: '📺', comp: 'Copa dos Campeões · melhor episódio', who: inf ? inf.name : ec.champion }); }
@@ -2445,13 +2445,13 @@
     const trophy = (t, k) => `<div class="v40-trophy${t.big ? ' big' : ''}" style="animation-delay:${k * 0.12}s"><span class="cup">${t.cup}</span><div class="comp">${esc(t.comp)}</div><div class="who">${t.icon ? t.icon + ' ' : ''}${esc(t.who)}</div>${t.sub ? `<div class="tsub">${esc(t.sub)}</div>` : ''}</div>`;
     const award = (cup, title, p, line, k) => p ? `<div class="v40-trophy" style="animation-delay:${k * 0.15}s"><span class="cup">${cup}</span><div class="comp">${title}</div><div class="who"><button class="v40-link" data-player="${esc(p.t.pid + '¦' + p.n)}">${esc(p.n)}</button></div><div class="tsub">${esc(p.t.name || '')}<br>${line}</div></div>` : '';
     const gRow = (x, extra) => `<div class="v40-row"><span style="flex:1">${esc(x.g.A.name)} <b>${x.ga} × ${x.gb}</b> ${esc(x.g.B.name)}<br><small class="v40-muted">${esc(x.g.comp)}${extra ? ' · ' + extra : ''}</small></span>${V40.futReplayBtn(x.g.id, x.g.A, x.g.B, x.g.sc, x.g.r)}</div>`;
-    // chave da Copa do Infinito
+    // chave da Liga do Infinito
     let libPic = '';
     if (D.libS && D.lib) {
       const ko = D.libS.games.filter(g => g.phase !== 'grupos' && !g.bye);
       const phases = [...new Set(ko.map(g => g.phase))];
       const n2 = pid => (pid && D.by[pid] ? `${D.by[pid].icon} ${esc(D.by[pid].name)}` : '<i class="v40-muted">—</i>');
-      libPic = `<div class="stat-card"><h4>📸 A chave da Copa do Infinito</h4><div class="v40-ko-bracket">${phases.map(ph => { const gs = ko.filter(g => g.phase === ph); return `<div class="v40-ko-round"><div class="v40-ko-rname">${ph === 'third' ? '🥉 3º lugar' : koRoundName(gs[0].size)}</div>${gs.map(m => `<div class="v40-ko-m">${(D.lib.score || {})[m.key] ? `<small class="v40-fut-sc">${V40.futTxt(D.lib.score[m.key])}</small>` : ''}<span class="${m.done && m.w === m.a ? 'win' : (m.played ? 'lose' : '')}">${n2(m.a)}</span><span class="${m.done && m.w === m.b ? 'win' : (m.played ? 'lose' : '')}">${n2(m.b)}</span></div>`).join('')}</div>`; }).join('')}</div></div>`;
+      libPic = `<div class="stat-card"><h4>📸 A chave da Liga do Infinito</h4><div class="v40-ko-bracket">${phases.map(ph => { const gs = ko.filter(g => g.phase === ph); return `<div class="v40-ko-round"><div class="v40-ko-rname">${ph === 'third' ? '🥉 3º lugar' : koRoundName(gs[0].size)}</div>${gs.map(m => `<div class="v40-ko-m">${(D.lib.score || {})[m.key] ? `<small class="v40-fut-sc">${V40.futTxt(D.lib.score[m.key])}</small>` : ''}<span class="${m.done && m.w === m.a ? 'win' : (m.played ? 'lose' : '')}">${n2(m.a)}</span><span class="${m.done && m.w === m.b ? 'win' : (m.played ? 'lose' : '')}">${n2(m.b)}</span></div>`).join('')}</div>`; }).join('')}</div></div>`;
     }
     return `<div class="stat-card v40-recap-hero"><div style="font-size:2.4rem">🎬</div><h3 style="margin:4px 0;">Retrospectiva da lista ${isDoom ? 'Doomsday' : 'Guerras Secretas'}</h3><p class="v40-muted" style="margin:0;">Quem ganhou o quê, os prêmios e o que rolou de mais louco.</p></div>
       <div class="stat-card"><h4>🏆 Campeões</h4>${D.tro.length ? `<div class="v40-trophies">${D.tro.map(trophy).join('')}</div>` : '<p class="v40-muted">Nenhuma competição terminou ainda.</p>'}</div>
