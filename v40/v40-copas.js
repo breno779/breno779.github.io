@@ -88,6 +88,44 @@
   }
   const allCups = () => CUPS.concat([surpriseCup()]);
   V40.extraCupList = () => allCups().map(d => ({ id: d.id, title: d.title }));
+  // dá pra jogar essa copa nesta lista? (já começou, ou tem times suficientes)
+  V40.cupPlayable = function (id) {
+    if (V40.get(KEY(id), null)) return true;
+    const def = allCups().find(d => d.id === id);
+    try { return !!(def && makeCup(def)); } catch (e) { return false; }
+  };
+  // 18/12/2026: campeão que é personagem/seleção/dupla → os filmes/séries que ele representa,
+  // do melhor colocado na Liga pro pior (pro Super Mundial de 14 da lista Doomsday)
+  const NF_RE = /Demolidor T[1-3]|Jessica Jones|Luke Cage|Punho de Ferro|Defensores|Justiceiro T/;
+  V40.cupRepTeams = function (pid) {
+    const teams = V40.ligaTeams();
+    let table = []; try { table = V40.ligaStandings(teams); } catch (e) {}
+    const rank = p => { const k = table.findIndex(r => r.pid === p); return k < 0 ? 999 : k; };
+    const its = t => (t.units || []).map(u => u.it).filter(Boolean);
+    let match = null;
+    if (/^V:/.test(pid)) { const d = VILLAINS.find(v => 'V:' + v[0] === pid); if (d) match = it => d[2].test(it.text); }
+    else if (/^F:/.test(pid)) { const d = FRANCHISES.find(v => 'F:' + v[0] === pid); if (d) match = it => d[2].test(it.text); }
+    else if (/^H:/.test(pid)) { const id = pid.slice(2); match = it => { try { return heroGroupsOf(it).some(x => x.id === id); } catch (e) { return false; } }; }
+    else if (pid === 'S:anim') match = it => it.text.includes('🎨');
+    else if (pid === 'S:live') match = it => !it.text.includes('🎨');
+    else if (pid === 'S:netflix') match = it => NF_RE.test(it.text) && !/Renascido/.test(it.text);
+    else if (pid === 'S:disney') match = it => it.text.includes('📺') && !(NF_RE.test(it.text) && !/Renascido/.test(it.text));
+    else if (/^D:/.test(pid)) {
+      // dupla: os filmes/séries onde esses dois jogadores mais fizeram gols/assistências
+      const names = pid.slice(2).split('+');
+      const games = [];
+      (V40.artSources || []).forEach(fn => { try { (fn() || []).forEach(c => { if (c.started) games.push(...c.games); }); } catch (e) {} });
+      const score = {};
+      V40.futPlayerStats(games).filter(p => names.includes(p.n) && p.t && p.t.pid).forEach(p => {
+        let tp = p.t.pid;
+        if (/^E:/.test(tp)) { const q = tp.split(':'), k = q[1], e = +q[2]; const st = teams.find(t => t.kind === 'serie' && (t.units || []).some(u => u.it && u.it.key === k && e >= (u.from || 0) && (u.to == null || e < u.to))); tp = st ? st.pid : null; }
+        if (tp) score[tp] = (score[tp] || 0) + p.g * 3 + p.a * 2 + p.j;
+      });
+      return teams.filter(t => score[t.pid]).sort((a, b) => (score[b.pid] - score[a.pid]) || (rank(a.pid) - rank(b.pid)));
+    }
+    if (!match) return [];
+    return teams.filter(t => its(t).some(it => match(it))).sort((a, b) => rank(a.pid) - rank(b.pid));
+  };
 
   // ---------- chave: 110 os melhores só se cruzam na semifinal · 78 repescagem ----------
   function seedOrder(n) { let o = [1]; while (o.length < n) { const m = o.length * 2 + 1; o = [].concat(...o.map(x => [x, m - x])); } return o; }

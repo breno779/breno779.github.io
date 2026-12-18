@@ -224,25 +224,34 @@
     const ec = V40.get('eps-copa', null);
     const epT = ec && ec.champion ? epSeason(ec.champion, teams) : null;
     out.push({ label: '🏆 Copa dos Campeões (temporada do melhor episódio)', team: epT, wait: !(ec && ec.champion), note: ec && ec.champion && !epT ? 'temporada ainda não está na Liga' : null });
-    // copas extras: o último campeão de cada uma
+    // copas extras: o último campeão de cada uma. Campeão personagem/seleção/dupla → entra o
+    // filme/série dele (o melhor da Liga que ainda não tem vaga)
+    const seen = new Set();
+    out.forEach(x => { if (x.team) { if (seen.has(x.team.pid)) x.dup = true; else seen.add(x.team.pid); } });
     const last = {};
     (V40.get('extra-cup-champs', []) || []).forEach(c => { last[c.id] = c; });
     const cupDefs = (V40.extraCupList ? V40.extraCupList() : Object.keys(last).map(id => ({ id, title: last[id].comp })));
     cupDefs.forEach(d => {
       const c = last[d.id];
-      let team = null, note = null;
+      // copa que não dá pra jogar nesta lista (só serve pra outra) não tem vaga (18/12/2026)
+      if (!c && V40.cupPlayable && !V40.cupPlayable(d.id)) return;
+      let cands = [], note = null;
       if (c && c.pid) {
-        if (by[c.pid]) team = by[c.pid];
-        else if (/^E:/.test(c.pid)) { team = epSeason(c.pid, teams); note = `campeão: ${c.name} → a temporada dele`; }
-        else note = `campeão: ${c.name} (não é filme/série) → entra um substituto`;
+        if (by[c.pid]) cands = [by[c.pid]];
+        else if (/^E:/.test(c.pid)) { const st = epSeason(c.pid, teams); cands = st ? [st] : []; note = `campeão: ${c.name} → a temporada dele`; }
+        else { try { cands = V40.cupRepTeams ? V40.cupRepTeams(c.pid) : []; } catch (e) { cands = []; } note = `campeão: ${c.name} → entra o filme/série dele`; }
+        if (!cands.length) note = `campeão: ${c.name} (nenhum filme/série dele na Liga) → entra um substituto`;
       }
-      out.push({ label: d.title, team, wait: !c, note, cup: true });
+      const free = cands.find(t => !seen.has(t.pid));
+      const team = free || cands[0] || null;
+      const x = { label: d.title, team, wait: !c, note, cup: true, dup: !!(team && !free) };
+      if (team && free) seen.add(team.pid);
+      out.push(x);
     });
     const host = teams.find(t => (t.units || []).some(u => u.it && u.it.key === 'k165'));
-    out.push({ label: '🏟️ Anfitrião — Vingadores: Doomsday', team: host || null, wait: !host, host: true });
-    // repetidos viram convidados
-    const seen = new Set();
-    out.forEach(x => { if (x.team) { if (seen.has(x.team.pid)) { x.dup = true; } else seen.add(x.team.pid); } });
+    const hx = { label: '🏟️ Anfitrião — Vingadores: Doomsday', team: host || null, wait: !host, host: true };
+    if (host && seen.has(host.pid)) hx.dup = true; else if (host) seen.add(host.pid);
+    out.push(hx);
     return { out, table, ligaDone, by, seen };
   }
   // 18/12/2026: convidados são só 2 — o vice da Copa do Infinito e o anfitrião (Vingadores: Doomsday).
