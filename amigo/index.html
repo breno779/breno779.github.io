@@ -927,7 +927,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="../v40o/v40.css?b=202612180236">
+<link rel="stylesheet" href="../v40o/v40.css?b=202612180245">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -954,7 +954,7 @@ if ('serviceWorker' in navigator) {
   <div class="badges">
     <span class="badge start" id="badgeStart">INÍCIO —</span>
     <span class="badge end" id="badgeEnd">TÉRMINO —</span>
-    <span class="badge deadline">GUERRAS SECRETAS 17/12/2027</span>
+    <span class="badge deadline">GUERRAS SECRETAS 16/12/2027</span>
   </div>
   <div class="delay-counter" id="delayCounter"></div>
   <div class="delay-counter" id="delayCounterDetail" style="font-size:0.68rem;"></div>
@@ -1178,7 +1178,7 @@ const TRIOS = [
 // esses itens consumirem dias — a data deles não depende de nada que vem antes na lista.
 // k166 = estreia real de Guerras Secretas; k172 = marcador "Iniciar Maratona Doomsday".
 const FIXED_DATES = {
-  k166: ['2027-12-17', '2027-12-17'],
+  k166: ['2027-12-16', '2027-12-16'],
   k172: ['2026-12-01', '2026-12-14'], // maratona na lista Doomsday termina 14/12 (12/12 em 29/11; 14/12 pedido em 11/12/2026)
   k174: ['2026-11-03', '2026-11-03'], // vídeo-resumo de Vingadores Unidos (no lugar do resto da série)
 };
@@ -1261,7 +1261,7 @@ const KNOWN_RELEASES = [
   { name: "Marvel's Wolverine", date: '2026-09-15' },
   { name: 'VisionQuest', date: '2026-10-14' },
   { name: 'Vingadores: Doomsday', date: '2026-12-16' },
-  { name: 'Vingadores: Guerras Secretas', date: '2027-12-17' },
+  { name: 'Vingadores: Guerras Secretas', date: '2027-12-16' },
 ];
 
 function phaseOrder() {
@@ -1450,7 +1450,7 @@ function load() {
 
   // correção definitiva #2 (v2 — roda uma vez por dispositivo, mesmo que a v1 já tenha rodado
   // antes com dados errados): recálculo completo do cronograma pra bater com a meta (Wolverine
-  // termina 09/12/2027, Guerras Secretas fixo 17/12/2027, depois de Wolverine). Sobrescreve
+  // termina 09/12/2027, Guerras Secretas fixo 16/12/2027, depois de Wolverine). Sobrescreve
   // qualquer data/ordem antiga salva no aparelho — depois disso, volta a preservar normalmente.
   let fullFixApplied = false;
   try { fullFixApplied = localStorage.getItem('ucm-fix-full-v5') === '1'; } catch(e) {}
@@ -2701,8 +2701,10 @@ function updateCountdown() {
   const el = document.getElementById('countdownNext');
   if (!el) return;
   const t = todayIso();
-  const next = KNOWN_RELEASES.filter(r => r.date >= t).sort((a,b) => a.date < b.date ? -1 : 1)[0];
-  if (!next) { el.textContent = ''; return; }
+  // Guerras Secretas já tem a linha dela (countdownFinal) — aqui não repete
+  const next = KNOWN_RELEASES.filter(r => r.date >= t && !/Guerras Secretas/.test(r.name)).sort((a,b) => a.date < b.date ? -1 : 1)[0];
+  if (!next) { el.textContent = ''; el.style.display = 'none'; return; }
+  el.style.display = '';
   const days = Math.round((new Date(next.date) - new Date(t)) / 86400000);
   el.textContent = `🚀 faltam ${days} dia${days===1?'':'s'} pra ${next.name}`;
 }
@@ -2724,10 +2726,10 @@ function updateCountdownFinal() {
   const el = document.getElementById('countdownFinal');
   if (!el) return;
   const t = todayIso();
-  const finalDate = '2027-12-17';
+  const finalDate = '2027-12-16';
   const days = Math.round((new Date(finalDate) - new Date(t)) / 86400000);
   if (days < 0) { el.textContent = '🎬 Guerras Secretas já estreou!'; return; }
-  el.textContent = `⏳ faltam ${days} dia${days===1?'':'s'} até Vingadores: Guerras Secretas (17/12/2027)`;
+  el.textContent = `⏳ faltam ${days} dia${days===1?'':'s'} até Vingadores: Guerras Secretas (16/12/2027)`;
 }
 
 function updateCountdownDoomsday() {
@@ -2736,7 +2738,7 @@ function updateCountdownDoomsday() {
   const t = todayIso();
   const finalDate = '2026-12-16';
   const days = Math.round((new Date(finalDate) - new Date(t)) / 86400000);
-  if (days < 0) { el.textContent = '🎬 Vingadores: Doomsday já estreou!'; return; }
+  if (days < 0) { el.textContent = ''; el.style.display = 'none'; return; }   // 18/12/2026: já estreou — a linha some
   el.textContent = `🚀 faltam ${days} dia${days===1?'':'s'} até Vingadores: Doomsday (16/12/2026)`;
 }
 
@@ -3088,7 +3090,7 @@ function buildProgressCardCanvas() {
   const nextPending = sortItems(items.filter(i => !i.done))[0];
   const currentPhase = nextPending ? nextPending.phase : 'Tudo assistido! 🎉';
   const t = todayIso();
-  const daysLeft = Math.max(0, Math.round((new Date('2027-12-17') - new Date(t)) / 86400000));
+  const daysLeft = Math.max(0, Math.round((new Date('2027-12-16') - new Date(t)) / 86400000));
 
   const cssVar = (name, fallback) => (getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback);
   const gold = cssVar('--gold', '#ffd23f');
@@ -4380,7 +4382,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.73';
+const APP_VERSION = 'v40.8.74';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4889,7 +4891,7 @@ function isShortItem(text) {
 }
 const PAUSE_WINDOWS = [];
 // 🛋 folga semanal (pedido em 29/11/2026): sem as séries que saíram, a lista acabava ~2 meses antes
-// da estreia de Guerras Secretas (17/12/2027) — então, a partir de 24/01/2027, 1 dia por
+// da estreia de Guerras Secretas (16/12/2027) — então, a partir de 24/01/2027, 1 dia por
 // semana é folga e o fim da lista encosta na estreia.
 const REST_FROM = '2027-01-24', REST_WEEKDAY = 0; // domingo, a partir da volta das férias de janeiro
 const REST_EVERY_WEEKS = 4; // 1 domingo de folga a cada 4 semanas (29/11/2026: acabar ~1 mês antes da estreia, ~17/11/2027)
@@ -5382,31 +5384,31 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="../v40o/v40-catalog.js?b=202612180236"></script>
-<script src="../v40o/v40-core.js?b=202612180236"></script>
-<script src="../v40o/v40-futcast.js?b=202612180236"></script>
-<script src="../v40o/v40-futebol.js?b=202612180236"></script>
-<script src="../v40o/v40-fut2.js?b=202612180236"></script>
-<script src="../v40o/v40-liga.js?b=202612180236"></script>
-<script src="../v40o/v40-stats.js?b=202612180236"></script>
-<script src="../v40o/v40-fun.js?b=202612180236"></script>
-<script src="../v40o/v40-data.js?b=202612180236"></script>
-<script src="../v40o/v40-content.js?b=202612180236"></script>
-<script src="../v40o/v40-sync.js?b=202612180236"></script>
-<script src="../v40o/v40-pedidos.js?b=202612180236"></script>
-<script src="../v40o/v40-eps.js?b=202612180236"></script>
-<script src="../v40o/v40-mundial.js?b=202612180236"></script>
-<script src="../v40o/v40-artilharia.js?b=202612180236"></script>
-<script src="../v40o/v40-numeros.js?b=202612180236"></script>
-<script src="../v40o/v40-copas.js?b=202612180236"></script>
-<script src="../v40o/v40-diversao.js?b=202612180236"></script>
-<script src="../v40o/v40-cron.js?b=202612180236"></script>
-<script src="../v40o/v40-lista.js?b=202612180236"></script>
-<script src="../v40o/v40-telas.js?b=202612180236"></script>
-<script src="../v40o/v40-guard.js?b=202612180236"></script>
-<script src="../v40o/v40-extra.js?b=202612180236"></script>
-<script src="../v40o/v40-system.js?b=202612180236"></script>
-<script src="../v40o/v40-faxina.js?b=202612180236"></script>
-<script src="../v40o/v40-ponte.js?b=202612180236"></script>
+<script src="../v40o/v40-catalog.js?b=202612180245"></script>
+<script src="../v40o/v40-core.js?b=202612180245"></script>
+<script src="../v40o/v40-futcast.js?b=202612180245"></script>
+<script src="../v40o/v40-futebol.js?b=202612180245"></script>
+<script src="../v40o/v40-fut2.js?b=202612180245"></script>
+<script src="../v40o/v40-liga.js?b=202612180245"></script>
+<script src="../v40o/v40-stats.js?b=202612180245"></script>
+<script src="../v40o/v40-fun.js?b=202612180245"></script>
+<script src="../v40o/v40-data.js?b=202612180245"></script>
+<script src="../v40o/v40-content.js?b=202612180245"></script>
+<script src="../v40o/v40-sync.js?b=202612180245"></script>
+<script src="../v40o/v40-pedidos.js?b=202612180245"></script>
+<script src="../v40o/v40-eps.js?b=202612180245"></script>
+<script src="../v40o/v40-mundial.js?b=202612180245"></script>
+<script src="../v40o/v40-artilharia.js?b=202612180245"></script>
+<script src="../v40o/v40-numeros.js?b=202612180245"></script>
+<script src="../v40o/v40-copas.js?b=202612180245"></script>
+<script src="../v40o/v40-diversao.js?b=202612180245"></script>
+<script src="../v40o/v40-cron.js?b=202612180245"></script>
+<script src="../v40o/v40-lista.js?b=202612180245"></script>
+<script src="../v40o/v40-telas.js?b=202612180245"></script>
+<script src="../v40o/v40-guard.js?b=202612180245"></script>
+<script src="../v40o/v40-extra.js?b=202612180245"></script>
+<script src="../v40o/v40-system.js?b=202612180245"></script>
+<script src="../v40o/v40-faxina.js?b=202612180245"></script>
+<script src="../v40o/v40-ponte.js?b=202612180245"></script>
 </body>
 </html>

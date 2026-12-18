@@ -54,7 +54,7 @@
     let total = 0;
     pend.forEach(it => { const m = minutesLeft(it); total += m; const k = kindOf(it) === 'serie' ? 'serie' : (short(it) ? 'curta' : 'filme'); if (by[k] != null) by[k] += m; });
     const t = V40.today();
-    const marks = [['2026-12-17', '🎬 Doomsday'], ['2027-12-17', '⚔️ Guerras Secretas']].filter(([d]) => d > t).map(([d, n]) => {
+    const marks = [['2026-12-17', '🎬 Doomsday'], ['2027-12-16', '⚔️ Guerras Secretas']].filter(([d]) => d > t).map(([d, n]) => {
       const m = pend.filter(it => it.watchStart && it.watchStart < d).reduce((a, it) => a + minutesLeft(it), 0);
       const days = Math.max(1, V40.daysBetween(t, d));
       return `<div class="v40-row"><span style="flex:1">Até ${n} (${V40.fmtBR(d, true)})</span><b>${hm(m)}</b><small class="v40-muted" style="margin-left:6px;">~${Math.round(m / days)} min/dia</small></div>`;
@@ -195,7 +195,7 @@
   };
 
   // ---------- 170 💊 cápsula do tempo ----------
-  const CAPS = [['doomsday', '2026-12-17', '🎬 Vingadores: Doomsday'], ['gs', '2027-12-17', '⚔️ Vingadores: Guerras Secretas']];
+  const CAPS = [['doomsday', '2026-12-17', '🎬 Vingadores: Doomsday'], ['gs', '2027-12-16', '⚔️ Vingadores: Guerras Secretas']];
   V40.openCapsule = function () {
     const t = V40.today();
     const C = JSON.parse(localStorage.getItem('ucm-capsulas') || '{}');   // vale pras 2 listas
@@ -483,4 +483,16 @@
     } catch (e) {}
     return r;
   };
+  // 18/12/2026: estreia de Guerras Secretas é 16/12/2027 (não 17) — acerta o item já salvo no aparelho
+  setTimeout(() => {
+    try {
+      if (typeof items === 'undefined') return;
+      const it = items.find(i => i.key === 'k166');
+      if (!it) return;
+      let ch = false;
+      if (/17\/12\/2027/.test(it.text)) { it.text = it.text.replace(/17\/12\/2027/g, '16/12/2027'); ch = true; }
+      if (!it.done && it.watchStart === '2027-12-17') { it.watchStart = '2027-12-16'; it.watchEnd = '2027-12-16'; ch = true; }
+      if (ch) { save(); try { render(); } catch (e) {} }
+    } catch (e) {}
+  }, 1800);
 })();

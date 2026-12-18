@@ -243,7 +243,7 @@
   }, 1600);
 
   // ---------- 89 ⏳ contagem regressiva + 33 🏁 previsão ----------
-  const PREMIERES = [['2026-12-17', '🎬 Vingadores: Doomsday'], ['2027-12-17', '⚔️ Vingadores: Guerras Secretas']];
+  const PREMIERES = [['2026-12-17', '🎬 Vingadores: Doomsday'], ['2027-12-16', '⚔️ Vingadores: Guerras Secretas']];
   const skipCache = {};
   V40.countdownHtml = function () {
     const t = V40.today();

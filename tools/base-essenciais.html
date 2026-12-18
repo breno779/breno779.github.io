@@ -1118,7 +1118,7 @@ const KNOWN_RELEASES = [
   { name: "Marvel's Wolverine", date: '2026-09-15' },
   { name: 'VisionQuest', date: '2026-10-14' },
   { name: 'Vingadores: Doomsday', date: '2026-12-16' },
-  { name: 'Vingadores: Guerras Secretas', date: '2027-12-17' },
+  { name: 'Vingadores: Guerras Secretas', date: '2027-12-16' },
 ];
 
 function phaseOrder() {
@@ -1307,7 +1307,7 @@ function load() {
 
   // correção definitiva #2 (v2 — roda uma vez por dispositivo, mesmo que a v1 já tenha rodado
   // antes com dados errados): recálculo completo do cronograma pra bater com a meta (Wolverine
-  // termina 09/12/2027, Guerras Secretas fixo 17/12/2027, depois de Wolverine). Sobrescreve
+  // termina 09/12/2027, Guerras Secretas fixo 16/12/2027, depois de Wolverine). Sobrescreve
   // qualquer data/ordem antiga salva no aparelho — depois disso, volta a preservar normalmente.
   let fullFixApplied = false;
   try { fullFixApplied = localStorage.getItem('ucm-fix-full-v5') === '1'; } catch(e) {}
@@ -2362,8 +2362,10 @@ function updateCountdown() {
   const el = document.getElementById('countdownNext');
   if (!el) return;
   const t = todayIso();
-  const next = KNOWN_RELEASES.filter(r => r.date >= t).sort((a,b) => a.date < b.date ? -1 : 1)[0];
-  if (!next) { el.textContent = ''; return; }
+  // Guerras Secretas já tem a linha dela (countdownFinal) — aqui não repete
+  const next = KNOWN_RELEASES.filter(r => r.date >= t && !/Guerras Secretas/.test(r.name)).sort((a,b) => a.date < b.date ? -1 : 1)[0];
+  if (!next) { el.textContent = ''; el.style.display = 'none'; return; }
+  el.style.display = '';
   const days = Math.round((new Date(next.date) - new Date(t)) / 86400000);
   el.textContent = `🚀 faltam ${days} dia${days===1?'':'s'} pra ${next.name}`;
 }
@@ -2385,10 +2387,10 @@ function updateCountdownFinal() {
   const el = document.getElementById('countdownFinal');
   if (!el) return;
   const t = todayIso();
-  const finalDate = '2027-12-17';
+  const finalDate = '2027-12-16';
   const days = Math.round((new Date(finalDate) - new Date(t)) / 86400000);
   if (days < 0) { el.textContent = '🎬 Guerras Secretas já estreou!'; return; }
-  el.textContent = `⏳ faltam ${days} dia${days===1?'':'s'} até Vingadores: Guerras Secretas (17/12/2027)`;
+  el.textContent = `⏳ faltam ${days} dia${days===1?'':'s'} até Vingadores: Guerras Secretas (16/12/2027)`;
 }
 
 function updateCountdownDoomsday() {
@@ -2747,7 +2749,7 @@ function buildProgressCardCanvas() {
   const nextPending = sortItems(items.filter(i => !i.done))[0];
   const currentPhase = nextPending ? nextPending.phase : 'Tudo assistido! 🎉';
   const t = todayIso();
-  const daysLeft = Math.max(0, Math.round((new Date('2027-12-17') - new Date(t)) / 86400000));
+  const daysLeft = Math.max(0, Math.round((new Date('2027-12-16') - new Date(t)) / 86400000));
 
   const cssVar = (name, fallback) => (getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback);
   const gold = cssVar('--gold', '#ffd23f');

@@ -418,7 +418,7 @@
       if (it.done || !V40.catOf) return;
       const c = V40.catOf(it);
       const info = V40.extInfo ? V40.extInfo(it) : null;
-      const date = (info && (info.relTmdb || info.relTv)) || (c && c.x && c.x.rel) || null;
+      const date = (c && c.x && c.x.fix && c.x.rel) || (info && (info.relTmdb || info.relTv)) || (c && c.x && c.x.rel) || null;
       if (!date || date < t) return;
       out.push({ it, date, days: V40.daysBetween(t, date), poster: V40.posterUrl ? V40.posterUrl(it, 'w185') : null });
     });
