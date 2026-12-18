@@ -65,6 +65,10 @@
   V40.set = function (k, v) {
     try { localStorage.setItem('v40-' + k, JSON.stringify(v)); return true; } catch (e) { return false; }
   };
+  // tabela de grupo detalhada (18/12/2026): rows {pid,J,V,E,D,GP,GC,SG,P}; nm(pid) → nome; q(k,row) → classificando
+  V40.groupTableHtml = function (title, rows, nm, q) {
+    return `<div class="v40-gt-box"><div class="v40-ko-rname">${title}</div><table class="v40-gt"><thead><tr><th></th><th class="n">Time</th><th>J</th><th>V</th><th>E</th><th>D</th><th>Gols</th><th>SG</th><th>P</th></tr></thead><tbody>${rows.map((r, k) => { const sg = r.SG != null ? r.SG : (r.GP || 0) - (r.GC || 0); return `<tr class="${q && q(k, r) ? 'q' : ''}"><td>${k + 1}</td><td class="n">${nm(r.pid)}</td><td>${r.J}</td><td>${r.V}</td><td>${r.E}</td><td>${r.D}</td><td>${r.GP || 0}:${r.GC || 0}</td><td>${sg > 0 ? '+' : ''}${sg}</td><td class="p">${r.P}</td></tr>`; }).join('')}</tbody></table></div>`;
+  };
   V40.del = function (k) { try { localStorage.removeItem('v40-' + k); } catch (e) {} };
 
   // ---------- configurações ----------

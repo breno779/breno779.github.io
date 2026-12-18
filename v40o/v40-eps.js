@@ -333,8 +333,8 @@
   }
   const fmtW = w => { const end = V40.addDays(w, 6); return `${V40.fmtBR(w, true).slice(0, 5)} a ${V40.fmtBR(end, true).slice(0, 5)}`; };
   function tableRows(s) {
-    return `<div class="v40-l4row head"><span class="lpos">#</span><span class="lname">EPISÓDIO</span><span>J</span><span>V</span><span>E</span><span>D</span><span>SG</span><span class="lpts">P</span></div>
-      ${s.list.map(t => `<div class="v40-l4row ${t.pos === 1 ? 'lib' : ''}"><span class="lpos">${t.pos}º</span><span class="lname">${t.pos === 1 && t.J ? '👑 ' : ''}${t.icon} ${V40.esc(t.name)}</span><span>${t.J}</span><span>${t.V}</span><span>${t.E}</span><span>${t.D}</span><span>${t.SG > 0 ? '+' : ''}${t.SG}</span><span class="lpts">${t.P}</span></div>`).join('')}
+    return `<div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">EPISÓDIO</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>
+      ${s.list.map(t => `<div class="v40-l4row g9 ${t.pos === 1 ? 'lib' : ''}"><span class="lpos">${t.pos}º</span><span class="lname">${t.pos === 1 && t.J ? '👑 ' : ''}${t.icon} ${V40.esc(t.name)}</span><span>${t.J}</span><span>${t.V}</span><span>${t.E}</span><span>${t.D}</span><span>${t.GP}:${t.GC}</span><span>${t.SG > 0 ? '+' : ''}${t.SG}</span><span class="lpts">${t.P}</span></div>`).join('')}
       <p class="v40-muted" style="margin:6px 0 0;">${s.played}/${s.total} jogos · ${s.list.length} episódios nesta semana</p>`;
   }
   // 🗓 tabela + jogos de uma semana que já passou

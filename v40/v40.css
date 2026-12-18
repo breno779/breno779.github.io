@@ -509,6 +509,8 @@ body { overflow-x: clip; }
 .v40-l4row .lpos { color: var(--paper) !important; font-weight: 700; text-align: left !important; }
 .v40-l4row .lname { overflow-wrap: anywhere; }
 .v40-l4row .lpts { color: var(--gold) !important; font-weight: 800; font-size: 0.8rem !important; }
+/* 18/12/2026: tabelas de pontos corridos com a coluna de gols (feitos:sofridos) */
+.v40-l4row.g9 { grid-template-columns: 2.2em minmax(0,1fr) 1.9em 1.9em 1.9em 1.9em 3.4em 2.3em 2.4em; }
 .v40-l4row.head { font-size: 0.6rem; border-top: none; font-weight: 700; color: var(--muted); }
 .v40-l4row.head .lname { color: var(--muted); }
 .v40-l4row.lib { background: rgba(217,164,65,0.07); }
@@ -814,3 +816,13 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 .v40-tabgroups { margin-bottom: 4px; }
 .v40-tabsub { margin-bottom: 10px; padding-left: 8px; border-left: 2px solid var(--gold); }
 .v40-tabsub button { font-size: .75rem !important; padding: 4px 10px !important; opacity: .9; }
+
+/* 18/12/2026: tabela de grupo detalhada (J V E D gols SG P) */
+.v40-gt-wrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.v40-gt{width:100%;border-collapse:collapse;font-size:.74rem}
+.v40-gt th{font-size:.62rem;opacity:.6;font-weight:700;padding:2px 3px;text-align:center}
+.v40-gt td{padding:4px 3px;text-align:center;border-top:1px solid rgba(255,255,255,.06);font-family:'JetBrains Mono',monospace;white-space:nowrap}
+.v40-gt td.n,.v40-gt th.n{text-align:left;font-family:inherit;white-space:normal;width:100%}
+.v40-gt td.p{font-weight:800;color:var(--gold,#e8b84a)}
+.v40-gt tr.q td{background:rgba(232,184,74,.08)}
+.v40-gt tr.q td:first-child{box-shadow:inset 3px 0 0 #3ecf8e}

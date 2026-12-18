@@ -781,10 +781,10 @@
     if (!table.length) return '<div class="stat-card"><p>Ninguém em campo ainda. Conclua um filme ou uma temporada e ele entra no campeonato.</p></div>';
     const prev = prevSnapshot(hist);
     const leader = table[0];
-    const rows = table.map(t => `<div class="v40-l4row ${t.zone === 'liberta' ? 'lib' : ''}">
+    const rows = table.map(t => `<div class="v40-l4row g9 ${t.zone === 'liberta' ? 'lib' : ''}">
         <span class="lpos">${t.pos}º</span>
         <span class="lname">${t.pos === 1 && t.J ? '👑 ' : ''}${t.icon} ${V40.teamLink(t)}${t.special ? ` <small class="v40-prog">${t.special}</small>` : ''}${t.inProgress ? ' <small class="v40-prog">em andamento</small>' : ''}${t.bonus ? ` <small class="v40-prog" title="pontos dos jogos entre as temporadas (T1 × T2…)">+${t.bonus} pts T×T</small>` : ''} ${moveHtml(prev && prev.titles[t.pid], t.pos)}</span>
-        <span>${t.J}</span><span>${t.V}</span><span>${t.E}</span><span>${t.D}</span><span>${t.SG > 0 ? '+' : ''}${t.SG}</span>
+        <span>${t.J}</span><span>${t.V}</span><span>${t.E}</span><span>${t.D}</span><span>${t.GP}:${t.GC}</span><span>${t.SG > 0 ? '+' : ''}${t.SG}</span>
         <span class="lpts">${t.P}</span>
       </div>`).join('');
     return `
@@ -797,7 +797,7 @@
       </div>
       <div class="stat-card">
         <h4>📋 Classificação</h4>
-        <div class="v40-l4row head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>SG</span><span class="lpts">P</span></div>
+        <div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>
         ${rows}
         <div class="v40-legend"><span><i class="zc"></i>1º ao ${V40.libSlots(table.length)}º: Copa do Infinito${V40.libSlots(table.length) < LIB_MAX() ? ` (cada time novo abre mais 1 vaga, até ${LIB_MAX()})` : ''}</span></div>
         <p class="v40-muted" style="margin:6px 0 0;">Vitória 3 · empate 1 · derrota 0. Desempate: vitórias ▸ saldo de gols ▸ gols marcados ▸ confronto direto ▸ ordem alfabética. Jogo decidido na mão conta 1×0 (ou 0×0 no empate). Cada temporada é um time; só entra o que você concluiu. ⚡ Clássico = mesma franquia ou mesma série. ▲▼ = desde a rodada anterior.</p>
@@ -1260,10 +1260,8 @@
         <div class="v40-fut-btns"><button class="v40-primary" id="v40LibSim">▶️ Simular jogo</button><button id="v40LibSimQ">⚡ Direto pro resultado</button><button id="v40LibSimPhase">⏩ Simular ${cur.phase === 'grupos' ? 'a fase de grupos' : 'a fase'} inteira</button></div></div>`;
     }
     const seedTag = pid => { const k = ed.seeds.indexOf(pid); return k >= 0 ? `<small class="v40-muted">${k + 1}º</small> ` : ''; };
-    const groupsHtml = S.groups ? `<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-lib-groups">${S.groups.map(gr => `
-        <div class="v40-lib-group"><div class="v40-ko-rname">Grupo ${GROUP_NAMES[gr.g]}</div>
-        ${gr.table.map((row, k) => `<div class="v40-lib-grow ${k < 2 ? 'q' : ''}"><span>${k + 1}</span><span class="n">${nm(row.pid)}</span><span>${row.J}</span><b>${row.P}</b></div>`).join('')}</div>`).join('')}</div>
-        <p class="v40-muted" style="margin:6px 0 0;">Os 2 primeiros de cada grupo (em destaque) vão pras oitavas. Colunas: jogos e pontos.</p></div>` : '';
+    const groupsHtml = S.groups ? `<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-gt-wrap">${S.groups.map(gr => V40.groupTableHtml('Grupo ' + GROUP_NAMES[gr.g], gr.table, nm, k => k < 2)).join('')}</div>
+        <p class="v40-muted" style="margin:6px 0 0;">Cada time joga 3 vezes no grupo. Os 2 primeiros de cada grupo (em destaque) vão pro mata-mata.</p></div>` : '';
     const koGames = S.games.filter(g => g.phase !== 'grupos');
     const phases = [...new Set(koGames.map(g => g.phase))];
     const bracket = phases.map(ph => {

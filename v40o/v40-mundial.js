@@ -382,7 +382,7 @@
     const all = {}; (ed.teams || []).forEach(t => { all[t.pid] = live[t.pid] || t; });
     const nm = pid => pid && all[pid] ? `${all[pid].icon || ''} ${V40.esc(all[pid].name)}` : '<i class="v40-muted">a definir</i>';
     const S = solve14(ed);
-    const tab = (g) => `<div class="v40-lib-group"><div class="v40-ko-rname">Grupo ${'AB'[g]}</div>${S.tabs[g].map((r, k) => `<div class="v40-lib-grow ${k < 4 ? 'q' : ''}"><span>${k + 1}</span><span class="n">${nm(r.pid)}</span><span title="saldo ${r.SG > 0 ? '+' : ''}${r.SG}">${r.J}</span><b>${r.P}</b></div>`).join('')}</div>`;
+    const tab = (g) => V40.groupTableHtml('Grupo ' + 'AB'[g], S.tabs[g], nm, k => k < 4);
     const champ = S.champion ? `<div class="stat-card v40-ko-champ" style="text-align:center;"><div class="v40-champ-crown">👑</div><div class="v40-muted">MELHOR FILME/SÉRIE DA LISTA DOOMSDAY · SUPER MUNDIAL ${ed.n}</div><div class="v40-big">${nm(S.champion)}</div></div>` : '';
     const ls = ed.lastSim && ed.res[ed.lastSim.key] && all[ed.lastSim.a] && all[ed.lastSim.b] ? `<div class="v40-narr">📣 ${V40.esc(V40.futNarr(ed.lastSim.s, all[ed.lastSim.a], all[ed.lastSim.b]))}</div>${V40.futBoardHtml(ed.lastSim.s, all[ed.lastSim.a], all[ed.lastSim.b])}` : '';
     const cur = S.cur;
@@ -393,7 +393,7 @@
     const koG = S.games.filter(g => g.phase !== 'grupos');
     const bracket = `<div class="stat-card"><h4>🗺 Mata-mata</h4><div class="v40-ko-bracket">${[['quartas', 'Quartas'], ['semi', 'Semifinais'], ['terceiro', '🥉 3º lugar'], ['final', 'Final']].map(([ph, t]) => `<div class="v40-ko-round"><div class="v40-ko-rname">${t}</div>${koG.filter(g => g.phase === ph).map(koRow).join('')}</div>`).join('')}</div></div>`;
     const gGames = S.games.filter(g => g.phase === 'grupos' && g.done).slice(-8).reverse().map(g => `<div class="v40-row"><span style="flex:1">${nm(g.a)} <b>×</b> ${nm(g.b)}<br><small class="v40-muted">${(ed.score || {})[g.key] ? `<b>${V40.futTxt(ed.score[g.key])}</b> · ` : ''}${g.label}</small></span>${all[g.a] && all[g.b] ? V40.futReplayBtn('mun|' + ed.n + '|' + g.key, all[g.a], all[g.b], (ed.score || {})[g.key], ed.res[g.key]) : ''}</div>`).join('');
-    return `${champ}${card}<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-lib-groups">${tab(0)}${tab(1)}</div><p class="v40-muted" style="margin:6px 0 0;">Os 4 primeiros de cada grupo (em destaque) vão pras quartas. Colunas: jogos e pontos (empate em pontos: vitórias ▸ saldo ▸ gols).</p></div>
+    return `${champ}${card}<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-gt-wrap">${tab(0)}${tab(1)}</div><p class="v40-muted" style="margin:6px 0 0;">Os 4 primeiros de cada grupo (em destaque) vão pras quartas. Colunas: jogos e pontos (empate em pontos: vitórias ▸ saldo ▸ gols).</p></div>
       ${gGames ? `<div class="stat-card"><h4>🗒 Últimos jogos dos grupos</h4>${gGames}</div>` : ''}${bracket}
       <div class="stat-card"><div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="v40MunUndo" ${ed.log.length ? '' : 'disabled'}>↺ Desfazer último</button>${S.champion ? '<button id="v40MunReset">🔄 Nova edição</button>' : ''}</div>${rules}</div>`;
   };
