@@ -1512,7 +1512,7 @@
       <p class="v40-muted" style="margin-top:-6px;">Rodada <b>${prog.rodada}</b> · ${prog.n} times · ${prog.played}/${prog.total} jogos · vitória 3, empate 1, derrota 0</p>
       ${(() => {
         // v40.8.36: abas compactadas em 5 grupos; o grupo aberto mostra as dele embaixo
-        const GROUPS = [['liga', '🏅 Liga', ['titulos', 'jogos']], ['copas', '🏆 Copas', ['mata'].concat(extra.map(x => x.key), ['mundial', 'copas'])], ['eps', '📺 Episódios', ['eps']], ['nums', '📊 Números', ['artilharia', 'numeros', 'historico']], ['mais', '➕ Mais', ['herois', 'fases', 'duelo']], ['recap', '🎬 Retrospectiva', ['recap']]];
+        const GROUPS = [['liga', '🏅 Liga', ['titulos', 'jogos']], ['copas', '🏆 Copas', ['mata'].filter(x => !(V40.ligaHideTabs || []).includes(x)).concat(extra.map(x => x.key), ['mundial', 'copas'])], ['eps', '📺 Episódios', ['eps']], ['nums', '📊 Números', ['artilharia', 'numeros', 'historico']], ['mais', '➕ Mais', ['herois', 'fases', 'duelo']], ['recap', '🎬 Retrospectiva', ['recap']]];
         const lab = Object.fromEntries(tabs);
         const cur = GROUPS.find(g => g[2].includes(V40.ligaTab)) || GROUPS[0];
         V40.set('liga-last-' + cur[0], V40.ligaTab);   // cada grupo lembra a última aba aberta

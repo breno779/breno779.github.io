@@ -281,7 +281,8 @@
     key: 'fim-recopa', pre: 'rc', short: 'a Recopa', title: '🔁 Recopa do Multiverso',
     rules: ['Campeão da ♾️ Copa do Infinito × campeão da 🌐 Copa Nexus.', 'Jogo único: empate vai pra prorrogação e pênaltis.', 'Quem vencer é o cabeça de chave nº 1 do 🌀 Super Mundial.'],
     preview() {
-      const a = infChamp(), nx = V40.get('fim-nexus', null), b = nx && nx.champion; const by = liveBy();
+      const pr = V40.tempRecopaPair ? V40.tempRecopaPair() : null;
+      const a = pr ? pr[0] : infChamp(), b = pr ? pr[1] : (V40.get('fim-nexus', null) || {}).champion; const by = liveBy();
       const html = `<div class="v40-row"><span style="flex:1">♾️ Copa do Infinito</span><b>${a && by[a] ? esc(by[a].name) : '<i class="v40-muted">sem campeão ainda</i>'}</b></div><div class="v40-row"><span style="flex:1">🌐 Copa Nexus</span><b>${b && by[b] ? esc(by[b].name) : '<i class="v40-muted">sem campeão ainda</i>'}</b></div>`;
       return { ok: !!(a && b && a !== b), lock: '🔒 Precisa dos 2 campeões', a, b, by, html };
     },
@@ -293,6 +294,7 @@
   // 🌀 Super Mundial de 32 campeões
   const epSeason = (pid, teams) => { const p = String(pid).split(':'), key = p[1], e = +p[2]; return teams.find(t => t.kind === 'serie' && (t.units || []).some(u => u.it && u.it.key === key && e >= (u.from || 0) && (u.to == null || e < u.to))) || null; };
   function mundialSlots() {
+    if (V40.tempMundialSlots) return V40.tempMundialSlots();
     const F = finalTable(); const by = F.by, teams = F.teams;
     const rows = [];
     const add = (label, champ, vice, wait, note) => rows.push({ label, champ: champ && by[champ] ? by[champ] : null, vice: vice && by[vice] ? by[vice] : null, wait, note });
@@ -340,7 +342,7 @@
       const ch = pv.M.chosen.slice(0, 32); const by = pv.M.F.by;
       const rc = V40.get('fim-recopa', null);
       const pos = p => { const i = pv.M.F.table.findIndex(r => r.pid === p); return i < 0 ? 999 : i; };
-      let seeds = ch.map(c => c.t.pid).sort((a, b) => pos(a) - pos(b));
+      let seeds = pv.M.ordered ? ch.map(c => c.t.pid) : ch.map(c => c.t.pid).sort((a, b) => pos(a) - pos(b));
       if (rc && rc.champion && seeds.includes(rc.champion)) seeds = [rc.champion].concat(seeds.filter(p => p !== rc.champion));
       const n = seeds.length, G = Math.max(2, Math.floor(n / 4)), ko = n >= 32 ? 16 : n >= 16 ? 8 : 4;
       V40.set(this.key, { n: (V40.get('mundial-campeoes', []) || []).length + 1, created: new Date().toISOString(), fmt: 'g32', engine: 'gk', G, ko, seeds: seeds.slice(0, G * 4), teams: snap(seeds, by), why: Object.fromEntries(ch.map(c => [c.t.pid, c.why])), res: {}, log: [], score: {} });
@@ -351,14 +353,14 @@
 
   // abas novas (no grupo 🏆 Copas da Liga) e o Super Mundial da lista principal
   V40.ligaExtraTabs = [
-    { key: 'nexus', label: '🌐 Copa Nexus', html: () => compHtml(NEXUS), wire: el => wireComp(NEXUS, el) },
-    { key: 'piores', label: '💀 Liga dos Piores', html: () => compHtml(PIORES), wire: el => wireComp(PIORES, el) },
     { key: 'recopa', label: '🔁 Recopa', html: () => compHtml(RECOPA), wire: el => wireComp(RECOPA, el) }
   ];
   const oldMunHtml = V40.mundialHtml, oldMunWire = V40.wireMundial;
   V40.mundialHtml = function () { const ed = V40.get('mundial', null); if (ed && ed.fmt && ed.fmt !== 'g32' && oldMunHtml) return oldMunHtml(); return compHtml(MUNDIAL); };
   V40.wireMundial = function (el) { const ed = V40.get('mundial', null); if (ed && ed.fmt && ed.fmt !== 'g32' && oldMunWire) return oldMunWire(el); wireComp(MUNDIAL, el); try { V40.wireArt && V40.wireArt(el); } catch (e) {} };
 
+  // usado pelas Temporadas (v40-temporadas.js)
+  V40._fim = { solve, compHtml, wireComp, teamOf, snap, liveBy, nm, esc, simGame, champHist, unChamp, nextN, tableHtml, GN, MUNDIAL, RECOPA };
   // ⚽ artilharia e Retrospectiva leem os jogos daqui
   V40.artSources = V40.artSources || [];
   V40.artSources.push(function () {
