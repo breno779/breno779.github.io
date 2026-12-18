@@ -39,6 +39,7 @@
       A.J++; B.J++; A.GP += gg[0]; A.GC += gg[1]; B.GP += gg[1]; B.GC += gg[0];
       if (r === 'd') { A.E++; B.E++; A.P++; B.P++; } else if (r === 'a') { A.V++; B.D++; A.P += 3; } else { B.V++; A.D++; B.P += 3; }
     });
+    const pen = ed.pen || {}; Object.keys(pen).forEach(p => { if (R[p] && pen[p]) { R[p].P -= pen[p]; R[p].pen = pen[p]; } });
     return Object.values(R).map(x => Object.assign(x, { SG: x.GP - x.GC })).sort((p, q) => (q.P - p.P) || (q.V - p.V) || (q.SG - p.SG) || (q.GP - p.GP) || (ed.seeds.indexOf(p.pid) - ed.seeds.indexOf(q.pid)));
   }
   function solve(ed) {
@@ -176,7 +177,32 @@
   }
 
   // ---------- telas ----------
-  const tableHtml = (ed, rows, opts) => `<div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${rows.map((r, k) => `<div class="v40-l4row g9 ${opts && opts.mark ? opts.mark(k, r) : ''}"><span class="lpos">${k + 1}º</span><span class="lname">${nm(ed, r.pid)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div>`;
+  // ⚠️ punição manual (18/12/2026): perde pontos em qualquer campeonato de pontos (liga, grupos, Balsa)
+  const penBadge = n => n ? ` <small style="color:#e05a5a;white-space:nowrap;">⚠️ −${n} pts</small>` : '';
+  V40.penBadge = penBadge;
+  V40.penPanelHtml = function (id, teams, pen) {
+    pen = pen || {};
+    const cur = Object.keys(pen).filter(p => pen[p]);
+    const tn = p => { const t = teams.find(x => x.pid === p) || {}; return `${t.icon || ''} ${esc(t.name || p)}`; };
+    return `<details class="v40-help" style="margin-top:8px;"><summary>⚠️ Punir time${cur.length ? ` (${cur.length})` : ''}</summary>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;">
+        <select id="${id}T" style="flex:1;min-width:160px;">${teams.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map(t => `<option value="${esc(t.pid)}">${esc(t.name)}</option>`).join('')}</select>
+        <input id="${id}N" type="number" min="1" max="99" value="3" style="width:4.5em;"> <span class="v40-muted">pts</span>
+        <button id="${id}Go">⚠️ Punir</button>
+      </div>
+      ${cur.length ? `<div style="margin-top:6px;">${cur.map(p => `<div class="v40-row"><span style="flex:1">${tn(p)} <small style="color:#e05a5a">−${pen[p]} pts</small></span><button data-penrm="${esc(p)}" data-penid="${id}">✖ Tirar</button></div>`).join('')}</div>` : '<p class="v40-muted" style="margin:6px 0 0;">Nenhum time punido.</p>'}
+    </details>`;
+  };
+  V40.penPanelWire = function (el, id, apply) {
+    const go = el.querySelector('#' + id + 'Go');
+    if (go) go.addEventListener('click', () => {
+      const pid = el.querySelector('#' + id + 'T').value, n = Math.round(+el.querySelector('#' + id + 'N').value || 0);
+      if (!pid || n <= 0) return;
+      apply(pid, n); V40.toast(`⚠️ Punição: −${n} pts`); V40.renderLiga();
+    });
+    el.querySelectorAll(`[data-penid="${id}"]`).forEach(b => b.addEventListener('click', () => { apply(b.dataset.penrm, 0); V40.renderLiga(); }));
+  };
+  const tableHtml = (ed, rows, opts) => `<div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${rows.map((r, k) => `<div class="v40-l4row g9 ${opts && opts.mark ? opts.mark(k, r) : ''}"><span class="lpos">${k + 1}º</span><span class="lname">${nm(ed, r.pid)}${penBadge(r.pen)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div>`;
   function compHtml(def) {
     const ed = V40.get(def.key, null);
     const head = `<h4>${def.title}${ed ? ` <small class="v40-muted">· edição ${ed.n}</small>` : ''}</h4><details class="v40-help"><summary>📜 Regulamento</summary><ol style="margin:6px 0 0 18px;padding:0;font-size:0.8rem;">${def.rules.map(r => `<li>${r}</li>`).join('')}</ol></details>`;
@@ -202,7 +228,7 @@
     }
     h += `</div>`;
     const qual = (k, r) => (k === 0) || (k === 1 && (!S.bestSeconds || S.bestSeconds.includes(r.pid))) || (S.bestThirds || []).includes(r.pid);
-    if (S.groups) h += `<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-gt-wrap">${S.groups.map(gr => V40.groupTableHtml('Grupo ' + GN[gr.g], gr.table, p => nm(ed, p), qual)).join('')}</div><p class="v40-muted" style="margin:6px 0 0;">${ed.legs === 2 ? 'Turno e returno: cada time joga 6 vezes no grupo (2 contra cada um).' : 'Cada time joga 3 vezes no grupo (contra os outros 3).'} Em destaque: quem está classificando pro mata-mata.</p>${ed.ko > 2 * ed.G ? `<p class="v40-muted">Passam os 2 primeiros de cada grupo + os ${ed.ko - 2 * ed.G} melhores 3º colocados.</p>` : ed.ko < 2 * ed.G ? `<p class="v40-muted">Passam os 1º de cada grupo + os ${ed.ko - ed.G} melhores 2º colocados.</p>` : ''}</div>`;
+    if (S.groups) h += `<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-gt-wrap">${S.groups.map(gr => V40.groupTableHtml('Grupo ' + GN[gr.g], gr.table, p => nm(ed, p) + penBadge((ed.pen || {})[p]), qual)).join('')}</div><p class="v40-muted" style="margin:6px 0 0;">${ed.legs === 2 ? 'Turno e returno: cada time joga 6 vezes no grupo (2 contra cada um).' : 'Cada time joga 3 vezes no grupo (contra os outros 3).'} Em destaque: quem está classificando pro mata-mata.</p>${ed.ko > 2 * ed.G ? `<p class="v40-muted">Passam os 2 primeiros de cada grupo + os ${ed.ko - 2 * ed.G} melhores 3º colocados.</p>` : ed.ko < 2 * ed.G ? `<p class="v40-muted">Passam os 1º de cada grupo + os ${ed.ko - ed.G} melhores 2º colocados.</p>` : ''}</div>`;
     if (S.table) h += `<div class="stat-card"><h4>📋 Classificação</h4>${def.tableNote || ''}${tableHtml(ed, S.table, { mark: def.mark })}</div>`;
     const ko = S.games.filter(x => x.phase !== 'grupos' && x.phase !== 'turno' && x.phase !== 'returno');
     if (ko.length && ed.fmt !== 'one') {
@@ -211,7 +237,7 @@
     }
     const played = (ed.log || []).slice().reverse().slice(0, 12).map(k => S.games.find(x => x.key === k)).filter(x => x && x.done && x.a && x.b);
     if (played.length) h += `<div class="stat-card v40-recap-list"><h4>🗒️ Últimos resultados</h4>${played.map(m => { const A = teamOf(ed, m.a), B = teamOf(ed, m.b), sc = (ed.score || {})[m.key]; return `<div class="v40-row"><span style="flex:1">${nm(ed, m.a)} <b>×</b> ${nm(ed, m.b)}<br><small class="v40-muted">${sc ? `<b>${V40.futTxt(sc)}</b> · ` : ''}${m.w ? 'venceu ' + esc(teamOf(ed, m.w).name) : 'empate'} · ${esc(m.label)}</small></span>${V40.futReplayBtn(def.pre + '|' + ed.n + '|' + m.key, A, B, sc, ed.res[m.key])}</div>`; }).join('')}</div>`;
-    h += `<div class="stat-card"><button id="v40FimUndo" ${(ed.log || []).length ? '' : 'disabled'}>↺ Desfazer último</button> <button id="v40FimReset">🗑 Recomeçar</button></div>`;
+    h += `<div class="stat-card"><button id="v40FimUndo" ${(ed.log || []).length ? '' : 'disabled'}>↺ Desfazer último</button> <button id="v40FimReset">🗑 Recomeçar</button>${(ed.fmt === 'gk' || ed.fmt === 'g32' || ed.fmt === 'rr2') ? V40.penPanelHtml('v40FimPen', ed.seeds.map(p => teamOf(ed, p)), ed.pen) : ''}</div>`;
     return h;
   }
   function wireComp(def, el) {
@@ -226,6 +252,7 @@
       try { const A = teamOf(ed, g.a), B = teamOf(ed, g.b); sm = V40.futSimAs(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, !g.draw, [], [], side); } catch (e) {}
       record(def, g.key, sm, sm ? null : side); V40.renderLiga();
     }));
+    V40.penPanelWire(el, 'v40FimPen', (pid, n) => { const ed = V40.get(def.key, null); if (!ed) return; ed.pen = ed.pen || {}; ed.pen[pid] = (n ? (ed.pen[pid] || 0) + n : 0); if (!ed.pen[pid]) delete ed.pen[pid]; V40.set(def.key, ed); });
     const b1 = el.querySelector('#v40FimOne'); if (b1) b1.addEventListener('click', () => play(def, 'one', b1));
     const bq = el.querySelector('#v40FimQ'); if (bq) bq.addEventListener('click', () => play(def, 'one', bq));
     const bp = el.querySelector('#v40FimPhase'); if (bp) bp.addEventListener('click', () => play(def, 'phase', bp));

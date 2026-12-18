@@ -707,8 +707,14 @@
     if (!d.unlimited && teams.length > 1) {   // ⚖️ igualar (de volta a pedido, 18/12 12:40)
       const J = {}; teams.forEach(t => { J[t.pid] = 0; });
       Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
-      const vals = Object.values(J), mx = Math.max(...vals);
-      const need = Math.ceil(vals.reduce((x, v) => x + (mx - v), 0) / 2);
+      const mx = Math.max(...Object.values(J));
+      // 18/12/2026: só conta jogo que dá pra fazer SEM ninguém passar do máximo atual — antes o igualar
+      // obrigava quem estava no máximo a jogar, o máximo subia e liberava tudo, sem fim
+      let need = 0; const J2 = Object.assign({}, J);
+      for (let i = 0; i < teams.length; i++) for (let j = i + 1; j < teams.length; j++) {
+        const a = teams[i].pid, b = teams[j].pid;
+        if (J2[a] < mx && J2[b] < mx && !st.res[pairKey(a, b)]) { need++; J2[a]++; J2[b]++; }
+      }
       if (need > d.left) { d.even = need; d.left = need; d.size = d.done + need; d.flex = true; }
     }
     for (let i = 0; i < teams.length; i++) for (let j = i + 1; j < teams.length; j++) if (!st.res[pairKey(teams[i].pid, teams[j].pid)]) avail++;
@@ -718,6 +724,35 @@
     if (!avail) d.waiting = true;
     return d;
   };
+  // 18/12/2026 (pedido): o ⚖️ igualar soltou a Liga inteira (1830 jogos num dia). Desfaz o excesso de hoje:
+  // fica cada jogo de hoje (na ordem) enquanto os 2 times estiverem abaixo de (máximo de antes de hoje + 3 rodadas)
+  setTimeout(() => {
+    try {
+      if (typeof FINALS_END !== 'undefined' || V40.get('liga-excess-1218', false)) return;
+      const st = l4();
+      if (!st.day || st.day.d !== '2026-12-18' || !Array.isArray(st.day.keys) || !st.day.keys.length) { V40.set('liga-excess-1218', true); return; }
+      const teams = V40.ligaTeams(); if (!teams.length) return;
+      V40.set('liga-excess-1218', true);
+      try { V40.archivePut && V40.archivePut('backup-liga-excess-1218', JSON.stringify({ res: st.res, log: st.log, score: st.score, day: st.day })); } catch (e) {}
+      const dayK = st.day.keys.slice(), dayS = new Set(dayK), J = {};
+      teams.forEach(t => { J[t.pid] = 0; });
+      Object.keys(st.res).forEach(k => { if (dayS.has(k)) return; const [a, b] = k.split('§'); if (a in J) J[a]++; if (b in J) J[b]++; });
+      const cap = Math.max(...Object.values(J)) + 3;
+      const drop = [];
+      dayK.forEach(k => { if (!st.res[k]) return; const [a, b] = k.split('§'); if ((J[a] || 0) < cap && (J[b] || 0) < cap) { J[a] = (J[a] || 0) + 1; J[b] = (J[b] || 0) + 1; } else drop.push(k); });
+      if (!drop.length) return;
+      const D = new Set(drop);
+      drop.forEach(k => { delete st.res[k]; if (st.score) delete st.score[k]; try { V40.futForget('l4|' + k); } catch (e) {} });
+      st.log = (st.log || []).filter(k => !D.has(k));
+      st.day.keys = st.day.keys.filter(k => !D.has(k));
+      const ym = V40.today().slice(0, 7); if (st.months && st.months[ym]) st.months[ym] = Math.max(0, st.months[ym] - drop.length);
+      if (st.lastSim && D.has(st.lastSim.k)) st.lastSim = null;
+      st.narr = '';
+      V40.set(L4_KEY, st);
+      V40.toast(`↩️ Liga do Infinito: ${drop.length} jogos de hoje passaram do limite e voltaram pra jogar (cada time até ${cap} jogos)`);
+      try { V40.renderLiga(); } catch (e) {}
+    } catch (e) { console.error(e); }
+  }, 3000);
   function ligaDailyRaw(teams) {
     const st = l4();
     const n = (teams || V40.ligaTeams()).length;

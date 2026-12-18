@@ -106,6 +106,8 @@
     // ⚠️ punição: perde só o necessário pra ficar abaixo do 1º rebaixado (b), podendo ficar negativo;
     // a tabela continua por pontos (sem posição forçada)
     let resort = false;
+    // ⚠️ punição manual (botão "Punir time")
+    Object.keys(st.pen || {}).forEach(p => { const A = out.find(x => x.pid === p); if (A && st.pen[p]) { A.pen = (A.pen || 0) + st.pen[p]; A.P -= st.pen[p]; resort = true; } });
     (st.swap || []).forEach(([a, b]) => {
       const A = out.find(x => x.pid === a), B = out.find(x => x.pid === b); if (!A || !B) return;
       if (A.P >= B.P) { A.pen = A.P - (B.P - 1); A.P = B.P - 1; resort = true; }
@@ -272,12 +274,13 @@
       },
       start(pv) {
         const seeds = pv.list.map(r => r.pid), by = F.liveBy();
-        if (kind === 'sb') { put2(this.key, { n: k, created: new Date().toISOString(), fmt: 'rr2', seeds, teams: F.snap(seeds, by), res: {}, log: [], score: {} }); return; }
+        const pend = (V40.get('pen-pend', null) || {})[this.key]; const pen = {}; if (pend) Object.keys(pend).forEach(p => { if (seeds.includes(p)) pen[p] = pend[p]; });
+        if (kind === 'sb') { put2(this.key, { n: k, created: new Date().toISOString(), fmt: 'rr2', seeds, teams: F.snap(seeds, by), res: {}, log: [], score: {}, pen }); return; }
         const G = Math.max(2, Math.floor(seeds.length / 4));
         let ko = 2; while (ko * 2 <= 2 * G) ko *= 2;
         if (ko < 2 * G && ko * 2 - 2 * G <= G && ko * 2 <= 32) ko *= 2;   // completa com os melhores 3º
         const opener = k > 1 ? champOf(`temp${k - 1}-${kind}`) : null;
-        V40.set(this.key, { n: k, created: new Date().toISOString(), fmt: 'gk', legs: k >= 2 ? 2 : 1, opener: opener && seeds.includes(opener) ? opener : null, G, ko, seeds: seeds.slice(0, G * 4), teams: F.snap(seeds, by), res: {}, log: [], score: {} });
+        V40.set(this.key, { n: k, created: new Date().toISOString(), fmt: 'gk', legs: k >= 2 ? 2 : 1, opener: opener && seeds.includes(opener) ? opener : null, pen, G, ko, seeds: seeds.slice(0, G * 4), teams: F.snap(seeds, by), res: {}, log: [], score: {} });
       },
       onChampion(ed, S) { V40.toast(`${base.title.split(' ')[0]} ${F.teamOf(ed, S.champion).name} é campeão d${kind === 'sb' ? 'a' : 'a'} ${base.title.replace(/^\S+\s*/, '')}!`); try { V40.confetti && V40.confetti(true); } catch (e) {} if (kind === 'sb' && k === LAST) V40.set('fim-piores-4', S.table.slice(-4).map(r => r.pid)); },
       onUnchampion() { if (kind === 'sb' && k === LAST) V40.set('fim-piores-4', null); },
@@ -388,12 +391,13 @@
     } else h += `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou.</b><br><span class="v40-muted">A ${T} acaba quando a lista chegar a ${pct(k)}%; até lá, cada título novo entra e joga contra todos.</span></div>`;
     h += `</div>`;
     h += `<div class="stat-card"><h4>📋 Tabela da ${T}</h4><p class="v40-muted" style="margin-top:-4px;">🟢 1º–${s.inf}º Copa do Infinito · 🔵 ${s.inf + 1}º–${s.inf + s.nex}º Copa Nexus · 🔴 ${s.pio} últimos rebaixados (⛓️ Liga da Balsa)</p>
-      <div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${tab.map((r, n) => `<div class="v40-l4row g9 ${zoneOf(r.pid, n)}"><span class="lpos">${n + 1}º</span><span class="lname">${r.icon} ${V40.teamLink ? V40.teamLink(r.t) : esc(r.name)}${r.pen ? ` <small style="color:#e05a5a">⚠️ −${r.pen} pts (jogador irregular)</small>` : ''}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div></div>`;
+      <div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${tab.map((r, n) => `<div class="v40-l4row g9 ${zoneOf(r.pid, n)}"><span class="lpos">${n + 1}º</span><span class="lname">${r.icon} ${V40.teamLink ? V40.teamLink(r.t) : esc(r.name)}${V40.penBadge(r.pen)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div></div>`;
     const last = (st.log || []).slice(-10).reverse();
     if (last.length) {
       const M = {}; members(k, st).forEach(x => { M[x.i] = x.t; });
       h += `<div class="stat-card v40-recap-list"><h4>🗒️ Últimos resultados</h4>${last.map(key => { const [i, j] = key.split('_').map(Number), A = M[i], B = M[j]; if (!A || !B) return ''; const r = st.res[key], sc = st.sc[key]; return `<div class="v40-row"><span style="flex:1">${A.icon} ${esc(A.name)} <b>×</b> ${B.icon} ${esc(B.name)}<br><small class="v40-muted">${sc ? `<b>${sc[0]} × ${sc[1]}</b> · ` : ''}${r === 'd' ? 'empate' : 'venceu ' + esc((r === 'a' ? A : B).name)}</small></span>${V40.futReplayBtn('tp' + k + '|' + key, A, B, sc, r)}</div>`; }).join('')}</div>`;
     }
+    if (st.teams && st.teams.length) h += `<div class="stat-card">${V40.penPanelHtml('v40TpPen', members(k, st).map(x => x.t), st.pen)}</div>`;
     return h;
   }
   const PARTS = [['liga', '🏅 Liga'], ['inf', '♾️ Copa do Infinito'], ['nex', '🌐 Copa Nexus'], ['sb', '⛓️ Liga da Balsa']];
@@ -419,6 +423,7 @@
       const o = el.querySelector('#v40TpOne'); if (o) o.addEventListener('click', () => playLeague(k, 1, o));
       const q = el.querySelector('#v40TpQ'); if (q) q.addEventListener('click', () => playLeague(k, 1, q));
       const a = el.querySelector('#v40TpAll'); if (a) a.addEventListener('click', () => playLeague(k, +a.dataset.n || 1, a));
+      V40.penPanelWire(el, 'v40TpPen', (pid, n) => { const st = get(k); if (!st) return; st.pen = st.pen || {}; st.pen[pid] = n ? (st.pen[pid] || 0) + n : 0; if (!st.pen[pid]) delete st.pen[pid]; put(k, st); });
       if (rb && rs) rb.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pid = rs.value; const nm0 = (rs.selectedOptions[0] || {}).textContent || ''; if (!confirm(`Refazer os jogos de ${nm0.replace(/ \(\d+ jogos\)$/, '')} na ${NAMES[k - 1]}?`)) return; const n = redoTeam(k, pid); V40.toast(n ? `🔁 ${n} jogo(s) voltaram pra simular` : 'Esse time ainda não tinha jogos'); V40.renderLiga(); });
     } else F.wireComp(cupDef(k, V40.tempSel.part), el);
   }
@@ -466,6 +471,17 @@
     } catch (e) { console.error(e); }
   }
   setTimeout(nexResync, 9000);
+  // 18/12/2026 (pedido): na ⛓️ Liga da Balsa T2 a Elektra começa com −5 pts (jogador irregular)
+  setTimeout(() => {
+    try {
+      if (V40.get('elektra-sb2-pen', false)) return;
+      const by = F.liveBy(); const pid = Object.keys(by).find(p => /^Elektra$/i.test((by[p].name || '').trim())); if (!pid) return;
+      V40.set('elektra-sb2-pen', true);
+      const ed = V40.get('temp2-sb', null);
+      if (ed) { if (ed.seeds.includes(pid)) { ed.pen = ed.pen || {}; ed.pen[pid] = 5; V40.set('temp2-sb', ed); } }
+      else { const P = V40.get('pen-pend', null) || {}; P['temp2-sb'] = Object.assign(P['temp2-sb'] || {}, { [pid]: 5 }); V40.set('pen-pend', P); }
+    } catch (e) { console.error(e); }
+  }, 2000);
   // 18/12/2026 (pedido): Elektra (nota 2) tinha subido pra nota 8 por um bug e caiu na Copa Nexus.
   // Volta a nota 2, ela vai pro rebaixamento no lugar do 1º da zona (que vai pra Copa Nexus),
   // e a Copa Nexus recomeça do zero com os mesmos grupos
