@@ -541,6 +541,7 @@
     V40.sound('tick');
     const lim = V40.ligaDaily();
     if (lim.flex && lim.done === lim.min) { V40.set('liga4-rodadas-cheias', (V40.get('liga4-rodadas-cheias', 0) || 0) + 1); V40.toast(`✅ Rodada obrigatória feita! Dá pra jogar mais ${lim.left} hoje, se quiser.`); try { checkAchievements(); } catch (e) {} }
+    else if (lim.left === 0 && lim.waiting) V40.toast('⏸️ Todos os times de agora já se enfrentaram — mais jogos quando entrar um filme/série novo.');
     else if (lim.left === 0) { if (!lim.flex) V40.set('liga4-rodadas-cheias', (V40.get('liga4-rodadas-cheias', 0) || 0) + 1); V40.toast(lim.flex ? '🛑 Limite de hoje atingido (3 rodadas). Amanhã tem mais.' : '✅ Rodada do dia completa! Amanhã tem mais.'); try { checkAchievements(); } catch (e) {} }
     else if (st.log.length % 10 === 0) { try { checkAchievements(); } catch (e) {} }
     V40.renderLiga();
@@ -610,7 +611,20 @@
     return { end, projN, totalProj, remaining, days, perDay, copa1, copa2: end ? V40.addDays(end, -1) : null, ligaEnd: end ? V40.addDays(end, -4) : null };
   };
   // ⚽ limite por dia: 1 rodada (metade dos times) — ou mais, se for preciso pra acabar junto com a lista
+  // 18/12/2026: o limite nunca passa dos jogos que dá pra jogar AGORA (pares ainda não jogados entre os
+  // times que já estão na Liga). Antes, o "faltam N" podia contar jogos que não existem → botão travado.
   V40.ligaDaily = function (teams) {
+    teams = teams || V40.ligaTeams();
+    const d = ligaDailyRaw(teams);
+    const st = l4(); let avail = 0;
+    for (let i = 0; i < teams.length; i++) for (let j = i + 1; j < teams.length; j++) if (!st.res[pairKey(teams[i].pid, teams[j].pid)]) avail++;
+    d.avail = avail;
+    if (d.left > avail) { d.left = avail; d.size = d.done + avail; }
+    if (d.minLeft > avail) d.minLeft = avail;
+    if (!avail) d.waiting = true;
+    return d;
+  };
+  function ligaDailyRaw(teams) {
     const st = l4();
     const n = (teams || V40.ligaTeams()).length;
     const rodada = Math.max(1, Math.floor(n / 2));
@@ -866,7 +880,8 @@
       <div class="stat-card">
         <h4>⚽ Jogo ${Math.min(prog.played + 1, prog.total)} de ${prog.total}</h4>
         ${st.narr ? `<div class="v40-narr">📣 ${V40.esc(st.narr)}</div>` : ''}${finished ? '' : dailyBar}
-        ${!m && !finished && teams.length >= 2 ? `<div class="v40-daydone">✅ <b>${daily.flex ? 'Limite de hoje atingido!' : 'Rodada de hoje completa!'}</b><br><span class="v40-muted">${daily.flex ? `Hoje: ${daily.size} jogos (3 rodadas, o máximo por dia).` : `Limite de hoje: ${daily.size} jogos (1 rodada${daily.size > daily.rodada ? ', ou mais pra acabar junto com a lista' : ''}).`} Volta amanhã.</span></div><button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>` : ''}
+        ${!m && !finished && teams.length >= 2 && daily.waiting ? `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou!</b><br><span class="v40-muted">Os ${teams.length} times que estão na Liga já jogaram entre si. Os próximos jogos aparecem quando você terminar um filme ou uma temporada nova — aí o time novo entra e joga contra todos.</span></div><button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>` : ''}
+        ${!m && !finished && teams.length >= 2 && !daily.waiting ? `<div class="v40-daydone">✅ <b>${daily.flex ? 'Limite de hoje atingido!' : 'Rodada de hoje completa!'}</b><br><span class="v40-muted">${daily.flex ? `Hoje: ${daily.size} jogos (3 rodadas, o máximo por dia).` : `Limite de hoje: ${daily.size} jogos (1 rodada${daily.size > daily.rodada ? ', ou mais pra acabar junto com a lista' : ''}).`} Volta amanhã.</span></div><button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>` : ''}
         ${m ? `${V40.isClassic(m[0], m[1]) ? classicBanner(m[0].franchise) : ''}<p class="v40-muted" style="margin-top:-4px;">▶️ Simule o jogo (a nota é a força de cada time), ou decida na mão: toque no vencedor ou no = pra empate.</p>
         <div class="v40-l4-match${V40.isClassic(m[0], m[1]) ? ' classic' : ''}" ${V40.isClassic(m[0], m[1]) ? `style="--c1:${m[0].franchise.c[0]};--c2:${m[0].franchise.c[1]}"` : ''}>
           ${teamCard(m[0], `data-l4="a" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}"`)}
@@ -881,7 +896,7 @@
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <button id="v40L4Skip" data-k="${V40.esc(pairKey(m[0].pid, m[1].pid))}">⏭ Pular este jogo</button>
           <button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>
-        </div>${ls ? `<details class="v40-help" style="margin-top:10px;"><summary>⚽ Último jogo (placar e gols)</summary>${ls}</details>` : ''}` : (teams.length < 2 ? '<p>Precisa de pelo menos 2 times em campo.</p>' : !finished ? '' : `<p>🎉 Todos os jogos foram disputados! Hora da <button class="v40-link" data-goto="mata">♾️ Copa do Infinito ›</button></p><button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>`)}
+        </div>${ls ? `<details class="v40-help" style="margin-top:10px;"><summary>⚽ Último jogo (placar e gols)</summary>${ls}</details>` : ''}` : (teams.length < 2 ? '<p>Precisa de pelo menos 2 times em campo.</p>' : !finished ? '' : (V40.ligaTeams(true).length > teams.length ? `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou!</b><br><span class="v40-muted">Os ${teams.length} times que estão na Liga já jogaram entre si. Os próximos jogos aparecem quando você terminar um filme ou uma série nova — o time novo entra e joga contra todos.</span></div><button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>` : `<p>🎉 Todos os jogos foram disputados! Hora da <button class="v40-link" data-goto="mata">♾️ Copa do Infinito ›</button></p><button id="v40L4Undo" ${st.log.length ? '' : 'disabled'}>↺ Desfazer último</button>`))}
         <div class="v40-l4-bar" style="margin-top:10px;"><i style="width:${prog.played / Math.max(1, prog.total) * 100}%"></i></div>
         <p class="v40-muted">Rodada ${prog.rodada} · ${prog.n} times · cada time enfrenta todos os outros uma vez. Quem jogou menos entra em campo primeiro. Por dia (desde 14/11/2026): 1 rodada obrigatória (metade dos times), podendo jogar até 3 rodadas. Time novo (temporada ou filme que você concluir) entra com 0 pontos e os jogos dele vão aparecendo.</p>
       </div>

@@ -1949,9 +1949,9 @@ function enforceTrioAnchor() {
   }
   // 17/12/2026: I Am Groot T1 e T2 viram 1 dia cada (ONE_DAY_KEYS) — recalcula 1x a partir do próximo
   let groot1217 = false;
-  try { groot1217 = localStorage.getItem('ucm-groot-1217') === '1'; } catch(e) {}
+  try { groot1217 = localStorage.getItem('ucm-groot-1218') === '1'; } catch(e) {}
   if (!groot1217 && reorg && !onPause && !(usm && !usm.done)) {
-    try { localStorage.setItem('ucm-groot-1217', '1'); } catch(e) {}
+    try { localStorage.setItem('ucm-groot-1218', '1'); } catch(e) {}
     const pend = sortItems(items.filter(i => !i.done && !FIXED_DATES[i.key]));
     if (pend.length) {
       const t = fmtDateISO(new Date());
@@ -4870,7 +4870,7 @@ function fmtDateISO(d) {
 // janeiro/2027 mais devagar, one-shots/what-if avulsos agrupados com o próximo item).
 const ONE_DAY_KEYS = ['k70', 'k71'];
 // não começa antes destes dias (pedido em 17/12/2026: Groot T1 em 29/12, T2 em 30/12)
-const NOT_BEFORE = { k70: '2026-12-29', k71: '2026-12-30' };
+const NOT_BEFORE = {};   // 18/12/2026: Groot segue a lista normal (1 dia cada), sem buraco antes
 function scheduleKind(it) {
   // 📝 "vou ver resumo" (pedido em 09/12/2026): o título pendente vira 1 sessão só, como um filme
   if (it.resumo && !it.done) return 'filme';
