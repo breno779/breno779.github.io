@@ -1298,7 +1298,7 @@
     const heroRows = V40.heroLeague();
     const hist = recordHistory(V40.leagueTable(all), heroRows);
     const hist4 = recordL4History(table, prog.rodada);
-    const tabs = [['titulos', '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Copa do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico'], ['artilharia', '⚽ Artilharia'], ['copas', '🏟 Copas extras']];
+    const tabs = [['titulos', '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Copa do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico'], ['artilharia', '⚽ Artilharia'], ['copas', '🏟 Copas extras'], ['recap', '🎬 Retrospectiva']];
     let body = '';
     if (V40.ligaTab === 'titulos') body = l4TableHtml(table, prog, hist4);
     else if (V40.ligaTab === 'jogos') body = l4GamesHtml(teams, prog);
@@ -1311,13 +1311,14 @@
     else if (V40.ligaTab === 'duelo') body = duelHtml(all);
     else if (V40.ligaTab === 'artilharia') body = V40.artHtml ? V40.artHtml() : '';
     else if (V40.ligaTab === 'copas') body = V40.copasHtml ? V40.copasHtml() : '';
+    else if (V40.ligaTab === 'recap') body = recapHtml(teams, table, prog);
     else body = historyHtml(heroRows, hist);
     el.innerHTML = `
       <h2 class="v40-page-title">🥇 Liga do Multiverso</h2>
       <p class="v40-muted" style="margin-top:-6px;">Rodada <b>${prog.rodada}</b> · ${prog.n} times · ${prog.played}/${prog.total} jogos · vitória 3, empate 1, derrota 0</p>
       ${(() => {
         // v40.8.36: abas compactadas em 5 grupos; o grupo aberto mostra as dele embaixo
-        const GROUPS = [['liga', '🏅 Liga', ['titulos', 'jogos']], ['copas', '🏆 Copas', ['mata', 'mundial', 'copas']], ['eps', '📺 Episódios', ['eps']], ['nums', '📊 Números', ['artilharia', 'numeros', 'historico']], ['mais', '➕ Mais', ['herois', 'fases', 'duelo']]];
+        const GROUPS = [['liga', '🏅 Liga', ['titulos', 'jogos']], ['copas', '🏆 Copas', ['mata', 'mundial', 'copas']], ['eps', '📺 Episódios', ['eps']], ['nums', '📊 Números', ['artilharia', 'numeros', 'historico']], ['mais', '➕ Mais', ['herois', 'fases', 'duelo']], ['recap', '🎬 Retrospectiva', ['recap']]];
         const lab = Object.fromEntries(tabs);
         const cur = GROUPS.find(g => g[2].includes(V40.ligaTab)) || GROUPS[0];
         V40.set('liga-last-' + cur[0], V40.ligaTab);   // cada grupo lembra a última aba aberta
@@ -1333,6 +1334,7 @@
     wireL4(el);
     if (V40.ligaTab === 'eps' && V40.wireEps) V40.wireEps(el);
     if (V40.ligaTab === 'mundial' && V40.wireMundial) V40.wireMundial(el);
+    if (V40.ligaTab === 'recap') { try { wireRecap(el); } catch (e) {} }
     if (V40.ligaTab === 'artilharia' && V40.wireArt) V40.wireArt(el);
     if (V40.ligaTab === 'copas' && V40.wireCopas) { V40.wireCopas(el); V40.wireArt && V40.wireArt(el); }
     ensureTabReloadBtn('tabLiga');
@@ -2094,4 +2096,122 @@
       try { if (document.querySelector('#tabLiga.tab-visible')) V40.renderLiga(); } catch (e) {}
     } catch (e) {}
   }, 2500);
+
+  // =====================================================================
+  // 🎬 18/12/2026 — Retrospectiva: quem ganhou o quê (troféus animados), Chuteira de Ouro, Bola de
+  // Ouro (melhor do Super Mundial), Garçom de Ouro, a chave da Copa do Infinito e o resumo de
+  // goleadas, vergonhas, zebras e decepções. Na Guerras Secretas só abre quando a lista terminar.
+  // =====================================================================
+  if (!document.getElementById('v40RecapCss')) {
+    const cs = document.createElement('style'); cs.id = 'v40RecapCss';
+    cs.textContent = `
+      .v40-recap-hero{text-align:center;padding:18px 10px;border-radius:14px;background:radial-gradient(circle at 50% 0,rgba(232,184,74,.25),transparent 70%)}
+      .v40-trophies{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+      .v40-trophy{position:relative;overflow:hidden;text-align:center;padding:14px 8px 12px;border-radius:14px;background:linear-gradient(160deg,rgba(232,184,74,.16),rgba(0,0,0,.25));border:1px solid rgba(232,184,74,.35);opacity:0;animation:v40TrIn .8s cubic-bezier(.2,1.4,.4,1) forwards}
+      .v40-trophy .cup{font-size:2.6rem;display:inline-block;animation:v40TrFloat 3s ease-in-out infinite;filter:drop-shadow(0 4px 10px rgba(232,184,74,.55))}
+      .v40-trophy .comp{font-size:.72rem;opacity:.75;margin-top:4px;text-transform:uppercase;letter-spacing:.04em}
+      .v40-trophy .who{font-weight:800;margin-top:4px;line-height:1.2}
+      .v40-trophy .tsub{font-size:.72rem;opacity:.7;margin-top:3px}
+      .v40-trophy::after{content:'';position:absolute;top:-60%;left:-60%;width:40%;height:220%;transform:rotate(25deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);animation:v40TrShine 3.5s ease-in-out infinite}
+      .v40-trophy.big{grid-column:1/-1;padding:22px 10px}
+      .v40-trophy.big .cup{font-size:4rem}.v40-trophy.big .who{font-size:1.4rem}
+      @keyframes v40TrIn{0%{opacity:0;transform:translateY(-30px) scale(.7) rotate(-6deg)}100%{opacity:1;transform:none}}
+      @keyframes v40TrFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+      @keyframes v40TrShine{0%,60%{left:-60%}100%{left:140%}}
+      .v40-recap-list .v40-row small b{color:var(--gold,#e8b84a)}`;
+    document.head.appendChild(cs);
+  }
+  function recapFinished() {
+    if (typeof FINALS_END !== 'undefined') return true;   // lista Doomsday: já acabou
+    const ed = V40.get('mundial', null);
+    if (ed && ed.champion) return true;
+    return items.filter(i => !i.done).length === 0;
+  }
+  function recapData(teams, table, prog) {
+    const by = {}; teams.forEach(t => { by[t.pid] = t; });
+    const nm = pid => (by[pid] ? by[pid].name : null);
+    const tro = [];
+    // 🌀 Super Mundial
+    const mu = V40.get('mundial', null);
+    if (mu && mu.champion) {
+      const t = (mu.teams || []).find(x => x.pid === mu.champion) || by[mu.champion] || {};
+      tro.push({ big: true, cup: '🏆', comp: typeof FINALS_END !== 'undefined' ? 'Super Mundial · melhor filme/série da lista Doomsday' : 'Super Mundial do Multiverso da Loucura', who: t.name || mu.champion, icon: t.icon || '' });
+    }
+    if (prog.total && prog.played >= prog.total && table[0]) tro.push({ cup: '🥇', comp: 'Liga do Multiverso', who: table[0].name, icon: table[0].icon, sub: `${table[0].P} pts · vice: ${table[1] ? table[1].name : '—'}` });
+    const lib = V40.get(LIB_KEY, null);
+    let libS = null;
+    if (lib) { try { libS = libSolve(lib); } catch (e) {} }
+    if (libS && libS.champion) {
+      const vice = V40.libVice ? V40.libVice() : null;
+      tro.push({ cup: '🧤', comp: 'Copa do Infinito', who: nm(libS.champion) || libS.champion, icon: (by[libS.champion] || {}).icon, sub: [vice ? `vice: ${nm(vice) || vice}` : '', libS.third ? `3º: ${nm(libS.third)}` : ''].filter(Boolean).join(' · ') });
+    }
+    const ec = V40.get('eps-copa', null);
+    if (ec && ec.champion) { const inf = (ec.info || []).find(c => c.pid === ec.champion); tro.push({ cup: '📺', comp: 'Copa dos Campeões · melhor episódio', who: inf ? inf.name : ec.champion }); }
+    const last = {}; (V40.get('extra-cup-champs', []) || []).forEach(c => { last[c.id] = c; });
+    const defs = V40.extraCupList ? V40.extraCupList() : [];
+    defs.forEach(d => { const c = last[d.id]; if (c && c.name) tro.push({ cup: (d.title.match(/^\S+/) || ['🏆'])[0], comp: d.title.replace(/^\S+\s*/, ''), who: c.name }); });
+    // jogos e jogadores
+    const comps = []; (V40.artSources || []).forEach(fn => { try { (fn() || []).forEach(c => { if (c.started && c.games && c.games.length) comps.push(c); }); } catch (e) {} });
+    const games = []; comps.forEach(c => c.games.forEach(g => { if (g && g.A && g.B) games.push(Object.assign({ comp: c.title }, g)); }));
+    const stats = V40.futPlayerStats(games) || [];
+    const topBy = f => stats.filter(p => p[f] > 0).sort((a, b) => (b[f] - a[f]) || (a.j - b.j))[0] || null;
+    const boot = topBy('g'), assist = topBy('a');
+    let ball = null;
+    const munC = comps.find(c => /Super Mundial/.test(c.title));
+    if (munC) { const ms = V40.futPlayerStats(munC.games) || []; ball = ms.slice().sort((a, b) => ((b.g * 3 + b.a * 2 + b.motm * 2) - (a.g * 3 + a.a * 2 + a.motm * 2)) || (a.j - b.j))[0] || null; }
+    const str = t => { if (!t) return 0; if (typeof t.r === 'number') return t.r; const m = /^E:(.+):(\d+)$/.exec(t.pid || ''); if (m) { const it = items.find(i => i.key === m[1]); const r = it && Array.isArray(it.epRatings) ? it.epRatings[+m[2]] : null; return typeof r === 'number' ? r : 0; } try { return V40.teamStrength(by[t.pid] || t) || 0; } catch (e) { return 0; } };
+    const gl = games.map(g => { const gg = V40.futGoals(g.sc, g.r); const W = g.r === 'a' ? g.A : g.r === 'b' ? g.B : null, L = g.r === 'a' ? g.B : g.r === 'b' ? g.A : null; return { g, ga: gg[0], gb: gg[1], diff: Math.abs(gg[0] - gg[1]), W, L, gap: W && L ? str(L) - str(W) : 0, wg: g.r === 'a' ? gg[0] : gg[1], lg: g.r === 'a' ? gg[1] : gg[0] }; }).filter(x => x.g.sc);
+    const goleadas = gl.filter(x => x.W).sort((a, b) => (b.diff - a.diff) || (b.wg - a.wg)).slice(0, 5);
+    const zebras = gl.filter(x => x.W && x.gap > 0.4).sort((a, b) => b.gap - a.gap).slice(0, 5);
+    // vergonhas: favoritos que levaram as maiores surras + lanterna da Liga
+    const vergonhas = gl.filter(x => x.W && x.gap > 0 && x.diff >= 3).sort((a, b) => (b.diff - a.diff) || (b.gap - a.gap)).slice(0, 4);
+    const lant = prog.total && prog.played >= prog.total && table.length ? table[table.length - 1] : null;
+    // decepções: nota alta, posição ruim na Liga
+    const rk = table.slice().map(r => ({ r, s: str(by[r.pid] || r) })).sort((a, b) => b.s - a.s);
+    const decep = rk.map((x, k) => ({ t: x.r, s: x.s, exp: k + 1, pos: table.findIndex(r => r.pid === x.r.pid) + 1 })).filter(x => x.pos - x.exp >= 3).sort((a, b) => (b.pos - b.exp) - (a.pos - a.exp)).slice(0, 4);
+    return { tro, boot, assist, ball, goleadas, zebras, vergonhas, lant, decep, libS, lib, by };
+  }
+  function recapHtml(teams, table, prog) {
+    const isDoom = typeof FINALS_END !== 'undefined';
+    if (!isDoom) {
+      const fin = recapFinished();
+      const open = fin && V40.get('recap-open', false);
+      if (!open) return `<div class="stat-card v40-recap-hero"><div style="font-size:3rem">🎬</div><h3 style="margin:4px 0;">Retrospectiva da Guerras Secretas</h3>
+        <p class="v40-muted">${fin ? 'A lista terminou! Bora ver quem ganhou o quê.' : 'Abre quando a lista terminar.'}</p>
+        <button class="v40-primary" id="v40RecapOpen" ${fin ? '' : 'disabled'} style="width:100%;">${fin ? '🎬 Abrir a retrospectiva' : '🔒 Disponível no fim da lista'}</button></div>`;
+    }
+    const D = recapData(teams, table, prog);
+    const esc = V40.esc;
+    const trophy = (t, k) => `<div class="v40-trophy${t.big ? ' big' : ''}" style="animation-delay:${k * 0.12}s"><span class="cup">${t.cup}</span><div class="comp">${esc(t.comp)}</div><div class="who">${t.icon ? t.icon + ' ' : ''}${esc(t.who)}</div>${t.sub ? `<div class="tsub">${esc(t.sub)}</div>` : ''}</div>`;
+    const award = (cup, title, p, line, k) => p ? `<div class="v40-trophy" style="animation-delay:${k * 0.15}s"><span class="cup">${cup}</span><div class="comp">${title}</div><div class="who"><button class="v40-link" data-player="${esc(p.t.pid + '¦' + p.n)}">${esc(p.n)}</button></div><div class="tsub">${esc(p.t.name || '')}<br>${line}</div></div>` : '';
+    const gRow = (x, extra) => `<div class="v40-row"><span style="flex:1">${esc(x.g.A.name)} <b>${x.ga} × ${x.gb}</b> ${esc(x.g.B.name)}<br><small class="v40-muted">${esc(x.g.comp)}${extra ? ' · ' + extra : ''}</small></span>${V40.futReplayBtn(x.g.id, x.g.A, x.g.B, x.g.sc, x.g.r)}</div>`;
+    // chave da Copa do Infinito
+    let libPic = '';
+    if (D.libS && D.lib) {
+      const ko = D.libS.games.filter(g => g.phase !== 'grupos' && !g.bye);
+      const phases = [...new Set(ko.map(g => g.phase))];
+      const n2 = pid => (pid && D.by[pid] ? `${D.by[pid].icon} ${esc(D.by[pid].name)}` : '<i class="v40-muted">—</i>');
+      libPic = `<div class="stat-card"><h4>📸 A chave da Copa do Infinito</h4><div class="v40-ko-bracket">${phases.map(ph => { const gs = ko.filter(g => g.phase === ph); return `<div class="v40-ko-round"><div class="v40-ko-rname">${ph === 'third' ? '🥉 3º lugar' : koRoundName(gs[0].size)}</div>${gs.map(m => `<div class="v40-ko-m">${(D.lib.score || {})[m.key] ? `<small class="v40-fut-sc">${V40.futTxt(D.lib.score[m.key])}</small>` : ''}<span class="${m.done && m.w === m.a ? 'win' : (m.played ? 'lose' : '')}">${n2(m.a)}</span><span class="${m.done && m.w === m.b ? 'win' : (m.played ? 'lose' : '')}">${n2(m.b)}</span></div>`).join('')}</div>`; }).join('')}</div></div>`;
+    }
+    return `<div class="stat-card v40-recap-hero"><div style="font-size:2.4rem">🎬</div><h3 style="margin:4px 0;">Retrospectiva da lista ${isDoom ? 'Doomsday' : 'Guerras Secretas'}</h3><p class="v40-muted" style="margin:0;">Quem ganhou o quê, os prêmios e o que rolou de mais louco.</p></div>
+      <div class="stat-card"><h4>🏆 Campeões</h4>${D.tro.length ? `<div class="v40-trophies">${D.tro.map(trophy).join('')}</div>` : '<p class="v40-muted">Nenhuma competição terminou ainda.</p>'}</div>
+      <div class="stat-card"><h4>🎖️ Prêmios individuais</h4><div class="v40-trophies">
+        ${award('👟', 'Chuteira de Ouro · artilheiro', D.boot, D.boot ? `<b>${D.boot.g}</b> gols em ${D.boot.j} jogos` : '', 0)}
+        ${award('⚽', 'Bola de Ouro · melhor do Super Mundial', D.ball, D.ball ? `${D.ball.g} gols · ${D.ball.a} assist. · ${D.ball.motm}× craque do jogo` : '', 1)}
+        ${award('🅰️', 'Garçom de Ouro · mais assistências', D.assist, D.assist ? `<b>${D.assist.a}</b> assistências em ${D.assist.j} jogos` : '', 2)}
+        ${!D.boot && !D.ball && !D.assist ? '<p class="v40-muted">Sem jogos com placar ainda.</p>' : ''}</div>
+        ${!D.ball ? '<p class="v40-muted" style="margin:6px 0 0;">⚽ A Bola de Ouro sai quando o Super Mundial for jogado.</p>' : ''}</div>
+      ${libPic}
+      <div class="stat-card v40-recap-list"><h4>💥 Goleadas</h4>${D.goleadas.map(x => gRow(x)).join('') || '<p class="v40-muted">—</p>'}</div>
+      <div class="stat-card v40-recap-list"><h4>🦓 Zebras</h4>${D.zebras.map(x => gRow(x, `${esc(x.W.name)} era o mais fraco (força ${x.gap.toFixed(1)} menor)`)).join('') || '<p class="v40-muted">Nenhuma zebra — os favoritos mandaram.</p>'}</div>
+      <div class="stat-card v40-recap-list"><h4>😳 Vergonhas</h4>${D.vergonhas.map(x => gRow(x, `${esc(x.L.name)} era favorito e levou ${x.wg}`)).join('')}${D.lant ? `<div class="v40-row"><span style="flex:1">🔦 Lanterna da Liga: <b>${esc(D.lant.name)}</b><br><small class="v40-muted">${D.lant.P} pts · ${D.lant.V}V ${D.lant.E}E ${D.lant.D}D · saldo ${D.lant.SG}</small></span></div>` : ''}${!D.vergonhas.length && !D.lant ? '<p class="v40-muted">—</p>' : ''}</div>
+      <div class="stat-card v40-recap-list"><h4>😞 Decepções</h4>${D.decep.map(x => `<div class="v40-row"><span style="flex:1">${x.t.icon || ''} <b>${esc(x.t.name)}</b><br><small class="v40-muted">força ${x.s.toFixed(1)} (era pra ser o ${x.exp}º) · terminou a Liga em <b>${x.pos}º</b></small></span></div>`).join('') || '<p class="v40-muted">Ninguém decepcionou — cada um ficou onde a nota dizia.</p>'}</div>
+      ${!isDoom ? '<div class="stat-card"><button id="v40RecapClose">↩️ Fechar a retrospectiva</button></div>' : ''}`;
+  }
+  function wireRecap(el) {
+    const o = el.querySelector('#v40RecapOpen'); if (o) o.addEventListener('click', () => { V40.set('recap-open', true); V40.renderLiga(); });
+    const c = el.querySelector('#v40RecapClose'); if (c) c.addEventListener('click', () => { V40.set('recap-open', false); V40.renderLiga(); });
+    try { V40.wireArt(el); } catch (e) {}
+    if (recapFinished() && !V40.get('recap-confetti', false) && el.querySelector('.v40-trophy')) { V40.set('recap-confetti', true); try { V40.confetti(true); } catch (e) {} }
+  }
 })();
