@@ -161,7 +161,20 @@
       const w = mondayOf(x.d);
       (by[w] = by[w] || []).push(t);
     });
-    return Object.keys(by).sort().map(w => ({ w, teams: by[w] }));
+    const weeks = Object.keys(by).sort().map(w => ({ w, teams: by[w] }));
+    // 18/12/2026 (pedido): semana já encerrada com só 1 episódio não tem jogo — o episódio vai
+    // pra semana seguinte (a próxima com episódios) e a semana fica com um aviso
+    const cur = mondayOf(today());
+    for (let i = 0; i < weeks.length - 1; i++) {
+      const wk = weeks[i];
+      if (wk.w < cur && wk.teams.length === 1) {
+        const nx = weeks[i + 1];
+        nx.teams = wk.teams.map(t => Object.assign({}, t, { movedFrom: wk.w })).concat(nx.teams);
+        nx.got = (nx.got || []).concat(wk.teams.map(t => t.name));
+        wk.moved = wk.teams.map(t => t.name); wk.movedTo = nx.w; wk.teams = [];
+      }
+    }
+    return weeks;
   };
   const pairKey = (a, b) => (a < b ? a + '§' + b : b + '§' + a);
   const wres = w => { const all = V40.get(RES, {}) || {}; return all[w] || { res: {}, log: [] }; };
@@ -340,6 +353,8 @@
       return `<div class="v40-row" style="font-size:.8rem;"><span style="width:2.2em" class="v40-muted">${i + 1}.</span><span style="flex:1" ${cls('a')}>${V40.esc(A.name)}${nota(A)}</span><b style="margin:0 6px">${sc ? V40.futTxt(sc) : (v === 'd' ? '=' : (v === 'a' ? '✓ ×' : '× ✓'))}</b><span style="flex:1;text-align:right" ${cls('b')}>${V40.esc(B.name)}${nota(B)}</span>${V40.futReplayBtn('ep|' + w + '|' + k, A, B, sc, v)}</div>`;
     }).join('');
     V40.modal(`<h3>🗓 Semana ${fmtW(w)}</h3>
+      ${wk.moved ? `<p class="v40-muted">⚠️ Sem episódios suficientes para realizar partidas — ${V40.esc(wk.moved.join(', '))} foi pra semana ${fmtW(wk.movedTo)}.</p>` : ''}
+      ${wk.got ? `<p class="v40-muted">➕ Veio da semana anterior (sem episódios suficientes lá): ${V40.esc(wk.got.join(', '))}.</p>` : ''}
       ${s.champion ? `<p>👑 Campeão: <b>${s.champion.icon} ${V40.esc(s.champion.name)}</b> · ${s.champion.P} pts</p>` : `<p class="v40-muted">${s.closed ? 'Semana encerrada.' : 'Semana ainda com jogos pendentes.'}</p>`}
       <div class="stat-card">${tableRows(s)}</div>
       <details class="v40-help"><summary>⚽ Jogos da semana (${s.played})</summary>${games || '<p class="v40-muted">Nenhum jogo.</p>'}</details>`);
@@ -421,7 +436,7 @@
         <div style="display:flex;gap:8px;margin-top:8px;"><button id="v40EpCopaUndo" ${ed.log.length ? '' : 'disabled'}>↺ Desfazer</button><button id="v40EpCopaReset" class="v40-danger">🔄 Recomeçar</button></div></div>`;
     }
     const otherWeeks = weeks.filter(x => x.w !== wk.w).reverse().slice(0, 8);
-    const hist = otherWeeks.length ? `<details class="v40-cfg-group" open><summary>🗓 Outras semanas</summary><div>${otherWeeks.map(x => { const ss = V40.epsStandings(x); return `<button class="v40-row v40-epweek" data-epweek="${x.w}" style="width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer;"><span style="flex:1">${fmtW(x.w)} · ${x.teams.length} episódios<br><small class="v40-muted">${ss.played}/${ss.total} jogos${ss.champion ? ' · 👑 ' + V40.esc(ss.champion.name) : ''}</small></span><span class="v40-muted">ver tabela ›</span></button>`; }).join('')}</div></details>` : '';
+    const hist = otherWeeks.length ? `<details class="v40-cfg-group" open><summary>🗓 Outras semanas</summary><div>${otherWeeks.map(x => { const ss = V40.epsStandings(x); return `<button class="v40-row v40-epweek" data-epweek="${x.w}" style="width:100%;text-align:left;background:none;border:0;color:inherit;cursor:pointer;"><span style="flex:1">${fmtW(x.w)} · ${x.moved ? '0 episódios' : x.teams.length + ' episódios'}<br><small class="v40-muted">${x.moved ? '⚠️ sem episódios suficientes para realizar partidas (o episódio foi pra semana seguinte)' : `${ss.played}/${ss.total} jogos${ss.champion ? ' · 👑 ' + V40.esc(ss.champion.name) : ''}`}</small></span><span class="v40-muted">ver tabela ›</span></button>`; }).join('')}</div></details>` : '';
     return `<div class="stat-card"><h4>📺 Liga dos Episódios</h4><p class="v40-muted" style="margin:0;">Os episódios que você vê na semana se enfrentam. O campeão de cada semana vai pra Copa dos Campeões.</p>${rules}</div>${game}${table}${past}${copa}${hist}`;
   };
   V40.artSources = V40.artSources || [];
@@ -537,6 +552,19 @@
   //  · na Copa dos Campeões o T2E06 entra no lugar do T2E02 e a final fica 9×0 pra ele, com os gols
   //    feitos pelos personagens do episódio 6 — e continua 9×0 mesmo se simular de novo
   // =====================================================================
+  // 18/12/2026: a semana que recebeu o episódio refaz as partidas (1x, com backup)
+  setTimeout(() => {
+    try {
+      const done = V40.get('eps-move-1218', []) || [];
+      const recv = V40.epsWeeks().filter(x => x.got && !done.includes(x.w));
+      if (!recv.length) return;
+      const all = V40.get(RES, {}) || {};
+      recv.forEach(x => { V40.set('backup-eps-move-' + x.w, all[x.w] || null); delete all[x.w]; done.push(x.w); });
+      V40.set(RES, all); V40.set('eps-move-1218', done);
+      V40.toast(`📺 ${recv.map(x => x.got.join(', ')).join(' · ')} foi pra semana ${recv.map(x => fmtW(x.w)).join(', ')} — os jogos de lá voltaram pra simular`);
+      try { if (document.querySelector('#tabLiga.tab-visible') || V40.ligaTab === 'eps') V40.renderLiga(); } catch (e) {}
+    } catch (e) { console.error(e); }
+  }, 2200);
   async function fix1218() {
     if (typeof FINALS_END === 'undefined' || V40.get('eps-fix-1218', false)) return;
     V40.set('eps-fix-1218', true);
