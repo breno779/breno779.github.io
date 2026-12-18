@@ -971,8 +971,10 @@
     let round = [];
     for (let i = 0; i < slots.length; i += 2) round.push([slots[i], slots[i + 1]]);
     let size = slots.length, r = 0;
+    let semis = null;
     while (round.length) {
       const winners = [];
+      if (round.length === 2) semis = [];
       round.forEach(([a, b], i) => {
         const key = 'k' + r + '_' + i;
         const g = { key, a, b, label: koRoundName(size) + (round.length > 1 ? ` · jogo ${i + 1}` : ''), phase: 'k' + size, size, draw: false, w: undefined, done: false, played: false };
@@ -981,9 +983,21 @@
           else if (res[key]) { g.w = res[key] === 'a' ? a : b; g.done = true; g.played = true; }
         }
         out.games.push(g);
+        if (round.length === 2) semis.push(g);
         winners.push(g.done ? g.w : undefined);
       });
-      if (round.length === 1) { const f = out.games[out.games.length - 1]; if (f.done && f.w) out.champion = f.w; break; }
+      if (round.length === 1) {
+        const f = out.games[out.games.length - 1]; if (f.done && f.w) out.champion = f.w;
+        // 🥉 disputa de 3º lugar entre os perdedores das semifinais (18/12/2026)
+        if (semis && semis.length === 2 && semis.every(x => !x.bye)) {
+          const loser = x => (x.played && x.a && x.b ? (x.w === x.a ? x.b : x.a) : undefined);
+          const t3 = { key: 'third', a: loser(semis[0]), b: loser(semis[1]), label: '🥉 Disputa de 3º lugar', phase: 'third', size: 2, draw: false, w: undefined, done: false, played: false };
+          if (t3.a && t3.b && res.third) { t3.w = res.third === 'a' ? t3.a : t3.b; t3.done = true; t3.played = true; }
+          out.games.splice(out.games.length - 1, 0, t3);
+          out.third = t3.done ? t3.w : null;
+        }
+        break;
+      }
       const next = [];
       for (let i = 0; i < winners.length; i += 2) next.push([winners[i], winners[i + 1]]);
       round = next; size /= 2; r++;
@@ -1047,7 +1061,7 @@
       if (lg && by[lg.a] && by[lg.b]) stage = `<div class="stat-card"><h4>⚽ Último jogo · ${lg.label}</h4><div class="v40-narr">📣 ${V40.esc(V40.futNarr(ed.lastSim.s, by[lg.a], by[lg.b]))}</div>${V40.futBoardHtml(ed.lastSim.s, by[lg.a], by[lg.b])}</div>` + (S.champion ? stage : '');
       else if (!S.champion) stage = '';
     } else if (!S.champion) stage = '';
-    if (!S.champion && cur) {
+    if (cur) {
       const A = by[cur.a] || { name: '(saiu)', icon: '❔' }, B = by[cur.b] || { name: '(saiu)', icon: '❔' };
       const cl = V40.isClassic(by[cur.a], by[cur.b]);
       stage += `<div class="stat-card"><h4>⚔️ ${cur.label}</h4>${cl ? classicBanner(A.franchise) : ''}
@@ -1068,7 +1082,7 @@
     const phases = [...new Set(koGames.map(g => g.phase))];
     const bracket = phases.map(ph => {
       const gs = koGames.filter(g => g.phase === ph);
-      return `<div class="v40-ko-round"><div class="v40-ko-rname">${koRoundName(gs[0].size)}</div>${gs.map(m => `
+      return `<div class="v40-ko-round"><div class="v40-ko-rname">${gs[0].phase === 'third' ? '🥉 3º lugar' : koRoundName(gs[0].size)}</div>${gs.map(m => `
         <div class="v40-ko-m">${(ed.score || {})[m.key] || (m.played && m.a && m.b) ? `<small class="v40-fut-sc">${(ed.score || {})[m.key] ? V40.futTxt(ed.score[m.key]) : ''} ${by[m.a] && by[m.b] ? V40.futReplayBtn('lib|' + m.key, by[m.a], by[m.b], (ed.score || {})[m.key], m.w === m.a ? 'a' : m.w === m.b ? 'b' : 'd') : ''}</small>` : ''}<span class="${m.done && m.w && m.w === m.a ? 'win' : (m.played ? 'lose' : '')}">${m.a === undefined ? '<i class="v40-muted">a definir</i>' : seedTag(m.a) + nm(m.a)}</span>
         <span class="${m.done && m.w && m.w === m.b ? 'win' : (m.played ? 'lose' : '')}">${m.b === undefined ? '<i class="v40-muted">a definir</i>' : seedTag(m.b) + nm(m.b)}</span></div>`).join('')}</div>`;
     }).join('');

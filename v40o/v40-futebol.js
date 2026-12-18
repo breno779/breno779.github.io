@@ -97,6 +97,16 @@
   // gols de um resultado guardado (sem placar = jogo decidido na mão: vitória 1×0, empate 0×0)
   // resultado escolhido na mão (11/12/2026): simula de verdade até sair esse resultado, pra ter
   // placar, gols e lances — r: 'a' (vence o 1º), 'b' (vence o 2º) ou 'd' (empate)
+  // placar EXATO (18/12/2026: final da Copa dos Campeões tem que ser 9×0): simula com força
+  // máxima de um lado até sair esse placar — os gols saem dos personagens de verdade
+  V40.futSimScore = function (ra, rb, ko, la, lb, ga, gb) {
+    const hiA = ga >= gb;
+    for (let i = 0; i < 6000; i++) {
+      const sm = V40.futSim(hiA ? 30 : 1, hiA ? 1 : 30, ko, la, lb);
+      if (sm && sm.ga === ga && sm.gb === gb && !sm.pen) { sm.ra = ra; sm.rb = rb; return sm; }
+    }
+    return null;
+  };
   V40.futSimAs = function (ra, rb, ko, la, lb, r) {
     if (ko && r === 'd') ko = false;
     let last = null;

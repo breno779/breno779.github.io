@@ -348,6 +348,14 @@
   // ⚽ simulação: força = nota do episódio; jogadores = personagens do episódio
   const epRate = t => { const it = t && (t.it || items.find(i => i.key === String(t.pid || '').split(':')[1])); const e = t && (t.e != null ? t.e : +String(t.pid || '').split(':')[2]); const r = it && Array.isArray(it.epRatings) ? it.epRatings[e] : null; return typeof r === 'number' ? r : null; };
   const epDesc = t => { const it = t && (t.it || items.find(i => i.key === String(t.pid || '').split(':')[1])); const e = t && (t.e != null ? t.e : +String(t.pid || '').split(':')[2]); if (!it || isNaN(e)) return null; const sn = epSN(it, e); return { type: 'ep', it, s: sn.s, n: sn.n }; };
+  // jogos da Copa dos Campeões com placar fixo: { chaveDoJogo: { pid: vencedor, ga, gb } }
+  async function forcedCopaSim(cur, A, B) {
+    const fz = (V40.get('eps-copa-force', {}) || {})[cur.key];
+    if (!fz) return null;
+    const winA = fz.pid === cur.a;
+    const [la, lb] = await V40.futPrepare(cur.a, epDesc(Object.assign({ pid: cur.a }, A)), cur.b, epDesc(Object.assign({ pid: cur.b }, B)));
+    return V40.futSimScore(epRate(Object.assign({ pid: cur.a }, A)), epRate(Object.assign({ pid: cur.b }, B)), true, la, lb, winA ? fz.ga : fz.gb, winA ? fz.gb : fz.ga);
+  }
   async function epSimMatch(A, B, ko) {
     const [la, lb] = await V40.futPrepare(A.pid, epDesc(A), B.pid, epDesc(B));
     return V40.futSim(epRate(A), epRate(B), ko, la, lb);
@@ -478,7 +486,7 @@
       if (!cur) return false;
       const info = {}; (ed.info || []).forEach(c => { info[c.pid] = c; });
       const A = info[cur.a] || { pid: cur.a, name: cur.a }, B = info[cur.b] || { pid: cur.b, name: cur.b };
-      const sim = await epSimMatch(Object.assign({ pid: cur.a }, A), Object.assign({ pid: cur.b }, B), true);
+      const sim = (await forcedCopaSim(cur, A, B)) || await epSimMatch(Object.assign({ pid: cur.a }, A), Object.assign({ pid: cur.b }, B), true);
       const ed2 = V40.get(COPA, null);
       ed2.score = ed2.score || {};
       ed2.res[cur.key] = sim.w; ed2.log.push(cur.key);
@@ -502,9 +510,12 @@
       V40.set(COPA, { created: new Date().toISOString(), seeds: ch.map(c => c.pid), info: ch.map(c => ({ pid: c.pid, name: c.name, icon: c.icon, d: c.d, poster: c.poster })), res: {}, log: [] });
       V40.renderLiga();
     });
-    el.querySelectorAll('[data-epk]').forEach(b => b.addEventListener('click', () => {
+    el.querySelectorAll('[data-epk]').forEach(b => b.addEventListener('click', async () => {
       if (!V40.guard()) return;
       const ed = V40.get(COPA, null); if (!ed) return;
+      // jogo com placar fixo (ex.: final 9×0): tocar no vencedor também gera esse placar
+      const fz = (V40.get('eps-copa-force', {}) || {})[b.dataset.epk];
+      if (fz) { const r = await copaSimOne(); V40.renderLiga(); if (r) V40.futWatch(r.sm, r.A, r.B); return; }
       ed.res[b.dataset.epk] = b.dataset.side; ed.log.push(b.dataset.epk);
       if (ed.score) delete ed.score[b.dataset.epk]; ed.lastSim = null;
       const S = copaSolve(ed);
@@ -519,4 +530,67 @@
 
   // ao abrir: começa a acompanhar (e pega os episódios de hoje já marcados)
   setTimeout(() => { try { track(); } catch (e) {} }, 1500);
+
+  // =====================================================================
+  // 18/12/2026 (lista Doomsday): o Loki T2E06 é o melhor — troca de lugar com o T2E02 em tudo:
+  //  · na semana do Loki os resultados dos dois são trocados (T2E06 1º com 12 pts, T2E02 fica com 7)
+  //  · na Copa dos Campeões o T2E06 entra no lugar do T2E02 e a final fica 9×0 pra ele, com os gols
+  //    feitos pelos personagens do episódio 6 — e continua 9×0 mesmo se simular de novo
+  // =====================================================================
+  async function fix1218() {
+    if (typeof FINALS_END === 'undefined' || V40.get('eps-fix-1218', false)) return;
+    V40.set('eps-fix-1218', true);
+    const P2 = 'E:k122:1', P6 = 'E:k122:5';
+    const swap = pid => (pid === P2 ? P6 : pid === P6 ? P2 : pid);
+    try { V40.set('backup-eps-1218', { res: V40.get(RES, {}), copa: V40.get(COPA, null) }); } catch (e) {}
+    const all = V40.get(RES, {}) || {};
+    Object.keys(all).forEach(w => {
+      const st = all[w]; if (!st || !st.res) return;
+      const keys = Object.keys(st.res);
+      if (!keys.some(k => k.split('§').includes(P2)) || !keys.some(k => k.split('§').includes(P6))) return;
+      const nres = {}, nscore = {};
+      keys.forEach(k => {
+        const [a, b] = k.split('§'); const a2 = swap(a), b2 = swap(b);
+        const nk = pairKey(a2, b2), flip = nk.split('§')[0] !== a2;
+        let r = st.res[k]; if (flip && r !== 'd') r = r === 'a' ? 'b' : 'a';
+        nres[nk] = r;
+        const sc = (st.score || {})[k];
+        if (sc) nscore[nk] = flip ? (sc.length > 2 ? [sc[1], sc[0], sc[3], sc[2]] : [sc[1], sc[0]]) : sc;
+        if (a2 !== a || b2 !== b) { try { V40.futForget('ep|' + w + '|' + k); V40.futForget('ep|' + w + '|' + nk); } catch (e) {} }
+      });
+      st.res = nres; st.score = nscore;
+      st.log = (st.log || []).map(k => { const [a, b] = k.split('§'); return pairKey(swap(a), swap(b)); });
+      st.lastSim = null;
+    });
+    V40.set(RES, all);
+    const ed = V40.get(COPA, null);
+    if (!ed || !Array.isArray(ed.seeds) || !ed.seeds.includes(P2)) return;
+    ed.seeds = ed.seeds.map(p => (p === P2 ? P6 : p));
+    (ed.info || []).forEach(c => { if (c.pid === P2) { c.pid = P6; c.name = String(c.name).replace(/E0?2\b/, 'E06'); } });
+    const S0 = copaSolve(ed);
+    S0.games.forEach(g => { if (g.a === P6 || g.b === P6) { try { V40.futForget('epc|' + g.key); } catch (e) {} } });
+    const fin = S0.games[S0.games.length - 1];
+    if (fin && (fin.a === P6 || fin.b === P6) && fin.a && fin.b) {
+      const fz = V40.get('eps-copa-force', {}) || {};
+      fz[fin.key] = { pid: P6, ga: 9, gb: 0 };
+      V40.set('eps-copa-force', fz);
+      const info = {}; (ed.info || []).forEach(c => { info[c.pid] = c; });
+      const A = info[fin.a] || { pid: fin.a, name: fin.a }, B = info[fin.b] || { pid: fin.b, name: fin.b };
+      let sim = null;
+      try { sim = await forcedCopaSim(fin, A, B); } catch (e) {}
+      if (sim) {
+        ed.res[fin.key] = sim.w;
+        if (!ed.log.includes(fin.key)) ed.log.push(fin.key);
+        ed.score = ed.score || {}; ed.score[fin.key] = V40.futPack(sim);
+        ed.lastSim = { key: fin.key, a: fin.a, b: fin.b, s: sim };
+        V40.futStore('epc|' + fin.key, sim, fin.a, fin.b);
+      }
+    } else if (ed.lastSim && (ed.lastSim.a === P2 || ed.lastSim.b === P2)) ed.lastSim = null;
+    const S = copaSolve(ed);
+    ed.champion = S.champion || null;
+    V40.set(COPA, ed);
+    V40.toast('📺 Loki T2E06 no lugar do T2E02: 1º da semana e campeão da Copa dos Campeões (9×0)');
+    try { if (V40.ligaTab === 'eps' || document.querySelector('#tabLiga.tab-visible')) V40.renderLiga(); } catch (e) {}
+  }
+  setTimeout(() => { fix1218().catch(() => {}); }, 3000);
 })();

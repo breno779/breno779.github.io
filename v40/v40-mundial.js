@@ -45,6 +45,11 @@
       const seen = new Set();
       out.forEach(x => { if (seen.has(x.team.pid)) { x.dup = true; } seen.add(x.team.pid); });
       const uniq = out.filter(x => !x.dup);
+      // 🏟️ lista Doomsday (18/12/2026): o convidado é o Vingadores: Doomsday — ele sedia o Mundial
+      if (typeof FINALS_END !== 'undefined' && uniq.length < 4) {
+        const host = teams.find(t => (t.units || []).some(u => u.it && u.it.key === 'k165'));
+        if (host && !seen.has(host.pid)) { seen.add(host.pid); const slot = { id: 'guest0', label: '🏟️ Convidado — anfitrião (Vingadores: Doomsday sedia o Mundial)', team: table.find(t => t.pid === host.pid) || host }; out.push(slot); uniq.push(slot); }
+      }
       let gi = 1;
       while (uniq.length < 4) {
         const g = table.find(t => !seen.has(t.pid));
@@ -178,4 +183,18 @@
     const r = el.querySelector('#v40MunReset');
     if (r) r.addEventListener('click', () => { if (!confirm('Começar uma nova edição do Super Mundial? (o campeão desta continua na galeria)')) return; V40.set(KEY, null); V40.renderLiga(); });
   };
+
+  // 18/12/2026 (lista Doomsday): Mundial refeito com o Vingadores: Doomsday de convidado (anfitrião)
+  setTimeout(() => {
+    try {
+      if (typeof FINALS_END === 'undefined' || V40.get('mundial-redo-1218', false)) return;
+      V40.set('mundial-redo-1218', true);
+      const ed = V40.get(KEY, null);
+      if (!ed) return;
+      V40.set('backup-mundial-1218', { ed, hist: V40.get('mundial-campeoes', []) });
+      V40.set('mundial-campeoes', (V40.get('mundial-campeoes', []) || []).filter(h => h.n !== ed.n));
+      V40.set(KEY, null);
+      V40.toast('🌀 Super Mundial vai ser jogado de novo, com o Vingadores: Doomsday de anfitrião');
+    } catch (e) {}
+  }, 2600);
 })();
