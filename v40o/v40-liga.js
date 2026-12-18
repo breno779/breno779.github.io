@@ -702,7 +702,7 @@
     const st = l4(); let avail = 0;
     // 18/12/2026 (pedido): se uns têm mais jogos que outros, libera além do limite do dia os jogos
     // que faltam pra todo mundo ficar com o mesmo número de jogos (completar a rodada)
-    if (false && !d.unlimited && teams.length > 1) {   // ⚖️ igualar: desfeito junto com a série inteira
+    if (!d.unlimited && teams.length > 1) {   // ⚖️ igualar (de volta a pedido, 18/12 12:40)
       const J = {}; teams.forEach(t => { J[t.pid] = 0; });
       Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
       const vals = Object.values(J), mx = Math.max(...vals);
