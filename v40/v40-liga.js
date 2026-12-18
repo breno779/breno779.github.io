@@ -1286,11 +1286,18 @@
         if (!V40.guard()) return;
         const teams = V40.ligaTeams();
         const A = teams.find(x => x.pid === sim1.dataset.ta), B = teams.find(x => x.pid === sim1.dataset.tb);
-        if (!A || !B) return;
+        if (!A || !B) { V40.toast('⚠️ Time não encontrado — recarregando a Liga'); V40.renderLiga(); return; }
         busy(sim1);
-        const sm = await simMatch(A, B, false);
-        l4Result(A.pid, B.pid, null, sm);
-        if (watch) V40.futWatch(sm, A, B);
+        try {
+          const sm = await simMatch(A, B, false);
+          l4Result(A.pid, B.pid, null, sm);
+          if (!l4().res[pairKey(A.pid, B.pid)]) throw new Error('o resultado não ficou salvo');
+          if (watch) V40.futWatch(sm, A, B);
+        } catch (e) {
+          console.error(e);
+          V40.toast('⚠️ Não deu pra simular: ' + (e && e.message || e));
+          try { V40.renderLiga(); } catch (e2) {}
+        }
       });
     });
     document.querySelectorAll('.v40-l4simday').forEach(simD => simD.addEventListener('click', async () => {
