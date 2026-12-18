@@ -182,8 +182,9 @@
     try {
       const rv = remote.v40 ? JSON.parse(remote.v40) : null;
       const rl = rv && rv.liga4;
-      if (rl && rl.res) {
-        const ll = V40.get('liga4', null) || { res: {}, log: [] };
+      const myEp = (V40.get('liga4', null) || {}).ep || V40.L4_EP;
+      if (rl && rl.res && (rl.ep || undefined) === (myEp || undefined)) {
+        const ll = V40.get('liga4', null) || { res: {}, log: [], ep: myEp };
         let added = 0;
         (rl.log || Object.keys(rl.res)).forEach(k => { if (rl.res[k] && !ll.res[k]) { ll.res[k] = rl.res[k]; ll.log.push(k); added++; } });
         if (added) { V40.set('liga4', ll); V40.toast(`⚽ ${added} jogo(s) da Liga vieram do ${remote.deviceName || 'outro aparelho'}`); }

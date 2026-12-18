@@ -222,6 +222,7 @@
   // quando for marcado como visto (na lista Doomsday, hoje no cinema; na Guerras Secretas, quando
   // você rever lá no fim da lista).
   const SPECIAL_TEAMS = [];
+  V40.ligaWholeSeries = !window.V40_LIST && window.V40_MODE !== 'amigo';
   V40.LIGA_SPECIALS = SPECIAL_TEAMS;
   V40.teamBase = teamBase;
   V40.seasonSizesOf = seasonSizesOf;
@@ -278,8 +279,24 @@
     // projeção: todos os times que vão existir quando a lista acabar (lançados até o fim da lista)
     const endD = projectAll ? (V40.endDate && V40.endDate()) : null;
     const released = t => !endD || t.units.every(u => { const c = V40.catOf(u.it); const r = c && c.x && c.x.rel; return !r || r <= endD; });
-    const list = [...map.values()].filter(t => projectAll ? released(t) : t.units.every(unitDone)).map(t => {
-      const multi = t.kind === 'serie' && seriesSeasons[t.base] && seriesSeasons[t.base].size > 1;
+    let pool = [...map.values()];
+    // 18/12/2026 (pedido): na Guerras Secretas a SÉRIE INTEIRA é um time só — força = média das
+    // temporadas que você já viu (cada temporada com a nota dela). Entra quando a 1ª temporada acaba.
+    if (V40.ligaWholeSeries) {
+      const byBase = new Map(), rest = [];
+      pool.forEach(t => {
+        if (t.kind !== 'serie') { rest.push(t); return; }
+        const units = projectAll ? (released(t) ? t.units : []) : (t.units.every(unitDone) ? t.units : []);
+        if (!units.length) return;
+        if (!byBase.has(t.base)) byBase.set(t.base, { pid: 'T:S:' + t.base, base: t.base, season: null, seasons: [], icon: t.icon, kind: 'serie', units: [], order: t.order, whole: true });
+        const g = byBase.get(t.base);
+        g.units.push(...units); g.seasons.push(t.season); g.order = Math.min(g.order, t.order);
+        if (g.season == null && typeof t.season === 'number') g.season = t.season;
+      });
+      pool = rest.concat([...byBase.values()]);
+    }
+    const list = pool.filter(t => t.whole || (projectAll ? released(t) : t.units.every(unitDone))).map(t => {
+      const multi = !t.whole && t.kind === 'serie' && seriesSeasons[t.base] && seriesSeasons[t.base].size > 1;
       t.name = t.kind === 'serie' && multi ? `${t.base} ${typeof t.season === 'number' ? 'T' + t.season : t.season}` : t.base;
       t.items = t.units.map(u => u.it);
       t.done = true; t.inProgress = false;
@@ -348,7 +365,26 @@
       <div class="v40-classic-txt"><small>⚡ CLÁSSICO ⚡</small><b>${V40.esc(f.name)}</b></div>
       <span class="v40-classic-emo r">${f.emoji}</span>
     </div>`;
-  const l4 = () => { const s = V40.get(L4_KEY, null); return s && s.res ? migrateL4(s) : { res: {}, log: [] }; };
+  // 18/12/2026: Liga recomeçada com a série inteira como time (só na Guerras Secretas). 'ep' marca a
+  // edição nova — jogos de antes (por temporada), vindos de outro aparelho ou da nuvem, não voltam.
+  const L4_EP = V40.ligaWholeSeries ? 'serie-1218' : undefined;
+  V40.L4_EP = L4_EP;
+  (function wholeSeriesReset() {
+    if (!L4_EP) return;
+    try {
+      const cur = V40.get(L4_KEY, null);
+      if (cur && cur.ep === L4_EP) return;
+      if (cur || V40.get('liga4-history', null) || V40.get('liga4-liberta', null)) {
+        if (!V40.get('backup-liga-1218', null)) V40.set('backup-liga-1218', { liga4: cur, history: V40.get('liga4-history', null), liberta: V40.get('liga4-liberta', null), at: new Date().toISOString() });
+      }
+      V40.set(L4_KEY, { res: {}, log: [], ep: L4_EP });
+      V40.set('liga4-history', []);
+      V40.set('liga4-liberta', null);
+      try { const SK = ['v40fut-sims-oficial']; SK.forEach(k => { const all = JSON.parse(localStorage.getItem(k) || '{}') || {}; let ch = 0; Object.keys(all).forEach(id => { if (id.startsWith('l4|')) { delete all[id]; ch++; } }); if (ch) localStorage.setItem(k, JSON.stringify(all)); }); } catch (e) {}
+      if (cur && Object.keys(cur.res || {}).length) setTimeout(() => { try { V40.toast('📺 Liga recomeçada: agora cada série é um time só (força = média das temporadas que você viu)'); } catch (e) {} }, 1200);
+    } catch (e) {}
+  })();
+  const l4 = () => { const s = V40.get(L4_KEY, null); return s && s.res ? migrateL4(s) : (L4_EP ? { res: {}, log: [], ep: L4_EP } : { res: {}, log: [] }); };
   // v40.4 → v40.4.1: filmes passaram a ter id próprio (antes 'T:filme:Nome')
   function migrateL4(st) {
     if (!JSON.stringify(st).includes('T:filme:')) return st;
@@ -455,7 +491,7 @@
         const k = pairKey(a.pid, b.pid);
         if (st.res[k]) continue;
         // equilibra quem jogou menos; o resto é "sorteio" fixo pra não repetir sempre o mesmo time
-        const score = (J[a.pid] + J[b.pid]) * 100000 + Math.max(J[a.pid], J[b.pid]) * 1000 + ((i * 131 + j * 977 + seed) % 997);
+        const score = Math.max(J[a.pid], J[b.pid]) * 100000 + (J[a.pid] + J[b.pid]) * 1000 + ((i * 131 + j * 977 + seed) % 997);
         if (skipped.has(k)) { if (score < bestSkipScore) { bestSkipScore = score; bestSkip = [a, b]; } continue; }
         if (score < bestScore) { bestScore = score; best = [a, b]; }
       }
@@ -704,7 +740,7 @@
         for (let i = 0; i < avail.length; i++) for (let j = i + 1; j < avail.length; j++) {
           const a = avail[i].pid, b = avail[j].pid, k = pairKey(a, b);
           if (played.has(k)) continue;
-          cand.push([(J[a] + J[b]) * 100000 + Math.max(J[a], J[b]) * 1000 + ((i * 131 + j * 977) % 997), k, a, b]);
+          cand.push([Math.max(J[a], J[b]) * 100000 + (J[a] + J[b]) * 1000 + ((i * 131 + j * 977) % 997), k, a, b]);
         }
         cand.sort((x, y) => x[0] - y[0]);
         const used = new Set();
@@ -1944,7 +1980,11 @@
     // v40.8.48: a assinatura passou a incluir ♥/10+ — na 1ª vez só regrava, sem refazer jogos
     if (!V40.get('rate-snap-v2', false)) { V40.set('rate-snap-v2', true); return; }
     if (!snap) return;
-    const changed = Object.keys(now).filter(k => snap[k] !== undefined && snap[k] !== now[k]);
+    const doneBefore = V40.get(RSNAP + '-done', null);
+    V40.set(RSNAP + '-done', (typeof items !== 'undefined' ? items : []).filter(it => it && it.done).map(it => it.key));
+    let changed = Object.keys(now).filter(k => snap[k] !== undefined && snap[k] !== now[k]);
+    // série inteira (Guerras Secretas): temporada nova que acabou de terminar não é "nota mudou"
+    if (V40.ligaWholeSeries && Array.isArray(doneBefore)) { const D = new Set(doneBefore); changed = changed.filter(k => D.has(k) || !(items.find(i => i.key === k) || {}).done); }
     if (changed.length) V40.ligaRedoKeys(changed);
   }
   let rwT = null;
