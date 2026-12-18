@@ -101,7 +101,27 @@
     });
     const out = Object.values(R).map(x => Object.assign(x, { SG: x.GP - x.GC })).sort((p, q) => (q.P - p.P) || (q.V - p.V) || (q.SG - p.SG) || (q.GP - p.GP) || p.name.localeCompare(q.name, 'pt-BR'));
     // troca de posição decidida à mão (ex.: Elektra rebaixada no lugar do 1º da zona, 18/12/2026)
-    (st.swap || []).forEach(([a, b]) => { const ia = out.findIndex(x => x.pid === a), ib = out.findIndex(x => x.pid === b); if (ia >= 0 && ib >= 0 && ia < ib) { const t = out[ia]; out[ia] = out[ib]; out[ib] = t; } });
+    // ⚠️ punição (18/12/2026, Elektra na T2): escalou jogador irregular — perde os pontos que precisar
+    // pra ser a 1ª rebaixada, e o 1º rebaixado (b) se salva. Nenhum jogo é apagado.
+    (st.swap || []).forEach(([a, b]) => {
+      const A = out.find(x => x.pid === a), B = out.find(x => x.pid === b); if (!A || !B) return;
+      const sbE = V40.get(`temp${k}-sb`, null);
+      if (sbE && Array.isArray(sbE.seeds) && sbE.seeds.includes(a)) {
+        const Z = new Set(sbE.seeds), safe = out.filter(x => !Z.has(x.pid)), zone = out.filter(x => Z.has(x.pid) && x !== A);
+        const topP = zone.length ? zone[0].P : A.P;
+        if (A.P >= topP) { A.pen = A.P - topP; A.P = topP; zone.unshift(A); }
+        else { let i = zone.findIndex(x => x.P < A.P || (x.P === A.P && x.SG < A.SG)); if (i < 0) i = zone.length; zone.splice(i, 0, A); }
+        out.length = 0; safe.concat(zone).forEach(x => out.push(x)); return;
+      }
+      const z0 = out.length - split(out.length).pio;
+      const rest = out.filter(x => x !== A && x !== B);
+      rest.splice(z0 - 1, 0, B);
+      const C = rest[z0];
+      const newP = Math.max(0, Math.min(A.P, B.P, C ? C.P : B.P));
+      A.pen = A.P - newP; A.P = newP;
+      rest.splice(z0, 0, A);
+      out.length = 0; rest.forEach(x => out.push(x));
+    });
     return out.map((x, n) => Object.assign(x, { pos: n + 1 }));
   }
   function progress(k, st) {
@@ -379,7 +399,7 @@
     } else h += `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou.</b><br><span class="v40-muted">A ${T} acaba quando a lista chegar a ${pct(k)}%; até lá, cada título novo entra e joga contra todos.</span></div>`;
     h += `</div>`;
     h += `<div class="stat-card"><h4>📋 Tabela da ${T}</h4><p class="v40-muted" style="margin-top:-4px;">🟢 1º–${s.inf}º Copa do Infinito · 🔵 ${s.inf + 1}º–${s.inf + s.nex}º Copa Nexus · 🔴 ${s.pio} últimos rebaixados (⛓️ Liga da Balsa)</p>
-      <div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${tab.map((r, n) => `<div class="v40-l4row g9 ${zoneOf(r.pid, n)}"><span class="lpos">${n + 1}º</span><span class="lname">${r.icon} ${V40.teamLink ? V40.teamLink(r.t) : esc(r.name)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div></div>`;
+      <div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${tab.map((r, n) => `<div class="v40-l4row g9 ${zoneOf(r.pid, n)}"><span class="lpos">${n + 1}º</span><span class="lname">${r.icon} ${V40.teamLink ? V40.teamLink(r.t) : esc(r.name)}${r.pen ? ` <small style="color:#e05a5a">⚠️ −${r.pen} pts (jogador irregular)</small>` : ''}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div></div>`;
     const last = (st.log || []).slice(-10).reverse();
     if (last.length) {
       const M = {}; members(k, st).forEach(x => { M[x.i] = x.t; });
