@@ -90,6 +90,7 @@
   V40.artSources.push(function () {
     const ed = V40.get(KEY, null);
     let g = [];
+    if (ed && ed.fmt === 'g14') return [];
     if (ed) { try { const S = solve(ed); const all = {}; (ed.teams || []).forEach(t => { all[t.pid] = t; }); g = S.games.filter(x => x.done && x.a && x.b).map(x => ({ id: 'mun|' + ed.n + '|' + x.key, A: all[x.a], B: all[x.b], sc: (ed.score || {})[x.key], r: ed.res[x.key] })); } catch (e) {} }
     return [{ key: 'mun', order: 5, title: `🌀 Super Mundial${ed ? ` · edição ${ed.n}` : ''}`, started: !!ed, games: g }];
   });
@@ -197,4 +198,203 @@
       V40.toast('🌀 Super Mundial vai ser jogado de novo, com o Vingadores: Doomsday de anfitrião');
     } catch (e) {}
   }, 2600);
+
+  // =====================================================================
+  // 🌀 18/12/2026 — lista Doomsday: Super Mundial com 14 times (pra ver o melhor filme/série da lista)
+  //  · vagas: campeão de cada competição (Liga, Copa do Infinito, Copa dos Campeões → temporada do
+  //    episódio, e cada copa extra) + o Vingadores: Doomsday (anfitrião). Campeão repetido, campeão
+  //    que não é filme/série (seleção, vilão, dupla…) ou copa sem campeão → vaga de convidado
+  //    (o melhor da Liga que ainda não está).
+  //  · 2 grupos de 7 (todos contra todos no grupo, pode empatar) → os 4 melhores de cada grupo vão
+  //    pras quartas → semifinais → 3º lugar → final (mata-mata: prorrogação e pênaltis).
+  // =====================================================================
+  if (typeof FINALS_END === 'undefined') return;
+  const N14 = 14;
+  const liveTeams = () => { const by = {}; try { V40.ligaTeams().forEach(t => { by[t.pid] = t; }); } catch (e) {} return by; };
+  const epSeason = (pid, teams) => { const p = String(pid).split(':'), key = p[1], e = +p[2]; return teams.find(t => t.kind === 'serie' && (t.units || []).some(u => u.it && u.it.key === key && e >= (u.from || 0) && (u.to == null || e < u.to))) || null; };
+  function slots14() {
+    const teams = V40.ligaTeams ? V40.ligaTeams() : [];
+    const by = {}; teams.forEach(t => { by[t.pid] = t; });
+    let table = [], ligaDone = false;
+    try { const prog = V40.ligaProgress(teams); table = V40.ligaStandings(teams); ligaDone = prog.total > 0 && prog.played >= prog.total; } catch (e) {}
+    const out = [];
+    out.push({ label: '🏅 Liga do Multiverso', team: ligaDone && table[0] ? by[table[0].pid] : null, wait: !ligaDone });
+    const lib = V40.get('liga4-liberta', null);
+    out.push({ label: '♾️ Copa do Infinito', team: lib && lib.champion ? by[lib.champion] || null : null, wait: !(lib && lib.champion) });
+    const ec = V40.get('eps-copa', null);
+    const epT = ec && ec.champion ? epSeason(ec.champion, teams) : null;
+    out.push({ label: '🏆 Copa dos Campeões (temporada do melhor episódio)', team: epT, wait: !(ec && ec.champion), note: ec && ec.champion && !epT ? 'temporada ainda não está na Liga' : null });
+    // copas extras: o último campeão de cada uma
+    const last = {};
+    (V40.get('extra-cup-champs', []) || []).forEach(c => { last[c.id] = c; });
+    const cupDefs = (V40.extraCupList ? V40.extraCupList() : Object.keys(last).map(id => ({ id, title: last[id].comp })));
+    cupDefs.forEach(d => {
+      const c = last[d.id];
+      let team = null, note = null;
+      if (c && c.pid) {
+        if (by[c.pid]) team = by[c.pid];
+        else if (/^E:/.test(c.pid)) { team = epSeason(c.pid, teams); note = `campeão: ${c.name} → a temporada dele`; }
+        else note = `campeão: ${c.name} (não é filme/série) → vaga de convidado`;
+      }
+      out.push({ label: d.title, team, wait: !c, note, cup: true });
+    });
+    const host = teams.find(t => (t.units || []).some(u => u.it && u.it.key === 'k165'));
+    out.push({ label: '🏟️ Anfitrião — Vingadores: Doomsday', team: host || null, wait: !host, host: true });
+    // repetidos viram convidados
+    const seen = new Set();
+    out.forEach(x => { if (x.team) { if (seen.has(x.team.pid)) { x.dup = true; } else seen.add(x.team.pid); } });
+    return { out, table, ligaDone, by, seen };
+  }
+  function pick14() {
+    const S = slots14();
+    const chosen = [];
+    S.out.forEach(x => { if (x.team && !x.dup && chosen.length < N14) chosen.push({ t: x.team, why: x.label }); });
+    for (const row of S.table) { if (chosen.length >= N14) break; if (!chosen.some(c => c.t.pid === row.pid) && S.by[row.pid]) chosen.push({ t: S.by[row.pid], why: '🎟️ Convidado (melhor da Liga que ainda não está)' }); }
+    return { chosen, S };
+  }
+  V40.mundialSlots14 = () => pick14();
+  const RR7 = (() => {   // todos contra todos com 7 (1 folga por rodada)
+    const n = 8, arr = [0, 1, 2, 3, 4, 5, 6, 7], rounds = [];
+    for (let r = 0; r < n - 1; r++) {
+      const pr = [];
+      for (let i = 0; i < n / 2; i++) { const a = arr[i], b = arr[n - 1 - i]; if (a !== 7 && b !== 7) pr.push([a, b]); }
+      rounds.push(pr);
+      arr.splice(1, 0, arr.pop());
+    }
+    return rounds;
+  })();
+  function gTable(ed, g) {
+    const rows = {}; ed.groups[g].forEach(pid => { rows[pid] = { pid, J: 0, V: 0, E: 0, D: 0, GP: 0, GC: 0, P: 0 }; });
+    RR7.forEach((pr, r) => pr.forEach(([x, y], i) => {
+      const key = 'g' + g + '_' + r + '_' + i, res = ed.res[key]; if (!res) return;
+      const a = ed.groups[g][x], b = ed.groups[g][y];
+      const gg = V40.futGoals((ed.score || {})[key], res);
+      const A = rows[a], B = rows[b];
+      A.J++; B.J++; A.GP += gg[0]; A.GC += gg[1]; B.GP += gg[1]; B.GC += gg[0];
+      if (res === 'd') { A.E++; B.E++; A.P++; B.P++; } else if (res === 'a') { A.V++; B.D++; A.P += 3; } else { B.V++; A.D++; B.P += 3; }
+    }));
+    return Object.values(rows).map(r => Object.assign(r, { SG: r.GP - r.GC })).sort((p, q) => (q.P - p.P) || (q.V - p.V) || (q.SG - p.SG) || (q.GP - p.GP) || ed.seeds.indexOf(p.pid) - ed.seeds.indexOf(q.pid));
+  }
+  function solve14(ed) {
+    const games = [];
+    for (let r = 0; r < RR7.length; r++) for (let g = 0; g < 2; g++) RR7[r].forEach(([x, y], i) => {
+      const key = 'g' + g + '_' + r + '_' + i;
+      games.push({ key, a: ed.groups[g][x], b: ed.groups[g][y], label: `Grupo ${'AB'[g]} · rodada ${r + 1}`, phase: 'grupos', draw: true, done: !!ed.res[key], w: ed.res[key] === 'a' ? ed.groups[g][x] : ed.res[key] === 'b' ? ed.groups[g][y] : null });
+    });
+    const tabs = [gTable(ed, 0), gTable(ed, 1)];
+    const gDone = games.every(x => x.done);
+    const pos = (g, k) => (gDone ? tabs[g][k].pid : undefined);
+    const ko = (key, label, phase, a, b) => { const g = { key, a, b, label, phase, draw: false, done: false, w: undefined }; if (a && b && ed.res[key]) { g.done = true; g.w = ed.res[key] === 'a' ? a : b; } games.push(g); return g; };
+    const L = g => (g.done ? (g.w === g.a ? g.b : g.a) : undefined), W = g => (g.done ? g.w : undefined);
+    const q = [ko('q0', 'Quartas · 1º A × 4º B', 'quartas', pos(0, 0), pos(1, 3)), ko('q1', 'Quartas · 2º B × 3º A', 'quartas', pos(1, 1), pos(0, 2)), ko('q2', 'Quartas · 1º B × 4º A', 'quartas', pos(1, 0), pos(0, 3)), ko('q3', 'Quartas · 2º A × 3º B', 'quartas', pos(0, 1), pos(1, 2))];
+    const sf = [ko('s0', 'Semifinal 1', 'semi', W(q[0]), W(q[1])), ko('s1', 'Semifinal 2', 'semi', W(q[2]), W(q[3]))];
+    ko('third', '🥉 Disputa de 3º lugar', 'terceiro', L(sf[0]), L(sf[1]));
+    const fin = ko('final', '🏆 Grande Final', 'final', W(sf[0]), W(sf[1]));
+    return { games, tabs, gDone, champion: fin.done ? fin.w : null, cur: games.find(x => !x.done && x.a && x.b) || null };
+  }
+  const isG14 = ed => ed && ed.fmt === 'g14';
+  async function play14(watch, btn, phase) {
+    if (V40.guard && !V40.guard()) return;
+    let n = 0;
+    do {
+      const ed = V40.get(KEY, null); if (!isG14(ed)) return;
+      const S = solve14(ed); const cur = S.cur; if (!cur) break;
+      if (phase && cur.phase !== phase) break;
+      const live = liveTeams(), all = {}; (ed.teams || []).forEach(t => { all[t.pid] = live[t.pid] || t; });
+      const A = all[cur.a], B = all[cur.b];
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Escalando os times…'; }
+      const [la, lb] = await V40.futPrepare(cur.a, V40.teamCastDesc(A), cur.b, V40.teamCastDesc(B));
+      const sm = V40.futSim(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, !cur.draw, la, lb);
+      const ed2 = V40.get(KEY, null);
+      ed2.res[cur.key] = sm.w; ed2.log.push(cur.key);
+      ed2.score = ed2.score || {}; ed2.score[cur.key] = V40.futPack(sm);
+      ed2.lastSim = { key: cur.key, a: cur.a, b: cur.b, s: sm };
+      V40.futStore('mun|' + ed2.n + '|' + cur.key, sm, cur.a, cur.b);
+      const S2 = solve14(ed2);
+      if (S2.champion && !ed2.champion) {
+        ed2.champion = S2.champion; ed2.finishedAt = V40.today();
+        const h = V40.get('mundial-campeoes', []); const c = all[S2.champion] || {};
+        h.push({ n: ed2.n, pid: S2.champion, name: c.name, icon: c.icon, d: V40.today() }); V40.set('mundial-campeoes', h);
+        V40.confetti && V40.confetti(true); V40.sound && V40.sound('trophy');
+      }
+      V40.set(KEY, ed2);
+      n++;
+      if (!phase) { V40.renderLiga(); if (watch) V40.futWatch(sm, A, B); return; }
+    } while (n < 60);
+    V40.renderLiga();
+    if (n) V40.toast(`⚽ ${n} jogo(s) simulado(s)`);
+  }
+  const html0 = V40.mundialHtml, wire0 = V40.wireMundial;
+  V40.mundialHtml = function () {
+    const ed = V40.get(KEY, null);
+    if (ed && !isG14(ed)) return html0();
+    const rules = `<details class="v40-help"><summary>📜 Regulamento (lista Doomsday)</summary><ol style="margin:6px 0 0 18px;padding:0;font-size:0.8rem;">
+      <li>14 times: o campeão de cada competição (Liga, Copa do Infinito, Copa dos Campeões — pela temporada do melhor episódio — e cada copa extra) + o <b>Vingadores: Doomsday</b>, anfitrião.</li>
+      <li>Campeão repetido, campeão que não é filme/série (seleção, vilão, dupla) ou copa sem campeão: a vaga vai pro melhor da Liga que ainda não está.</li>
+      <li>2 grupos de 7, todos contra todos dentro do grupo (vitória 3, empate 1). Os 4 melhores de cada grupo vão pras quartas.</li>
+      <li>Quartas: 1º A × 4º B, 2º B × 3º A, 1º B × 4º A, 2º A × 3º B. Depois semifinais, 3º lugar e final — sem empate (prorrogação e pênaltis).</li></ol></details>`;
+    const live = liveTeams();
+    if (!ed) {
+      const P = pick14();
+      const rows = P.S.out.map(x => `<div class="v40-row"><span style="flex:1">${x.label}<br><small class="${x.team ? '' : 'v40-muted'}">${x.team ? `${x.team.icon || ''} <b>${V40.esc(x.team.name)}</b>${x.dup ? ' <i class="v40-muted">(já tem vaga — entra um convidado)</i>' : ''}` : (x.wait ? '⏳ ainda sem campeão' : '—')}</small>${x.note ? `<br><small class="v40-muted">${V40.esc(x.note)}</small>` : ''}</span></div>`).join('');
+      const guests = P.chosen.filter(c => /Convidado/.test(c.why));
+      const pend = P.S.out.filter(x => x.wait).length;
+      const can = P.S.ligaDone && P.chosen.length >= N14;
+      return `<div class="stat-card"><h4>🌀 Super Mundial — 14 times</h4><p class="v40-muted" style="margin:0 0 6px;">Pra saber qual é o melhor filme ou série da lista Doomsday.</p>${rules}</div>
+        <div class="stat-card"><h4>🎫 Vagas</h4>${rows}${guests.length ? `<div class="v40-row"><span style="flex:1">🎟️ Convidados (${guests.length})<br><small>${guests.map(c => `${c.t.icon || ''} ${V40.esc(c.t.name)}`).join(' · ')}</small></span></div>` : ''}
+        ${!P.S.ligaDone ? '<p class="v40-muted">⏳ A Liga do Multiverso precisa terminar (faltam jogos do Vingadores: Doomsday).</p>' : ''}
+        ${pend ? `<p class="v40-muted">${pend} competição(ões) ainda sem campeão — se começar agora, essas vagas vão pros convidados.</p>` : ''}
+        <button class="v40-primary" id="v40Mun14Start" style="margin-top:10px;width:100%;" ${can ? '' : 'disabled'}>🌀 Começar o Super Mundial (14 times)</button></div>`;
+    }
+    const all = {}; (ed.teams || []).forEach(t => { all[t.pid] = live[t.pid] || t; });
+    const nm = pid => pid && all[pid] ? `${all[pid].icon || ''} ${V40.esc(all[pid].name)}` : '<i class="v40-muted">a definir</i>';
+    const S = solve14(ed);
+    const tab = (g) => `<div class="v40-lib-group"><div class="v40-ko-rname">Grupo ${'AB'[g]}</div>${S.tabs[g].map((r, k) => `<div class="v40-lib-grow ${k < 4 ? 'q' : ''}"><span>${k + 1}</span><span class="n">${nm(r.pid)}</span><span title="saldo ${r.SG > 0 ? '+' : ''}${r.SG}">${r.J}</span><b>${r.P}</b></div>`).join('')}</div>`;
+    const champ = S.champion ? `<div class="stat-card v40-ko-champ" style="text-align:center;"><div class="v40-champ-crown">👑</div><div class="v40-muted">MELHOR FILME/SÉRIE DA LISTA DOOMSDAY · SUPER MUNDIAL ${ed.n}</div><div class="v40-big">${nm(S.champion)}</div></div>` : '';
+    const ls = ed.lastSim && ed.res[ed.lastSim.key] && all[ed.lastSim.a] && all[ed.lastSim.b] ? `<div class="v40-narr">📣 ${V40.esc(V40.futNarr(ed.lastSim.s, all[ed.lastSim.a], all[ed.lastSim.b]))}</div>${V40.futBoardHtml(ed.lastSim.s, all[ed.lastSim.a], all[ed.lastSim.b])}` : '';
+    const cur = S.cur;
+    const card = cur ? `<div class="stat-card"><h4>⚔️ ${cur.label}</h4><p style="text-align:center;font-weight:700;">${nm(cur.a)} <span class="v40-muted">×</span> ${nm(cur.b)}</p>
+        <div class="v40-fut-btns"><button class="v40-primary" id="v40Mun14Sim">▶️ Simular jogo</button><button id="v40Mun14SimQ">⚡ Direto pro resultado</button><button id="v40Mun14Phase" data-ph="${cur.phase}">⏩ Simular ${cur.phase === 'grupos' ? 'a fase de grupos' : 'a fase'} inteira</button></div>
+        ${ls ? `<details class="v40-help" style="margin-top:10px;"><summary>⚽ Último jogo</summary>${ls}</details>` : ''}</div>` : (ls ? `<div class="stat-card">${ls}</div>` : '');
+    const koRow = g => `<div class="v40-ko-m">${(ed.score || {})[g.key] ? `<small class="v40-fut-sc">${V40.futTxt(ed.score[g.key])} ${all[g.a] && all[g.b] ? V40.futReplayBtn('mun|' + ed.n + '|' + g.key, all[g.a], all[g.b], ed.score[g.key], ed.res[g.key]) : ''}</small>` : ''}<span class="${g.done && g.w === g.a ? 'win' : (g.done ? 'lose' : '')}">${nm(g.a)}</span><span class="${g.done && g.w === g.b ? 'win' : (g.done ? 'lose' : '')}">${nm(g.b)}</span></div>`;
+    const koG = S.games.filter(g => g.phase !== 'grupos');
+    const bracket = `<div class="stat-card"><h4>🗺 Mata-mata</h4><div class="v40-ko-bracket">${[['quartas', 'Quartas'], ['semi', 'Semifinais'], ['terceiro', '🥉 3º lugar'], ['final', 'Final']].map(([ph, t]) => `<div class="v40-ko-round"><div class="v40-ko-rname">${t}</div>${koG.filter(g => g.phase === ph).map(koRow).join('')}</div>`).join('')}</div></div>`;
+    const gGames = S.games.filter(g => g.phase === 'grupos' && g.done).slice(-8).reverse().map(g => `<div class="v40-row"><span style="flex:1">${nm(g.a)} <b>×</b> ${nm(g.b)}<br><small class="v40-muted">${(ed.score || {})[g.key] ? `<b>${V40.futTxt(ed.score[g.key])}</b> · ` : ''}${g.label}</small></span>${all[g.a] && all[g.b] ? V40.futReplayBtn('mun|' + ed.n + '|' + g.key, all[g.a], all[g.b], (ed.score || {})[g.key], ed.res[g.key]) : ''}</div>`).join('');
+    return `${champ}${card}<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-lib-groups">${tab(0)}${tab(1)}</div><p class="v40-muted" style="margin:6px 0 0;">Os 4 primeiros de cada grupo (em destaque) vão pras quartas. Colunas: jogos e pontos (empate em pontos: vitórias ▸ saldo ▸ gols).</p></div>
+      ${gGames ? `<div class="stat-card"><h4>🗒 Últimos jogos dos grupos</h4>${gGames}</div>` : ''}${bracket}
+      <div class="stat-card"><div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="v40MunUndo" ${ed.log.length ? '' : 'disabled'}>↺ Desfazer último</button>${S.champion ? '<button id="v40MunReset">🔄 Nova edição</button>' : ''}</div>${rules}</div>`;
+  };
+  V40.wireMundial = function (el) {
+    const ed = V40.get(KEY, null);
+    if (ed && !isG14(ed)) return wire0(el);
+    wire0(el);   // desfazer / nova edição continuam iguais
+    const st = el.querySelector('#v40Mun14Start');
+    if (st) st.addEventListener('click', () => {
+      if (V40.guard && !V40.guard()) return;
+      const P = pick14();
+      if (P.chosen.length < N14) return;
+      const pend = P.S.out.filter(x => x.wait).length;
+      if (pend && !confirm(`${pend} competição(ões) ainda sem campeão — essas vagas vão pros convidados. Começar assim mesmo?`)) return;
+      // ordem = posição na Liga; grupos em zigue-zague (1º A, 2º B, 3º B, 4º A, 5º A…)
+      const posOf = pid => { const k = P.S.table.findIndex(r => r.pid === pid); return k < 0 ? 999 : k; };
+      const order = P.chosen.map(c => c.t).sort((a, b) => posOf(a.pid) - posOf(b.pid));
+      const A = [], B = [];
+      order.forEach((t, k) => { const z = k % 4; (z === 0 || z === 3 ? A : B).push(t.pid); });
+      const teams = order.map(t => ({ pid: t.pid, name: t.name, icon: t.icon, ep: false }));
+      const n = (V40.get('mundial-campeoes', []) || []).length + 1;
+      V40.set(KEY, { fmt: 'g14', n, created: new Date().toISOString(), seeds: order.map(t => t.pid), groups: [A, B], teams, why: Object.fromEntries(P.chosen.map(c => [c.t.pid, c.why])), res: {}, log: [], score: {}, champion: null });
+      V40.renderLiga();
+    });
+    const s1 = el.querySelector('#v40Mun14Sim'); if (s1) s1.addEventListener('click', () => play14(true, s1));
+    const s2 = el.querySelector('#v40Mun14SimQ'); if (s2) s2.addEventListener('click', () => play14(false, s2));
+    const s3 = el.querySelector('#v40Mun14Phase'); if (s3) s3.addEventListener('click', () => play14(false, s3, s3.dataset.ph));
+  };
+  // a Artilharia também conta os jogos do Mundial de 14
+  V40.artSources.push(function () {
+    const ed = V40.get(KEY, null);
+    if (!isG14(ed)) return [];
+    const live = liveTeams(), all = {}; (ed.teams || []).forEach(t => { all[t.pid] = live[t.pid] || t; });
+    const g = solve14(ed).games.filter(x => x.done && x.a && x.b).map(x => ({ id: 'mun|' + ed.n + '|' + x.key, A: all[x.a], B: all[x.b], sc: (ed.score || {})[x.key], r: ed.res[x.key] }));
+    return [{ key: 'mun14', order: 5, title: `🌀 Super Mundial (14) · edição ${ed.n}`, started: true, games: g }];
+  });
 })();

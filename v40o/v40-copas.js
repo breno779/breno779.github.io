@@ -87,6 +87,7 @@
     return { id: 'surpresa-' + ym, title: `🎁 Copa Surpresa de ${['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][+ym.slice(5) - 1]}: ${nm}`, fmt: 'ko', max: 8, build: () => ligaTeams().filter(f).sort((a, b) => b.r - a.r).slice(0, 8), desc: 'Todo mês um tema diferente, sorteado. 8 times, mata-mata.' };
   }
   const allCups = () => CUPS.concat([surpriseCup()]);
+  V40.extraCupList = () => allCups().map(d => ({ id: d.id, title: d.title }));
 
   // ---------- chave: 110 os melhores só se cruzam na semifinal · 78 repescagem ----------
   function seedOrder(n) { let o = [1]; while (o.length < n) { const m = o.length * 2 + 1; o = [].concat(...o.map(x => [x, m - x])); } return o; }
