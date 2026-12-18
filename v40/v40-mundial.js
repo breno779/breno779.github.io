@@ -90,7 +90,7 @@
   V40.artSources.push(function () {
     const ed = V40.get(KEY, null);
     let g = [];
-    if (ed && ed.fmt === 'g14') return [];
+    if (ed && (ed.fmt === 'g14' || ed.fmt === 'g32')) return [];
     if (ed) { try { const S = solve(ed); const all = {}; (ed.teams || []).forEach(t => { all[t.pid] = t; }); g = S.games.filter(x => x.done && x.a && x.b).map(x => ({ id: 'mun|' + ed.n + '|' + x.key, A: all[x.a], B: all[x.b], sc: (ed.score || {})[x.key], r: ed.res[x.key] })); } catch (e) {} }
     return [{ key: 'mun', order: 5, title: `🌀 Super Mundial${ed ? ` · edição ${ed.n}` : ''}`, started: !!ed, games: g }];
   });

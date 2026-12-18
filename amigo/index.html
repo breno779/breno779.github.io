@@ -69,7 +69,7 @@ window.V40_APK_VERSION = '40.6';
       var d = new Date();
       var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
       localStorage.setItem('amigo-start', iso);
-      ["ucm-expand-phases-v1", "ucm-fix-2109", "ucm-fix-completedat-v1", "ucm-fix-doomsday-rename-v1", "ucm-fix-doomsday-undo-v1", "ucm-fix-epdone-v2", "ucm-fix-extras-v1", "ucm-fix-full-v5", "ucm-fix-guardioes-trio2-v1", "ucm-fix-k53-text-v1", "ucm-fix-order-v1", "ucm-fix-pace-v3", "ucm-fix-qf2015-order-v1", "ucm-fix-seuamigao-punho-v1", "ucm-fix-slowgta-v1", "ucm-fix-trio1-phases-v1", "ucm-gotg-removed-v1", "ucm-groot-1218", "ucm-pause-1031-v1", "ucm-pause-dec-v1", "ucm-rate3-v1", "ucm-reorg-1129-v2", "ucm-skip-aa-t2e19-v1", "ucm-trio1-rate-pos43-v1"].forEach(function (f) { localStorage.setItem(f, '1'); });
+      ["ucm-expand-phases-v1", "ucm-fix-2109", "ucm-fix-completedat-v1", "ucm-fix-doomsday-rename-v1", "ucm-fix-doomsday-undo-v1", "ucm-fix-epdone-v2", "ucm-fix-extras-v1", "ucm-fix-full-v5", "ucm-fix-guardioes-trio2-v1", "ucm-fix-k53-text-v1", "ucm-fix-order-v1", "ucm-fix-pace-v3", "ucm-fix-qf2015-order-v1", "ucm-fix-seuamigao-punho-v1", "ucm-fix-slowgta-v1", "ucm-fix-trio1-phases-v1", "ucm-gotg-removed-v1", "ucm-groot-1218", "ucm-k54-back-1218", "ucm-pause-1031-v1", "ucm-pause-dec-v1", "ucm-rate3-v1", "ucm-reorg-1129-v2", "ucm-skip-aa-t2e19-v1", "ucm-trio1-rate-pos43-v1"].forEach(function (f) { localStorage.setItem(f, '1'); });
       localStorage.setItem('ucm-last-auto-backup', new Date().toISOString());
       window.__amigoFirstRun = true;
     }
@@ -927,7 +927,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="../v40o/v40.css?b=202612181240">
+<link rel="stylesheet" href="../v40o/v40.css?b=202612181314">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -1241,7 +1241,7 @@ function applySkippedEps() {
   });
   return changed;
 }
-const REMOVED_KEYS = ['k168', 'k171', 'k170', 'k173', 'k54']; // + Homem-Aranha (2017, animado) T1–T3 (k54), tirado a pedido em 19/11/2026 (semana do GTA VI); // Hulk e os Agentes de S.M.A.S.H.; Vingadores Unidos T5 e Guardiões da Galáxia animado (T1–T2 = k173, T3 = k170) — tirados a pedido em 02/11/2026
+const REMOVED_KEYS = ['k168', 'k171', 'k170', 'k173']; // (Homem-Aranha 2017, k54, tirado em 19/11/2026, VOLTOU em 18/12/2026 — agora depois de De Volta ao Lar); // Hulk e os Agentes de S.M.A.S.H.; Vingadores Unidos T5 e Guardiões da Galáxia animado (T1–T2 = k173, T3 = k170) — tirados a pedido em 02/11/2026
 
 function seasonEpLabel(flatIdx, seasonSizes, firstSeason) {
   let s = 0, remaining = flatIdx;
@@ -2017,6 +2017,33 @@ function enforceTrioAnchor() {
   const onPause = items.some(i => !i.done && !FIXED_DATES[i.key] && ((i.watchStart && !Array.isArray(i.epDates) && isPauseDay(new Date(i.watchStart + 'T12:00:00'))) || (Array.isArray(i.epDates) && i.epDates.some((d, e) => !(i.epDone || [])[e] && !isSkippedEp(i.key, e) && d >= REST_FROM && isPauseDay(new Date(d + 'T12:00:00'))))));
   if (!reorg || onPause) {
     try { if (!localStorage.getItem(STORAGE_KEY + '-snap-before-reorg-1129')) localStorage.setItem(STORAGE_KEY + '-snap-before-reorg-1129', JSON.stringify({ at: new Date().toISOString(), items, trash })); } catch(e) {}
+  }
+  // 18/12/2026: Homem-Aranha (2017, animado) volta pra lista — logo depois de De Volta ao Lar (k90),
+  // série inteira num item só (T1–T3, 58 eps). Entra 1x e recalcula o cronograma a partir do próximo.
+  let k54Done = false;
+  try { k54Done = localStorage.getItem('ucm-k54-back-1218') === '1'; } catch(e) {}
+  if (!k54Done) {
+    try { localStorage.setItem('ucm-k54-back-1218', '1'); } catch(e) {}
+    const k90 = items.find(i => i.key === 'k90');
+    const def = DEFAULT_ITEMS.find(d => d.key === 'k54');
+    trash = trash.filter(i => i.key !== 'k54');
+    let s54 = items.find(i => i.key === 'k54');
+    if (k90 && def) {
+      const after = items.filter(i => i.phase === k90.phase && (i.order ?? 0) > (k90.order ?? 0)).map(i => i.order ?? 0);
+      const nxt = after.length ? Math.min(...after) : (k90.order ?? 0) + 1;
+      if (!s54) { s54 = { id: items.concat(trash).reduce((m, i) => Math.max(m, i.id || 0), 0) + 1, key: 'k54', done: false, watchKind: 'anim' }; items.push(s54); }
+      s54.phase = k90.phase; s54.text = def.text; s54.order = ((k90.order ?? 0) + nxt) / 2;
+      delete s54.epDates;
+      if (!s54.done) {
+        const pend = sortItems(items.filter(i => !i.done && !FIXED_DATES[i.key]));
+        if (pend.length) {
+          const t = fmtDateISO(new Date());
+          const st = pend[0].watchStart && pend[0].watchStart > t ? pend[0].watchStart : t;
+          recomputeSchedule(pend[0].id, st);
+        }
+      }
+      return true;
+    }
   }
   // 17/12/2026: I Am Groot T1 e T2 viram 1 dia cada (ONE_DAY_KEYS) — recalcula 1x a partir do próximo
   let groot1217 = false;
@@ -4382,7 +4409,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.8.91';
+const APP_VERSION = 'v40.8.92';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -5384,31 +5411,32 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="../v40o/v40-catalog.js?b=202612181240"></script>
-<script src="../v40o/v40-core.js?b=202612181240"></script>
-<script src="../v40o/v40-futcast.js?b=202612181240"></script>
-<script src="../v40o/v40-futebol.js?b=202612181240"></script>
-<script src="../v40o/v40-fut2.js?b=202612181240"></script>
-<script src="../v40o/v40-liga.js?b=202612181240"></script>
-<script src="../v40o/v40-stats.js?b=202612181240"></script>
-<script src="../v40o/v40-fun.js?b=202612181240"></script>
-<script src="../v40o/v40-data.js?b=202612181240"></script>
-<script src="../v40o/v40-content.js?b=202612181240"></script>
-<script src="../v40o/v40-sync.js?b=202612181240"></script>
-<script src="../v40o/v40-pedidos.js?b=202612181240"></script>
-<script src="../v40o/v40-eps.js?b=202612181240"></script>
-<script src="../v40o/v40-mundial.js?b=202612181240"></script>
-<script src="../v40o/v40-artilharia.js?b=202612181240"></script>
-<script src="../v40o/v40-numeros.js?b=202612181240"></script>
-<script src="../v40o/v40-copas.js?b=202612181240"></script>
-<script src="../v40o/v40-diversao.js?b=202612181240"></script>
-<script src="../v40o/v40-cron.js?b=202612181240"></script>
-<script src="../v40o/v40-lista.js?b=202612181240"></script>
-<script src="../v40o/v40-telas.js?b=202612181240"></script>
-<script src="../v40o/v40-guard.js?b=202612181240"></script>
-<script src="../v40o/v40-extra.js?b=202612181240"></script>
-<script src="../v40o/v40-system.js?b=202612181240"></script>
-<script src="../v40o/v40-faxina.js?b=202612181240"></script>
-<script src="../v40o/v40-ponte.js?b=202612181240"></script>
+<script src="../v40o/v40-catalog.js?b=202612181314"></script>
+<script src="../v40o/v40-core.js?b=202612181314"></script>
+<script src="../v40o/v40-futcast.js?b=202612181314"></script>
+<script src="../v40o/v40-futebol.js?b=202612181314"></script>
+<script src="../v40o/v40-fut2.js?b=202612181314"></script>
+<script src="../v40o/v40-liga.js?b=202612181314"></script>
+<script src="../v40o/v40-stats.js?b=202612181314"></script>
+<script src="../v40o/v40-fun.js?b=202612181314"></script>
+<script src="../v40o/v40-data.js?b=202612181314"></script>
+<script src="../v40o/v40-content.js?b=202612181314"></script>
+<script src="../v40o/v40-sync.js?b=202612181314"></script>
+<script src="../v40o/v40-pedidos.js?b=202612181314"></script>
+<script src="../v40o/v40-eps.js?b=202612181314"></script>
+<script src="../v40o/v40-mundial.js?b=202612181314"></script>
+<script src="../v40o/v40-fimlista.js?b=202612181314"></script>
+<script src="../v40o/v40-artilharia.js?b=202612181314"></script>
+<script src="../v40o/v40-numeros.js?b=202612181314"></script>
+<script src="../v40o/v40-copas.js?b=202612181314"></script>
+<script src="../v40o/v40-diversao.js?b=202612181314"></script>
+<script src="../v40o/v40-cron.js?b=202612181314"></script>
+<script src="../v40o/v40-lista.js?b=202612181314"></script>
+<script src="../v40o/v40-telas.js?b=202612181314"></script>
+<script src="../v40o/v40-guard.js?b=202612181314"></script>
+<script src="../v40o/v40-extra.js?b=202612181314"></script>
+<script src="../v40o/v40-system.js?b=202612181314"></script>
+<script src="../v40o/v40-faxina.js?b=202612181314"></script>
+<script src="../v40o/v40-ponte.js?b=202612181314"></script>
 </body>
 </html>

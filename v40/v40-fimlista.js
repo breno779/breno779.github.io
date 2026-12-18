@@ -1,0 +1,383 @@
+/* =====================================================================
+ * UCM Watchlist — v40 — 🏁 fim da lista da Guerras Secretas (18/12/2026, pedido)
+ *
+ * Quando a Liga do Multiverso acaba, cada posição tem um rumo:
+ *   · 1º ao 64º            → ♾️ Copa do Infinito (a "Libertadores"; fica em v40-liga.js, agora com 64)
+ *   · 65º até o 13º de baixo → 🌐 Copa Nexus (a "Sul-Americana": 16-grupos de 4 → mata-mata de 32)
+ *   · os 12 últimos         → 💀 Liga dos Piores (turno e returno; os 4 últimos são os piores da lista)
+ *   · 🔁 Recopa: campeão da Copa do Infinito × campeão da Copa Nexus (o vencedor é o cabeça nº 1 do Mundial)
+ *   · 🌀 Super Mundial com 32 campeões (campeão repetido → vice daquela competição → melhor da Liga),
+ *     8 grupos de 4 → oitavas → quartas → semis → 3º lugar → final.
+ * Só na lista principal (Guerras Secretas). A lista Doomsday continua como está.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const V40 = window.V40;
+  if (!V40 || !V40.ligaMainList) return;
+  const esc = s => V40.esc(s);
+  const PIORES_N = 12;
+  const GN = 'ABCDEFGHIJKLMNOP';
+  const PAIRS4 = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]];
+  try { const st = document.createElement('style'); st.textContent = '.v40-l4row.v40-q{box-shadow:inset 3px 0 0 #3ecf8e}.v40-l4row.v40-z{box-shadow:inset 3px 0 0 #e5484d;opacity:.9}'; document.head.appendChild(st); } catch (e) {}
+
+  // ---------- times ----------
+  const liveBy = () => { const by = {}; try { V40.ligaTeams().forEach(t => { by[t.pid] = t; }); } catch (e) {} return by; };
+  const teamOf = (ed, pid) => { const live = liveBy(); return live[pid] || (ed.teams || []).find(t => t.pid === pid) || { pid, name: '(saiu)', icon: '❔' }; };
+  const snap = (pids, by) => pids.map(p => { const t = by[p] || {}; return { pid: p, name: t.name || p, icon: t.icon || '🎬' }; });
+  const nm = (ed, pid) => { if (pid === undefined) return '<i class="v40-muted">a definir</i>'; if (!pid) return '<i class="v40-muted">—</i>'; const t = teamOf(ed, pid); return `${t.icon || ''} ${V40.teamLink ? V40.teamLink(t) : esc(t.name)}`; };
+
+  // ---------- motor: grupos de 4 + mata-mata · turno e returno · jogo único ----------
+  function seedOrderN(size) { let o = [1]; while (o.length < size) { const n = o.length * 2 + 1; o = o.reduce((a, s) => a.concat([s, n - s]), []); } return o; }
+  function koName(size) { return size === 2 ? 'Final' : size === 4 ? 'Semifinal' : size === 8 ? 'Quartas de final' : size === 16 ? 'Oitavas de final' : size === 32 ? '16-avos de final' : 'Fase de ' + size; }
+  function rowsTable(ed, pids, games) {
+    const R = {}; pids.forEach(p => { R[p] = { pid: p, J: 0, V: 0, E: 0, D: 0, GP: 0, GC: 0, P: 0 }; });
+    games.forEach(g => {
+      const r = ed.res[g.key]; if (!r || !R[g.a] || !R[g.b]) return;
+      const gg = V40.futGoals((ed.score || {})[g.key], r), A = R[g.a], B = R[g.b];
+      A.J++; B.J++; A.GP += gg[0]; A.GC += gg[1]; B.GP += gg[1]; B.GC += gg[0];
+      if (r === 'd') { A.E++; B.E++; A.P++; B.P++; } else if (r === 'a') { A.V++; B.D++; A.P += 3; } else { B.V++; A.D++; B.P += 3; }
+    });
+    return Object.values(R).map(x => Object.assign(x, { SG: x.GP - x.GC })).sort((p, q) => (q.P - p.P) || (q.V - p.V) || (q.SG - p.SG) || (q.GP - p.GP) || (ed.seeds.indexOf(p.pid) - ed.seeds.indexOf(q.pid)));
+  }
+  function solve(ed) {
+    const res = ed.res || {}, out = { games: [], groups: null, table: null, champion: null, vice: null, third: null };
+    const koFrom = (ranked, size) => {
+      let slots = seedOrderN(size).map(s => ranked[s - 1]);
+      let round = []; for (let i = 0; i < slots.length; i += 2) round.push([slots[i], slots[i + 1]]);
+      let sz = size, r = 0, semis = null;
+      while (round.length) {
+        const winners = [];
+        if (round.length === 2) semis = [];
+        round.forEach(([a, b], i) => {
+          const key = 'k' + r + '_' + i;
+          const g = { key, a, b, label: koName(sz) + (round.length > 1 ? ` · jogo ${i + 1}` : ''), phase: 'k' + sz, draw: false, done: false, w: undefined };
+          if (a && b && res[key]) { g.done = true; g.w = res[key] === 'a' ? a : b; }
+          out.games.push(g); if (semis) semis.push(g);
+          winners.push(g.done ? g.w : undefined);
+        });
+        if (round.length === 1) {
+          const f = out.games[out.games.length - 1];
+          if (semis && semis.length === 3) semis = semis.slice(0, 2);
+          if (semis && semis.length === 2) {
+            const L = x => (x.done ? (x.w === x.a ? x.b : x.a) : undefined);
+            const t3 = { key: 'third', a: L(semis[0]), b: L(semis[1]), label: '🥉 Disputa de 3º lugar', phase: 'third', draw: false, done: false, w: undefined };
+            if (t3.a && t3.b && res.third) { t3.done = true; t3.w = res.third === 'a' ? t3.a : t3.b; }
+            out.games.splice(out.games.length - 1, 0, t3);
+            out.third = t3.done ? t3.w : null;
+          }
+          if (f.done) { out.champion = f.w; out.vice = f.w === f.a ? f.b : f.a; }
+          break;
+        }
+        const nx = []; for (let i = 0; i < winners.length; i += 2) nx.push([winners[i], winners[i + 1]]);
+        round = nx; sz /= 2; r++;
+      }
+    };
+    if (ed.fmt === 'gk' || ed.fmt === 'g32') {
+      const G = ed.G, s = ed.seeds;
+      const groups = Array.from({ length: G }, (_, g) => [s[g], s[2 * G - 1 - g], s[2 * G + g], s[4 * G - 1 - g]].filter(Boolean));
+      const gg = [];
+      groups.forEach((m, g) => PAIRS4.forEach(([x, y], k) => { if (m[x] && m[y]) gg.push({ key: 'g' + g + '_' + k, a: m[x], b: m[y], g, label: `Grupo ${GN[g]} · rodada ${Math.floor(k / 2) + 1}`, phase: 'grupos', draw: true, ord: Math.floor(k / 2) * 100 + g * 2 + (k % 2) }); }));
+      gg.sort((p, q) => p.ord - q.ord);
+      gg.forEach(x => { x.done = !!res[x.key]; x.w = x.done ? (res[x.key] === 'a' ? x.a : res[x.key] === 'b' ? x.b : null) : undefined; });
+      out.games.push(...gg);
+      out.groups = groups.map((m, g) => ({ g, members: m, table: rowsTable(ed, m, gg.filter(x => x.g === g)) }));
+      const gDone = gg.every(x => x.done);
+      let ranked = [];
+      if (gDone) {
+        const byPerf = (p, q) => (q.P - p.P) || (q.V - p.V) || (q.SG - p.SG) || (q.GP - p.GP) || (ed.seeds.indexOf(p.pid) - ed.seeds.indexOf(q.pid));
+        const w = out.groups.map(x => x.table[0] && x.table[0].pid);
+        // 2º colocados: todos, ou só os melhores se não couberem todos no mata-mata
+        const r2rows = out.groups.map(x => x.table[1]).filter(Boolean);
+        const r2 = (G * 2 <= ed.ko ? r2rows : r2rows.slice().sort(byPerf).slice(0, Math.max(0, ed.ko - G))).map(x => x.pid);
+        const thirds = out.groups.map(x => x.table[2]).filter(Boolean).sort(byPerf);
+        const nT = Math.max(0, ed.ko - G - r2.length);
+        ranked = w.concat(r2, thirds.slice(0, nT).map(x => x.pid));
+        out.bestThirds = thirds.slice(0, nT).map(x => x.pid);
+        out.bestSeconds = G * 2 > ed.ko ? r2 : null;
+      } else ranked = Array(ed.ko).fill(undefined);
+      koFrom(ranked, ed.ko);
+    } else if (ed.fmt === 'rr2') {
+      const n = ed.seeds.length, arr = ed.seeds.slice(); if (n % 2) arr.push(null);
+      const m = arr.length, rounds = [];
+      const a2 = arr.slice();
+      for (let r = 0; r < m - 1; r++) { const pr = []; for (let i = 0; i < m / 2; i++) { const a = a2[i], b = a2[m - 1 - i]; if (a && b) pr.push(r % 2 ? [b, a] : [a, b]); } rounds.push(pr); a2.splice(1, 0, a2.pop()); }
+      const all = [];
+      [0, 1].forEach(leg => rounds.forEach((pr, r) => pr.forEach(([a, b], i) => { const A = leg ? b : a, B = leg ? a : b; all.push({ key: `r${leg}_${r}_${i}`, a: A, b: B, label: `${leg ? 'Returno' : 'Turno'} · rodada ${r + 1 + leg * (m - 1)}`, phase: leg ? 'returno' : 'turno', draw: true }); })));
+      all.forEach(x => { x.done = !!res[x.key]; x.w = x.done ? (res[x.key] === 'a' ? x.a : res[x.key] === 'b' ? x.b : null) : undefined; });
+      out.games = all;
+      out.table = rowsTable(ed, ed.seeds, all);
+      if (all.every(x => x.done)) { out.champion = out.table[0].pid; out.vice = out.table[1] && out.table[1].pid; }
+    } else if (ed.fmt === 'one') {
+      const g = { key: 'f', a: ed.seeds[0], b: ed.seeds[1], label: '🔁 Jogo único', phase: 'final', draw: false, done: !!res.f };
+      g.w = g.done ? (res.f === 'a' ? g.a : g.b) : undefined;
+      out.games = [g];
+      if (g.done) { out.champion = g.w; out.vice = g.w === g.a ? g.b : g.a; }
+    }
+    out.cur = out.games.find(x => !x.done && x.a && x.b) || null;
+    return out;
+  }
+
+  // ---------- simulação ----------
+  async function simGame(ed, g) {
+    const A = teamOf(ed, g.a), B = teamOf(ed, g.b);
+    let la = [], lb = [];
+    try { [la, lb] = await Promise.race([V40.futPrepare(g.a, V40.teamCastDesc(A), g.b, V40.teamCastDesc(B)), new Promise(r => setTimeout(() => r([[], []]), 6000))]) || [[], []]; } catch (e) {}
+    return V40.futSim(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, !g.draw, la, lb);
+  }
+  function record(def, key, sm, pickSide) {
+    const ed = V40.get(def.key, null); if (!ed) return;
+    ed.score = ed.score || {};
+    if (sm) { ed.res[key] = sm.w; ed.score[key] = V40.futPack(sm); const g = solve(ed).games.find(x => x.key === key); if (g) V40.futStore(def.pre + '|' + ed.n + '|' + key, sm, g.a, g.b); }
+    else { ed.res[key] = pickSide; delete ed.score[key]; }
+    ed.log = (ed.log || []).concat([key]);
+    const S = solve(ed);
+    if (S.champion && !ed.champion) { ed.champion = S.champion; ed.vice = S.vice; ed.finishedAt = V40.today(); try { def.onChampion && def.onChampion(ed, S); } catch (e) {} }
+    if (!V40.set(def.key, ed)) V40.toast('⚠️ Não deu pra salvar o resultado');
+  }
+  async function play(def, mode, btn) {
+    if (V40.guard && !V40.guard()) return;
+    let n = 0; const ph0 = (() => { const ed = V40.get(def.key, null); const S = ed && solve(ed); return S && S.cur ? S.cur.phase : null; })();
+    try {
+      while (true) {
+        const ed = V40.get(def.key, null); if (!ed) break;
+        const S = solve(ed); const g = S.cur; if (!g) break;
+        if (mode === 'phase' && g.phase !== ph0) break;
+        if (btn) { btn.disabled = true; btn.textContent = n ? `⏳ ${n} jogo(s)…` : '⏳ Escalando os times…'; }
+        const sm = await simGame(ed, g);
+        record(def, g.key, sm);
+        n++;
+        if (mode === 'one') { const A = teamOf(ed, g.a), B = teamOf(ed, g.b); if (btn && btn.dataset.watch) V40.futWatch(sm, A, B); break; }
+        if (n > 400) break;
+      }
+    } catch (e) { console.error(e); V40.toast('⚠️ Não deu pra simular: ' + (e && e.message || e)); }
+    V40.renderLiga();
+  }
+
+  // ---------- telas ----------
+  const tableHtml = (ed, rows, opts) => `<div class="v40-l4table">${rows.map((r, k) => `<div class="v40-l4row ${opts && opts.mark ? opts.mark(k, r) : ''}"><span class="lpos">${k + 1}º</span><span class="lname">${nm(ed, r.pid)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div>`;
+  function compHtml(def) {
+    const ed = V40.get(def.key, null);
+    const head = `<h4>${def.title}${ed ? ` <small class="v40-muted">· edição ${ed.n}</small>` : ''}</h4><details class="v40-help"><summary>📜 Regulamento</summary><ol style="margin:6px 0 0 18px;padding:0;font-size:0.8rem;">${def.rules.map(r => `<li>${r}</li>`).join('')}</ol></details>`;
+    if (!ed) {
+      const pv = def.preview();
+      return `<div class="stat-card">${head}${pv.html}
+        <button class="v40-primary" id="v40FimStart" style="margin-top:10px;width:100%;" ${pv.ok ? '' : 'disabled'}>${pv.ok ? `▶️ Começar ${def.short}` : (pv.lock || '🔒 Ainda não')}</button></div>`;
+    }
+    const S = solve(ed);
+    const cur = S.cur;
+    let h = `<div class="stat-card">${head}`;
+    if (S.champion) h += `<div class="v40-daydone">🏆 <b>Campeão: ${nm(ed, S.champion)}</b>${S.vice ? `<br><span class="v40-muted">vice: ${nm(ed, S.vice)}${S.third ? ` · 3º: ${nm(ed, S.third)}` : ''}</span>` : ''}</div>`;
+    if (def.extraTop) h += def.extraTop(ed, S);
+    if (cur) {
+      const done = S.games.filter(x => x.done).length;
+      h += `<p class="v40-muted" style="margin:4px 0;">${done} de ${S.games.filter(x => x.a !== null).length} jogos · próximo: <b>${esc(cur.label)}</b></p>
+        <div class="v40-l4-match"><div class="v40-l4-team">${nm(ed, cur.a)}</div><span class="v40-l4-draw">×</span><div class="v40-l4-team">${nm(ed, cur.b)}</div></div>
+        <p class="v40-muted" style="font-size:.78rem;">${cur.draw ? 'Pode empatar.' : 'Mata-mata: empate vai pra prorrogação e pênaltis.'}</p>
+        <div class="v40-fut-btns"><button class="v40-primary" id="v40FimOne" data-watch="1">▶️ Simular jogo</button><button id="v40FimQ">⚡ Direto pro resultado</button><button id="v40FimPhase">⏩ Simular a fase</button><button id="v40FimAll">⏭ Simular tudo</button></div>`;
+    }
+    h += `</div>`;
+    if (S.groups) h += `<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-lib-groups">${S.groups.map(gr => `<div class="v40-lib-group"><div class="v40-ko-rname">Grupo ${GN[gr.g]}</div>${tableHtml(ed, gr.table, { mark: (k, r) => ((k === 0) || (k === 1 && (!S.bestSeconds || S.bestSeconds.includes(r.pid))) || (S.bestThirds || []).includes(r.pid)) ? 'v40-q' : '' })}</div>`).join('')}</div>${ed.ko > 2 * ed.G ? `<p class="v40-muted">Passam os 2 primeiros de cada grupo + os ${ed.ko - 2 * ed.G} melhores 3º colocados.</p>` : ed.ko < 2 * ed.G ? `<p class="v40-muted">Passam os 1º de cada grupo + os ${ed.ko - ed.G} melhores 2º colocados.</p>` : ''}</div>`;
+    if (S.table) h += `<div class="stat-card"><h4>📋 Classificação</h4>${def.tableNote || ''}${tableHtml(ed, S.table, { mark: def.mark })}</div>`;
+    const ko = S.games.filter(x => x.phase !== 'grupos' && x.phase !== 'turno' && x.phase !== 'returno');
+    if (ko.length && ed.fmt !== 'one') {
+      const phases = [...new Set(ko.map(x => x.phase))];
+      h += `<div class="stat-card"><h4>⚔️ Mata-mata</h4><div class="v40-ko-bracket">${phases.map(ph => { const gs = ko.filter(x => x.phase === ph); return `<div class="v40-ko-round"><div class="v40-ko-rname">${ph === 'third' ? '🥉 3º lugar' : koName(+ph.slice(1))}</div>${gs.map(m => `<div class="v40-ko-m">${(ed.score || {})[m.key] ? `<small class="v40-fut-sc">${V40.futTxt(ed.score[m.key])}</small>` : ''}<span class="${m.done && m.w === m.a ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.a)}</span><span class="${m.done && m.w === m.b ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.b)}</span></div>`).join('')}</div>`; }).join('')}</div></div>`;
+    }
+    const played = (ed.log || []).slice().reverse().slice(0, 12).map(k => S.games.find(x => x.key === k)).filter(x => x && x.done && x.a && x.b);
+    if (played.length) h += `<div class="stat-card v40-recap-list"><h4>🗒️ Últimos resultados</h4>${played.map(m => { const A = teamOf(ed, m.a), B = teamOf(ed, m.b), sc = (ed.score || {})[m.key]; return `<div class="v40-row"><span style="flex:1">${nm(ed, m.a)} <b>×</b> ${nm(ed, m.b)}<br><small class="v40-muted">${sc ? `<b>${V40.futTxt(sc)}</b> · ` : ''}${m.w ? 'venceu ' + esc(teamOf(ed, m.w).name) : 'empate'} · ${esc(m.label)}</small></span>${V40.futReplayBtn(def.pre + '|' + ed.n + '|' + m.key, A, B, sc, ed.res[m.key])}</div>`; }).join('')}</div>`;
+    h += `<div class="stat-card"><button id="v40FimUndo" ${(ed.log || []).length ? '' : 'disabled'}>↺ Desfazer último</button> <button id="v40FimReset">🗑 Recomeçar</button></div>`;
+    return h;
+  }
+  function wireComp(def, el) {
+    const st = el.querySelector('#v40FimStart');
+    if (st) st.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pv = def.preview(); if (!pv.ok) return; if (pv.confirm && !confirm(pv.confirm)) return; def.start(pv); V40.renderLiga(); });
+    const b1 = el.querySelector('#v40FimOne'); if (b1) b1.addEventListener('click', () => play(def, 'one', b1));
+    const bq = el.querySelector('#v40FimQ'); if (bq) bq.addEventListener('click', () => play(def, 'one', bq));
+    const bp = el.querySelector('#v40FimPhase'); if (bp) bp.addEventListener('click', () => play(def, 'phase', bp));
+    const ba = el.querySelector('#v40FimAll'); if (ba) ba.addEventListener('click', () => play(def, 'all', ba));
+    const bu = el.querySelector('#v40FimUndo');
+    if (bu) bu.addEventListener('click', () => {
+      const ed = V40.get(def.key, null); if (!ed || !(ed.log || []).length) return;
+      const k = ed.log.pop(); delete ed.res[k]; if (ed.score) delete ed.score[k];
+      V40.futForget && V40.futForget(def.pre + '|' + ed.n + '|' + k);
+      if (ed.champion) { try { def.onUnchampion && def.onUnchampion(ed); } catch (e) {} ed.champion = null; ed.vice = null; }
+      V40.set(def.key, ed); V40.renderLiga();
+    });
+    const br = el.querySelector('#v40FimReset');
+    if (br) br.addEventListener('click', () => {
+      const ed = V40.get(def.key, null);
+      if (ed && (ed.log || []).length && !confirm(`Recomeçar ${def.short} do zero? Os jogos dela se perdem.`)) return;
+      if (ed && ed.champion) { try { def.onUnchampion && def.onUnchampion(ed); } catch (e) {} }
+      V40.set(def.key, null); V40.renderLiga();
+    });
+  }
+
+  // ---------- quem vai pra onde (tabela final da Liga) ----------
+  function finalTable() {
+    const teams = V40.ligaTeams(); const prog = V40.ligaProgress(teams); const table = V40.ligaStandings(teams);
+    const by = {}; teams.forEach(t => { by[t.pid] = t; });
+    return { teams, prog, table, by, done: prog.total > 0 && prog.played >= prog.total };
+  }
+  V40.fimRumos = function (n) {
+    const inf = Math.min(V40.libSlots(n), n);
+    let pio = n - inf >= PIORES_N ? PIORES_N : Math.max(0, n - inf);
+    let nexus = Math.max(0, n - inf - pio);
+    // a Copa Nexus precisa de grupos de 4: quem sobrar (1 a 3 times) vai pra Liga dos Piores — ninguém fica sem rumo
+    if (nexus % 4) { pio += nexus % 4; nexus -= nexus % 4; }
+    return { inf, nexus, piores: pio };
+  };
+  const lockMsg = () => { const f = V40.finals && V40.finals(); return f && V40.today() < f.inf1 ? `🔒 Abre em ${V40.fmtBR(f.inf1, true)}` : null; };
+  const champHist = (id, ed, S) => { const h = V40.get('fim-campeoes', []); h.push({ id, n: ed.n, pid: S.champion, vice: S.vice || null, name: (teamOf(ed, S.champion) || {}).name, at: new Date().toISOString() }); V40.set('fim-campeoes', h); };
+  const unChamp = (id, ed) => V40.set('fim-campeoes', V40.get('fim-campeoes', []).filter(c => !(c.id === id && c.n === ed.n)));
+  const nextN = id => V40.get('fim-campeoes', []).filter(c => c.id === id).length + 1;
+
+  // 🌐 Copa Nexus
+  const NEXUS = {
+    key: 'fim-nexus', pre: 'nx', short: 'a Copa Nexus', title: '🌐 Copa Nexus',
+    rules: ['Vai do 65º colocado da Liga do Multiverso até o 13º de baixo (os 12 últimos vão pra 💀 Liga dos Piores). Com 124 times na Liga, são 48.', 'Fase de grupos: grupos de 4 (um time de cada pote), todos contra todos, pode empatar.', 'Mata-mata de 32: os 2 primeiros de cada grupo + os melhores 3º colocados. Jogo único, empate vai pra prorrogação e pênaltis. Tem disputa de 3º lugar.', 'O campeão vai pro 🌀 Super Mundial e joga a 🔁 Recopa contra o campeão da Copa do Infinito.'],
+    preview() {
+      const F = finalTable(); const R = V40.fimRumos(F.table.length);
+      const list = F.table.slice(R.inf, R.inf + R.nexus);
+      const lock = lockMsg();
+      return { ok: list.length >= 8 && !lock, lock: lock || (list.length < 8 ? '🔒 Precisa de pelo menos 8 times nessa faixa' : null), list, F,
+        confirm: F.done ? null : `Ainda faltam ${F.prog.total - F.prog.played} jogos da Liga. Começar a Copa Nexus com a tabela de agora?`,
+        html: `<p class="v40-muted">Classificados agora: do <b>${R.inf + 1}º</b> ao <b>${R.inf + R.nexus}º</b> da Liga (${list.length} times).</p>${list.slice(0, 60).map((t, k) => `<div class="v40-row"><span style="width:3em">${R.inf + k + 1}º</span><span style="flex:1">${t.icon} ${esc(t.name)}</span><b>${t.P}</b></div>`).join('')}` };
+    },
+    start(pv) {
+      const seeds = pv.list.map(t => t.pid); const n = seeds.length;
+      const G = Math.max(2, Math.floor(n / 4)); const ko = n >= 40 ? 32 : n >= 20 ? 16 : 8;
+      V40.set(this.key, { n: nextN('nexus'), created: new Date().toISOString(), fmt: 'gk', G, ko, seeds: seeds.slice(0, G * 4), teams: snap(seeds, pv.F.by), res: {}, log: [], score: {} });
+    },
+    onChampion(ed, S) { champHist('nexus', ed, S); V40.toast(`🌐 ${teamOf(ed, S.champion).name} é campeão da Copa Nexus!`); try { V40.confetti && V40.confetti(true); } catch (e) {} },
+    onUnchampion(ed) { unChamp('nexus', ed); }
+  };
+  // 💀 Liga dos Piores
+  const PIORES = {
+    key: 'fim-piores', pre: 'pi', short: 'a Liga dos Piores', title: '💀 Liga dos Piores',
+    rules: ['Os 12 últimos da Liga do Multiverso são rebaixados pra cá (se a Copa Nexus não fechar em grupos de 4, os que sobram também vêm).', 'Turno e returno: todos contra todos, 2 vezes. Pode empatar.', 'Os 4 últimos da tabela são oficialmente os 4 piores filmes/séries da lista. 🪦', 'O campeão (o "melhor dos piores") ganha vaga no 🌀 Super Mundial.'],
+    tableNote: '<p class="v40-muted" style="margin-top:-4px;">🪦 Os 4 últimos = os piores filmes/séries da lista.</p>',
+    mark: (k, r) => { const ed = V40.get('fim-piores', null); return ed && k >= ed.seeds.length - 4 ? 'v40-z' : ''; },
+    extraTop(ed, S) {
+      if (!S.champion || !S.table) return '';
+      const w = S.table.slice(-4).reverse();
+      return `<div class="stat-card" style="margin-top:8px;"><h4>🪦 Os 4 piores da lista</h4>${w.map((r, k) => `<div class="v40-row"><span style="width:2.5em">${S.table.length - k}º</span><span style="flex:1">${nm(ed, r.pid)}</span><small class="v40-muted">${r.P} pts</small></div>`).join('')}</div>`;
+    },
+    preview() {
+      const F = finalTable(); const R = V40.fimRumos(F.table.length);
+      const list = F.table.slice(F.table.length - R.piores);
+      const lock = lockMsg();
+      return { ok: list.length >= 4 && !lock, lock: lock || (list.length < 4 ? '🔒 Ainda não tem times rebaixados' : null), list, F,
+        confirm: F.done ? null : `Ainda faltam ${F.prog.total - F.prog.played} jogos da Liga. Começar a Liga dos Piores com a tabela de agora?`,
+        html: `<p class="v40-muted">Rebaixados agora: os ${list.length} últimos da Liga.</p>${list.map((t, k) => `<div class="v40-row"><span style="width:3em">${F.table.length - list.length + k + 1}º</span><span style="flex:1">${t.icon} ${esc(t.name)}</span><b>${t.P}</b></div>`).join('')}` };
+    },
+    start(pv) { const seeds = pv.list.map(t => t.pid); V40.set(this.key, { n: nextN('piores'), created: new Date().toISOString(), fmt: 'rr2', seeds, teams: snap(seeds, pv.F.by), res: {}, log: [], score: {} }); },
+    onChampion(ed, S) { champHist('piores', ed, S); V40.set('fim-piores-4', S.table.slice(-4).map(r => r.pid)); V40.toast('💀 Liga dos Piores encerrada — os 4 piores da lista estão definidos'); },
+    onUnchampion(ed) { unChamp('piores', ed); V40.set('fim-piores-4', null); }
+  };
+  // 🔁 Recopa
+  const infChamp = () => { const ed = V40.get('liga4-liberta', null); return ed && ed.champion ? ed.champion : null; };
+  const RECOPA = {
+    key: 'fim-recopa', pre: 'rc', short: 'a Recopa', title: '🔁 Recopa do Multiverso',
+    rules: ['Campeão da ♾️ Copa do Infinito × campeão da 🌐 Copa Nexus.', 'Jogo único: empate vai pra prorrogação e pênaltis.', 'Quem vencer é o cabeça de chave nº 1 do 🌀 Super Mundial.'],
+    preview() {
+      const a = infChamp(), nx = V40.get('fim-nexus', null), b = nx && nx.champion; const by = liveBy();
+      const html = `<div class="v40-row"><span style="flex:1">♾️ Copa do Infinito</span><b>${a && by[a] ? esc(by[a].name) : '<i class="v40-muted">sem campeão ainda</i>'}</b></div><div class="v40-row"><span style="flex:1">🌐 Copa Nexus</span><b>${b && by[b] ? esc(by[b].name) : '<i class="v40-muted">sem campeão ainda</i>'}</b></div>`;
+      return { ok: !!(a && b && a !== b), lock: '🔒 Precisa dos 2 campeões', a, b, by, html };
+    },
+    start(pv) { V40.set(this.key, { n: nextN('recopa'), created: new Date().toISOString(), fmt: 'one', seeds: [pv.a, pv.b], teams: snap([pv.a, pv.b], pv.by), res: {}, log: [], score: {} }); },
+    onChampion(ed, S) { champHist('recopa', ed, S); V40.toast(`🔁 ${teamOf(ed, S.champion).name} é campeão da Recopa — cabeça de chave nº 1 do Super Mundial!`); try { V40.confetti && V40.confetti(true); } catch (e) {} },
+    onUnchampion(ed) { unChamp('recopa', ed); }
+  };
+
+  // 🌀 Super Mundial de 32 campeões
+  const epSeason = (pid, teams) => { const p = String(pid).split(':'), key = p[1], e = +p[2]; return teams.find(t => t.kind === 'serie' && (t.units || []).some(u => u.it && u.it.key === key && e >= (u.from || 0) && (u.to == null || e < u.to))) || null; };
+  function mundialSlots() {
+    const F = finalTable(); const by = F.by, teams = F.teams;
+    const rows = [];
+    const add = (label, champ, vice, wait, note) => rows.push({ label, champ: champ && by[champ] ? by[champ] : null, vice: vice && by[vice] ? by[vice] : null, wait, note });
+    const rc = V40.get('fim-recopa', null), lib = V40.get('liga4-liberta', null), nx = V40.get('fim-nexus', null), pi = V40.get('fim-piores', null);
+    let libVice = null; try { libVice = V40.libVice ? V40.libVice() : null; } catch (e) {}
+    add('🔁 Recopa (cabeça nº 1)', rc && rc.champion, rc && rc.vice, !(rc && rc.champion));
+    add('♾️ Copa do Infinito', lib && lib.champion, libVice, !(lib && lib.champion));
+    add('🌐 Copa Nexus', nx && nx.champion, nx && nx.vice, !(nx && nx.champion));
+    add('🏅 Liga do Multiverso', F.done && F.table[0] && F.table[0].pid, F.done && F.table[1] && F.table[1].pid, !F.done);
+    add('💀 Liga dos Piores (o melhor dos piores)', pi && pi.champion, pi && pi.vice, !(pi && pi.champion));
+    const ec = V40.get('eps-copa', null);
+    const epT = ec && ec.champion ? epSeason(ec.champion, teams) : null;
+    rows.push({ label: '🏆 Copa dos Campeões (temporada do melhor episódio)', champ: epT, vice: null, wait: !(ec && ec.champion) });
+    // edições anteriores do Super Mundial e todas as edições das copas extras
+    (V40.get('mundial-campeoes', []) || []).forEach(c => add(`🌀 Super Mundial · edição ${c.n}`, c.pid, null, false));
+    (V40.get('extra-cup-champs', []) || []).forEach(c => {
+      let t = by[c.pid] || null, note = null;
+      if (!t && /^E:/.test(c.pid || '')) { t = epSeason(c.pid, teams); note = `campeão: ${c.name} → a temporada dele`; }
+      else if (!t && c.pid) { let cs = []; try { cs = V40.cupRepTeams ? V40.cupRepTeams(c.pid) : []; } catch (e) {} t = cs.find(x => !rows.some(r => r.champ && r.champ.pid === x.pid)) || cs[0] || null; note = `campeão: ${c.name} → o filme/série dele`; }
+      rows.push({ label: `${c.comp}${c.n > 1 ? ` · edição ${c.n}` : ''}`, champ: t, vice: null, wait: false, note });
+    });
+    // monta as 32: campeão; se repetir → vice da mesma competição; se não der → melhor da Liga que falta
+    const chosen = [], has = p => chosen.some(c => c.t.pid === p);
+    rows.forEach(r => {
+      if (chosen.length >= 32) return;
+      if (r.champ && !has(r.champ.pid)) { chosen.push({ t: r.champ, why: r.label, how: 'campeão' }); r.got = 'champ'; }
+      else if (r.vice && !has(r.vice.pid)) { chosen.push({ t: r.vice, why: r.label + ' (vice — o campeão já tinha vaga)', how: 'vice' }); r.got = 'vice'; }
+      else if (r.champ) r.got = 'dup';
+    });
+    for (const row of F.table) { if (chosen.length >= 32) break; if (!has(row.pid) && by[row.pid]) chosen.push({ t: by[row.pid], why: '🔁 Substituto (melhor da Liga que ainda não está)', how: 'sub' }); }
+    return { rows, chosen, F };
+  }
+  V40.mundial32Slots = mundialSlots;
+  const MUNDIAL = {
+    key: 'mundial', pre: 'mun32', short: 'o Super Mundial', title: '🌀 Super Mundial do Multiverso',
+    rules: ['32 vagas, só de campeões: Recopa, Copa do Infinito, Copa Nexus, Liga do Multiverso, Liga dos Piores, Copa dos Campeões, cada edição das copas extras (e das Copas Surpresa) e edições anteriores do Mundial.', 'Campeão que já tem vaga (ganhou mais de uma) → a vaga vai pro vice daquela competição. Sem vice → o melhor da Liga que ainda não está.', 'Campeão que é personagem, seleção ou dupla → entra o filme/série dele.', 'Cabeça de chave nº 1: o campeão da 🔁 Recopa. Os outros potes seguem a tabela da Liga.', '8 grupos de 4 → os 2 primeiros vão pras oitavas → quartas → semis → 3º lugar → final. Mata-mata: prorrogação e pênaltis.'],
+    preview() {
+      const M = mundialSlots(); const pend = M.rows.filter(r => r.wait).length;
+      const f = V40.finals && V40.finals(); const lock = f && V40.today() < f.mundial ? `🔒 Abre em ${V40.fmtBR(f.mundial, true)}` : null;
+      const html = `<p class="v40-muted">${M.chosen.length} de 32 vagas${pend ? ` · ⏳ ${pend} competição(ões) ainda sem campeão` : ''}.</p>
+        ${M.chosen.map((c, k) => `<div class="v40-row"><span style="width:2.4em">${k + 1}</span><span style="flex:1">${c.t.icon || ''} <b>${esc(c.t.name)}</b><br><small class="v40-muted">${esc(c.why)}</small></span></div>`).join('')}`;
+      return { ok: M.chosen.length >= 8 && !lock, lock: lock || '🔒 Poucos times', M, html, confirm: pend ? `${pend} competição(ões) ainda sem campeão — essas vagas vão pra vices/substitutos. Começar assim mesmo?` : null };
+    },
+    start(pv) {
+      const ch = pv.M.chosen.slice(0, 32); const by = pv.M.F.by;
+      const rc = V40.get('fim-recopa', null);
+      const pos = p => { const i = pv.M.F.table.findIndex(r => r.pid === p); return i < 0 ? 999 : i; };
+      let seeds = ch.map(c => c.t.pid).sort((a, b) => pos(a) - pos(b));
+      if (rc && rc.champion && seeds.includes(rc.champion)) seeds = [rc.champion].concat(seeds.filter(p => p !== rc.champion));
+      const n = seeds.length, G = Math.max(2, Math.floor(n / 4)), ko = n >= 32 ? 16 : n >= 16 ? 8 : 4;
+      V40.set(this.key, { n: (V40.get('mundial-campeoes', []) || []).length + 1, created: new Date().toISOString(), fmt: 'g32', engine: 'gk', G, ko, seeds: seeds.slice(0, G * 4), teams: snap(seeds, by), why: Object.fromEntries(ch.map(c => [c.t.pid, c.why])), res: {}, log: [], score: {} });
+    },
+    onChampion(ed, S) { const h = V40.get('mundial-campeoes', []) || []; h.push({ n: ed.n, pid: S.champion, name: teamOf(ed, S.champion).name, at: new Date().toISOString() }); V40.set('mundial-campeoes', h); V40.toast(`🌀 ${teamOf(ed, S.champion).name} é o campeão do Super Mundial!`); try { V40.confetti && V40.confetti(true); } catch (e) {} },
+    onUnchampion(ed) { V40.set('mundial-campeoes', (V40.get('mundial-campeoes', []) || []).filter(h => h.n !== ed.n)); }
+  };
+
+  // abas novas (no grupo 🏆 Copas da Liga) e o Super Mundial da lista principal
+  V40.ligaExtraTabs = [
+    { key: 'nexus', label: '🌐 Copa Nexus', html: () => compHtml(NEXUS), wire: el => wireComp(NEXUS, el) },
+    { key: 'piores', label: '💀 Liga dos Piores', html: () => compHtml(PIORES), wire: el => wireComp(PIORES, el) },
+    { key: 'recopa', label: '🔁 Recopa', html: () => compHtml(RECOPA), wire: el => wireComp(RECOPA, el) }
+  ];
+  const oldMunHtml = V40.mundialHtml, oldMunWire = V40.wireMundial;
+  V40.mundialHtml = function () { const ed = V40.get('mundial', null); if (ed && ed.fmt && ed.fmt !== 'g32' && oldMunHtml) return oldMunHtml(); return compHtml(MUNDIAL); };
+  V40.wireMundial = function (el) { const ed = V40.get('mundial', null); if (ed && ed.fmt && ed.fmt !== 'g32' && oldMunWire) return oldMunWire(el); wireComp(MUNDIAL, el); try { V40.wireArt && V40.wireArt(el); } catch (e) {} };
+
+  // ⚽ artilharia e Retrospectiva leem os jogos daqui
+  V40.artSources = V40.artSources || [];
+  V40.artSources.push(function () {
+    const out = [];
+    [[NEXUS, 'nexus', 3], [PIORES, 'piores', 4], [RECOPA, 'recopa', 4.5], [MUNDIAL, 'mun32', 5]].forEach(([def, key, order]) => {
+      const ed = V40.get(def.key, null);
+      if (!ed || (def === MUNDIAL && ed.fmt !== 'g32')) return;
+      let games = [];
+      try { const S = solve(ed); games = S.games.filter(m => m.done && m.a && m.b).map(m => ({ id: def.pre + '|' + ed.n + '|' + m.key, A: teamOf(ed, m.a), B: teamOf(ed, m.b), sc: (ed.score || {})[m.key], r: ed.res[m.key] })); } catch (e) {}
+      out.push({ key, order, title: def.title + ` · edição ${ed.n}`, started: true, games });
+    });
+    return out;
+  });
+  // troféus da Retrospectiva
+  V40.fimTrophies = function () {
+    const t = [];
+    const add = (def, cup) => { const ed = V40.get(def.key, null); if (ed && ed.champion && (def !== MUNDIAL || ed.fmt === 'g32')) t.push({ cup, comp: def.title.replace(/^\S+\s*/, ''), who: teamOf(ed, ed.champion).name, icon: teamOf(ed, ed.champion).icon, sub: ed.vice ? 'vice: ' + teamOf(ed, ed.vice).name : '' }); };
+    add(RECOPA, '🔁'); add(NEXUS, '🌐'); add(PIORES, '💀');
+    const w = V40.get('fim-piores-4', null); const pe = V40.get('fim-piores', null);
+    if (w && pe) t.push({ cup: '🪦', comp: 'Os 4 piores da lista', who: w.map(p => teamOf(pe, p).name).join(' · ') });
+    return t;
+  };
+})();
