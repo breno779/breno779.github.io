@@ -10,7 +10,8 @@
  *     os outros ficam fora da temporada seguinte) — a Balsa da T8 define os 4 piores da lista;
  *   · 🌀 Super Mundial: campeões das temporadas (Liga, Copa do Infinito, Copa Nexus) + Copa dos
  *     Campeões; o resto pelo 📈 ranking geral (tabela da Liga do Infinito), que entra
- *     nos potes mais fracos (chave mais difícil). 🔁 Recopa (campeões da T8) = cabeça nº 1.
+ *     nos potes mais fracos (chave mais difícil). Cabeças de chave: campeões da Copa do Infinito, depois
+ *     os da Copa Nexus. 🔁 Recopa (campeões da T8) vale só o título.
  *   (18/12/2026: passou de 4 pra 8 temporadas, uma a cada 12,5%)
  *   · Copas extras e Copas Surpresa não dão vaga; contam na 🏛️ Estante de títulos.
  * Resultados das ligas guardados compactos (índices), pra caber no aparelho.
@@ -274,15 +275,11 @@
   V40.tempMundialSlots = function () {
     const by = F.liveBy(), rows = [], chosen = [], has = p => chosen.some(c => c.t.pid === p);
     const add = (label, pid, wait) => { const t = pid && by[pid]; rows.push({ label, champ: t || null, wait }); if (t && !has(t.pid)) chosen.push({ t, why: label, how: 'campeão' }); };
-    const rc = V40.get('fim-recopa', null);
-    add('🔁 Recopa (cabeça nº 1)', rc && rc.champion, !(rc && rc.champion));
-    for (let k = 1; k <= NT; k++) {
-      const st = get(k);
-      add(`🏅 Liga ${NAMES[k - 1]}`, leagueDone(k) ? (standings(k)[0] || {}).pid : null, !leagueDone(k));
-      add(`♾️ Copa do Infinito ${NAMES[k - 1]}`, champOf(`temp${k}-inf`), !champOf(`temp${k}-inf`));
-      add(`🌐 Copa Nexus ${NAMES[k - 1]}`, champOf(`temp${k}-nex`), !champOf(`temp${k}-nex`));
-      void st;
-    }
+    // ordem = potes (18/12/2026): cabeças de chave são os campeões da Copa do Infinito, depois os da
+    // Copa Nexus, depois Liga / Copa dos Campeões / sede, e por último o ranking. A Recopa vale só o título.
+    for (let k = 1; k <= NT; k++) add(`♾️ Copa do Infinito ${NAMES[k - 1]}`, champOf(`temp${k}-inf`), !champOf(`temp${k}-inf`));
+    for (let k = 1; k <= NT; k++) add(`🌐 Copa Nexus ${NAMES[k - 1]}`, champOf(`temp${k}-nex`), !champOf(`temp${k}-nex`));
+    for (let k = 1; k <= NT; k++) add(`🏅 Liga ${NAMES[k - 1]}`, leagueDone(k) ? (standings(k)[0] || {}).pid : null, !leagueDone(k));
     const ec = V40.get('eps-copa', null);
     if (ec && ec.champion) {
       const p = String(ec.champion).split(':'), key = p[1], e = +p[2];
@@ -298,7 +295,7 @@
   const MREG = F.MUNDIAL.rules;
   MREG.length = 0;
   MREG.push('🏟️ Convidado (Sede): Vingadores: Guerras Secretas — o Mundo Bélico, onde o filme se passa, sedia o Super Mundial.');
-  MREG.push('32 vagas. Campeões: 🔁 Recopa (cabeça nº 1), e de cada temporada (T1–T8) o campeão da Liga, da ♾️ Copa do Infinito e da 🌐 Copa Nexus, mais a 🏆 Copa dos Campeões.', 'Campeão que já tem vaga não abre vaga de vice: as vagas que sobram vão pelo 📈 ranking geral — a tabela da Liga do Infinito com a lista toda (os melhores que não se classificaram pelas copas).', 'Quem entra pelo ranking vai pros potes mais fracos → cai em grupo com os cabeças de chave (chave mais difícil).', 'Copas extras e Copas Surpresa não dão vaga — contam na 🏛️ Estante de títulos.', '8 grupos de 4 → oitavas → quartas → semis → 3º lugar → final.');
+  MREG.push('32 vagas. Campeões de cada temporada (T1–T8) o campeão da Liga, da ♾️ Copa do Infinito e da 🌐 Copa Nexus, mais a 🏆 Copa dos Campeões.', 'Campeão que já tem vaga não abre vaga de vice: as vagas que sobram vão pelo 📈 ranking geral — a tabela da Liga do Infinito com a lista toda (os melhores que não se classificaram pelas copas).', 'Quem entra pelo ranking vai pros potes mais fracos → cai em grupo com os cabeças de chave (chave mais difícil).', 'Copas extras e Copas Surpresa não dão vaga — contam na 🏛️ Estante de títulos.', '8 grupos de 4 → oitavas → quartas → semis → 3º lugar → final.');
 
   // ---------- 🏛️ Estante de títulos ----------
   function estante() {
@@ -427,7 +424,7 @@
       opts = opts || {};
       const t = pid && by[pid];
       if (t && used.has(t.pid) && !opts.rank) { dups++; return `<div class="v40-cl-card dup" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box">${t.poster ? `<img src="${t.poster}" alt="" onerror="this.remove()">` : `<span class="ph">${t.icon}</span>`}<i>🔁 já classificado — vaga vai pro ranking</i></div><div class="nm">${esc(t.name)}</div></div>`; }
-      if (t) { used.add(t.pid); return `<div class="v40-cl-card on${t.pid === seed1 ? ' s1' : ''}" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box">${t.poster ? `<img src="${t.poster}" alt="" onerror="this.outerHTML='<span class=&quot;ph&quot;>${t.icon}</span>'">` : `<span class="ph">${t.icon}</span>`}${t.pid === seed1 ? '<b class="s1b">🔁 nº 1</b>' : ''}</div><div class="nm">${esc(t.name)}</div></div>`; }
+      if (t) { used.add(t.pid); return `<div class="v40-cl-card on" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box">${t.poster ? `<img src="${t.poster}" alt="" onerror="this.outerHTML='<span class=&quot;ph&quot;>${t.icon}</span>'">` : `<span class="ph">${t.icon}</span>`}</div><div class="nm">${esc(t.name)}</div></div>`; }
       return `<div class="v40-cl-card off" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box"><span class="ph">${opts.icon || '❔'}</span>${opts.now ? `<i>agora: ${esc(opts.now)}</i>` : ''}</div><div class="nm">&nbsp;</div></div>`;
     };
     const C = { inf: '#e8b84a', nex: '#4a9eff', liga: '#3ecf8e', camp: '#c77dff', rank: '#e5484d' };
@@ -461,7 +458,7 @@
       ${row('📈 Ranking geral (Liga do Infinito)', C.rank, ranks)}
       ${hostCard ? row('🏟️ Convidado (Sede)', '#ff8a3d', [hostCard]) : ''}
       <div class="v40-cl-leg">${legend.map(([l, c]) => `<span style="border-color:${c};color:${c}">${l}</span>`).join('')}</div>
-      <p class="v40-muted" style="margin:8px 0 0;font-size:.75rem;">As vagas do ranking vão pros melhores da tabela geral da Liga do Infinito que não se classificaram pelas copas — só se confirmam no fim da lista (em "agora" está quem ocuparia hoje). Campeão repetido não ocupa vaga dupla: ela vai pro ranking. 🔁 nº 1 = campeão da Recopa.</p></div>`;
+      <p class="v40-muted" style="margin:8px 0 0;font-size:.75rem;">As vagas do ranking vão pros melhores da tabela geral da Liga do Infinito que não se classificaram pelas copas — só se confirmam no fim da lista (em "agora" está quem ocuparia hoje). Campeão repetido não ocupa vaga dupla: ela vai pro ranking. Potes: 1º os campeões da Copa do Infinito, 2º os da Copa Nexus, depois Liga, Copa dos Campeões e sede, e o ranking no pote mais fraco.</p></div>`;
   }
   try {
     const st = document.createElement('style');

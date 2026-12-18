@@ -311,7 +311,7 @@
   const infChamp = () => { const ed = V40.get('liga4-liberta', null); return ed && ed.champion ? ed.champion : null; };
   const RECOPA = {
     key: 'fim-recopa', pre: 'rc', short: 'a Recopa', title: '🔁 Recopa do Multiverso',
-    rules: ['Campeão da ♾️ Copa do Infinito × campeão da 🌐 Copa Nexus.', 'Jogo único: empate vai pra prorrogação e pênaltis.', 'Quem vencer é o cabeça de chave nº 1 do 🌀 Super Mundial.'],
+    rules: ['Campeão da ♾️ Copa do Infinito × campeão da 🌐 Copa Nexus.', 'Jogo único: empate vai pra prorrogação e pênaltis.', 'Vale só o título (entra na 🏛️ Estante). Não dá vaga nem cabeça de chave no Super Mundial.'],
     preview() {
       const pr = V40.tempRecopaPair ? V40.tempRecopaPair() : null;
       const a = pr ? pr[0] : infChamp(), b = pr ? pr[1] : (V40.get('fim-nexus', null) || {}).champion; const by = liveBy();
@@ -319,7 +319,7 @@
       return { ok: !!(a && b && a !== b), lock: '🔒 Precisa dos 2 campeões', a, b, by, html };
     },
     start(pv) { V40.set(this.key, { n: nextN('recopa'), created: new Date().toISOString(), fmt: 'one', seeds: [pv.a, pv.b], teams: snap([pv.a, pv.b], pv.by), res: {}, log: [], score: {} }); },
-    onChampion(ed, S) { champHist('recopa', ed, S); V40.toast(`🔁 ${teamOf(ed, S.champion).name} é campeão da Recopa — cabeça de chave nº 1 do Super Mundial!`); try { V40.confetti && V40.confetti(true); } catch (e) {} },
+    onChampion(ed, S) { champHist('recopa', ed, S); V40.toast(`🔁 ${teamOf(ed, S.champion).name} é campeão da Recopa!`); try { V40.confetti && V40.confetti(true); } catch (e) {} },
     onUnchampion(ed) { unChamp('recopa', ed); }
   };
 
@@ -375,7 +375,7 @@
       const rc = V40.get('fim-recopa', null);
       const pos = p => { const i = pv.M.F.table.findIndex(r => r.pid === p); return i < 0 ? 999 : i; };
       let seeds = pv.M.ordered ? ch.map(c => c.t.pid) : ch.map(c => c.t.pid).sort((a, b) => pos(a) - pos(b));
-      if (rc && rc.champion && seeds.includes(rc.champion)) seeds = [rc.champion].concat(seeds.filter(p => p !== rc.champion));
+      if (!pv.M.ordered && rc && rc.champion && seeds.includes(rc.champion)) seeds = [rc.champion].concat(seeds.filter(p => p !== rc.champion));   // lista principal: a Recopa não dá mais cabeça de chave
       const n = seeds.length, G = Math.max(2, Math.floor(n / 4)), ko = n >= 32 ? 16 : n >= 16 ? 8 : 4;
       V40.set(this.key, { n: (V40.get('mundial-campeoes', []) || []).length + 1, created: new Date().toISOString(), fmt: 'g32', engine: 'gk', G, ko, seeds: seeds.slice(0, G * 4), teams: snap(seeds, by), why: Object.fromEntries(ch.map(c => [c.t.pid, c.why])), res: {}, log: [], score: {} });
     },
