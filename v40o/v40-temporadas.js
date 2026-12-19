@@ -440,7 +440,7 @@
   function tempHtml() {
     const sel = V40.tempSel;
     const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">25 temporadas: a T1 e a T2 pelo % da lista, e da T3 em diante uma a cada quinzena (fecham todo dia 01 e 15, até 01/12/2027). Cada uma tem Liga, Copa do Infinito, Copa Nexus, 🔁 Recopa e a ⛓️ Liga da Balsa dos rebaixados (o primeiro terço sobe pra próxima). Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
-      <div class="v40-subtabs">${NAMES.map((n, i) => `<button data-tk="${i + 1}" class="${sel.k === i + 1 ? 'on' : ''}">${seasonIcon(i + 1)} ${n}</button>`).join('')}</div>
+      <div class="v40-subtabs v40-tk-tabs">${NAMES.map((n, i) => `<button data-tk="${i + 1}" class="${sel.k === i + 1 ? 'on' : ''}">${seasonIcon(i + 1)} ${n}<small class="v40-tk-end">${i < 2 ? (i === 0 ? '12,5%' : '25%') : 'até ' + V40.fmtBR(SEASON_DATES[i - 2], true).replace(/\/20(\d\d)$/, '/$1')}</small></button>`).join('')}</div>
       <div class="v40-subtabs" style="margin-top:6px;">${PARTS.map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
     let body = '';
     if (sel.part === 'liga') body = leagueHtml(sel.k);
@@ -716,6 +716,7 @@
       .v40-cl-card .dupnote{font-size:.68em;line-height:1.25;margin-top:3px;padding:3px 4px;border-radius:6px;background:rgba(229,72,77,.15);color:#ff9a9e;text-align:center}
       .v40-cl-card .nm{font-size:.66rem;font-weight:700;margin-top:3px;line-height:1.15;max-height:2.3em;overflow:hidden}
       .v40-cl-card.s1 .box{border-width:2px}.s1b{position:absolute;top:4px;left:4px;background:#e8b84a;color:#000;font-size:.6rem;border-radius:4px;padding:1px 4px}
+      .v40-tk-tabs button{display:inline-flex;flex-direction:column;align-items:center;line-height:1.1}.v40-tk-end{display:block;font-size:.62em;font-weight:600;opacity:.75;margin-top:2px;white-space:nowrap}
       .v40-cl-leg{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.v40-cl-leg span{border:1px solid;border-radius:999px;padding:2px 8px;font-size:.66rem;font-weight:700}`;
     document.head.appendChild(st);
   } catch (e) {}
