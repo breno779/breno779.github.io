@@ -113,7 +113,7 @@
     k86: ['m', 'Black Widow', 2021, { rel: '2021-07-09' }],
     k87: ['m', 'Black Panther', 2018, { rel: '2018-02-16' }],
     k88: ['tv', 'Your Friendly Neighborhood Spider-Man', 2025, { s: 1, rel: '2025-01-29' }],
-    k89: ['tv', 'Your Friendly Neighborhood Spider-Man', 2025, { s: 2 }],
+    k89: ['tv', 'Your Friendly Neighborhood Spider-Man', 2025, { s: 2, rel: '2027-01-13', fix: true }],   // estreia confirmada 13/01/2027
     k90: ['m', 'Spider-Man: Homecoming', 2017, { rel: '2017-07-07' }],
     k91: ['m', 'Doctor Strange', 2016, { rel: '2016-11-04' }],
     k92: ['ep', 'What If...?', 2021, { s: 1, e: 4, rel: '2021-09-01' }],

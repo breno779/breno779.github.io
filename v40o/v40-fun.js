@@ -367,14 +367,14 @@
       } catch (e) { console.error(e); }
     }
     if (h.estreias !== false) {
-      const up = V40.upcomingReleases(4);
+      const up = V40.upcomingReleases(12);
       if (up.length) html += `<div class="stat-card v40-upcoming"><h4>🎬 Próximas estreias</h4><div class="v40-up-list">${up.map(x => `
-        <button class="v40-up" data-upinfo="${x.it.id}">${x.poster ? `<img src="${x.poster}" alt="" onerror="this.remove()">` : (() => {
+        <button class="v40-up" ${x.it ? `data-upinfo="${x.it.id}"` : ''}>${x.poster ? `<img src="${x.poster}" alt="" onerror="this.remove()">` : (() => {
           // sem pôster ainda: capa provisória com a arte da franquia (as mesmas dos clássicos)
           const f = V40.franchiseForItem && V40.franchiseForItem(x.it);
           return f ? `<span class="ph v40-classic v40-up-art" data-pat="${f.pat}" style="--c1:${f.c[0]};--c2:${f.c[1]}"><span class="v40-up-emo">${f.emoji}</span><small>EM BREVE</small></span>` : `<span class="ph v40-up-art plain"><span class="v40-up-emo">${V40.kindIcon(x.it)}</span><small>EM BREVE</small></span>`;
         })()}
-          <b>${V40.esc(V40.shortName(x.it))}</b><small>${V40.fmtBR(x.date, true)}</small><span class="v40-up-days">${x.days === 0 ? 'HOJE!' : x.days === 1 ? 'amanhã' : 'faltam ' + x.days + ' dias'}</span></button>`).join('')}</div></div>`;
+          <b>${V40.esc(x.it ? V40.shortName(x.it) : x.name)}</b><small>${x.when || V40.fmtBR(x.date, true)}</small><span class="v40-up-days">${x.when || x.days == null ? 'em breve' : x.days === 0 ? 'HOJE!' : x.days === 1 ? 'amanhã' : 'faltam ' + x.days + ' dias'}</span></button>`).join('')}</div></div>`;
     }
     html += `<div class="dash-actions v40-actions">
         <button id="v40HomeWeekend">🍿 Maratona do fim de semana</button>
@@ -422,8 +422,19 @@
       if (!date || date < t) return;
       out.push({ it, date, days: V40.daysBetween(t, date), poster: V40.posterUrl ? V40.posterUrl(it, 'w185') : null });
     });
+    // 19/12/2026 (pedido): o que vem depois de Guerras Secretas (ainda fora da lista), com a arte oficial
+    if (!window.V40_LIST) EXTRA_UP.forEach(x => { if (x.date && x.date < t) return; out.push({ it: null, name: x.name, date: x.date || '9999-12-31', when: x.when, days: x.date ? V40.daysBetween(t, x.date) : null, poster: UP_BASE + 'img/embreve/' + x.img + '.jpg' }); });
     return out.sort((a, b) => a.date < b.date ? -1 : 1).slice(0, n || 4);
   };
+  const UP_BASE = (() => { try { const src = document.currentScript && document.currentScript.src; if (src) return src.replace(/[?#].*$/, '').replace(/[^/]*$/, ''); } catch (e) {} return 'v40/'; })();
+  const EXTRA_UP = [
+    { name: 'Motoqueiro Fantasma', img: 'ghost-rider', date: '2028-07-01', when: 'meados de 2028' },
+    { name: 'Pantera Negra 3', img: 'black-panther-3', date: '2028-12-18' },
+    { name: 'X-Men', img: 'x-men', when: 'sem data' },
+    { name: 'Shang-Chi 2', img: 'shang-chi-2', when: 'sem data' },
+    { name: 'Nova', img: 'nova', when: 'sem data' },
+    { name: 'Magnum / Wonder Man T2', img: 'wonder-man-t2', when: 'sem data' }
+  ];
   // ---------- 🍿 maratona do fim de semana ----------
   function itemMinutesLeft(it) {
     const k = simpleKind(it);
