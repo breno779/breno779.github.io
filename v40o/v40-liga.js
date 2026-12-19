@@ -2214,6 +2214,7 @@
     try { if (document.getElementById('v40L4') || document.querySelector('#tabLiga.tab-visible')) V40.renderLiga(); } catch (e) {}
     return gone.length;
   };
+  V40.rateSnapNow = () => V40.set(RSNAP, curSigs());   // grava as notas atuais sem refazer jogos
   function rateWatch() {
     const now = curSigs();
     const snap = V40.get(RSNAP, null);

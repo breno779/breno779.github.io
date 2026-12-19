@@ -489,6 +489,33 @@
     } catch (e) { console.error(e); }
   }
   setTimeout(nexResync, 9000);
+  // 19/12/2026 (pedido): Demolidor (2003) cai pra nota 3. Liga do Infinito e as outras temporadas ficam
+  // como estão; só os jogos dele na ⛓️ Liga da Balsa T2 voltam pra simular. Da T3 em diante já joga com nota 3.
+  setTimeout(() => {
+    try {
+      if (V40.get('demolidor-nota3-1219', false)) return;
+      const by = F.liveBy();
+      const pid = Object.keys(by).find(p => /^Demolidor\s*→/.test((by[p].name || '').trim()));
+      if (!pid) return;
+      const t = by[pid], it = ((t.units || [])[0] || {}).it;
+      if (!it) return;
+      V40.set('demolidor-nota3-1219', true);
+      it.rating = 3; delete it.plus;
+      try { V40.rateSnapNow && V40.rateSnapNow(); } catch (e) {}
+      try { save(); render(); } catch (e) {}
+      try { V40.rateSnapNow && V40.rateSnapNow(); } catch (e) {}
+      const ed = V40.get('temp2-sb', null);
+      let n = 0;
+      if (ed && (ed.seeds || []).includes(pid)) {
+        F.solve(ed).games.forEach(g => { if ((g.a === pid || g.b === pid) && ed.res[g.key]) { delete ed.res[g.key]; if (ed.score) delete ed.score[g.key]; n++; } });
+        const keep = new Set(Object.keys(ed.res)); ed.log = (ed.log || []).filter(k => keep.has(k));
+        if (ed.champion) { ed.champion = null; ed.vice = null; delete ed.finishedAt; }
+        V40.set('temp2-sb', ed);
+      }
+      V40.toast(`😈 Demolidor agora é nota 3 · ${n} jogo(s) dele na Liga da Balsa T2 voltaram pra simular`);
+      try { V40.renderLiga(); } catch (e) {}
+    } catch (e) { console.error(e); }
+  }, 2500);
   // 18/12/2026 (pedido): na ⛓️ Liga da Balsa T2 a Elektra começa com −5 pts (jogador irregular)
   setTimeout(() => {
     try {
