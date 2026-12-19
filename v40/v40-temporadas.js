@@ -241,8 +241,22 @@
   }, 2500);
   const oldRedo = V40.ligaRedoKeys;
   if (oldRedo) V40.ligaRedoKeys = function (keys, why) { const r = oldRedo.apply(this, arguments); try { V40.tempRedoKeys(keys); } catch (e) {} return r; };
+  // 🗓️ limite por dia das temporadas quinzenais (19/12/2026, pedido): total de rodadas de HOJE ÷ dias que faltam
+  // pro fechamento. Cada título novo aumenta as rodadas, então o limite sobe junto.
+  function dayInfo(k, st, pr) {
+    const n = pr.n, per = Math.max(1, Math.floor(n / 2)), rounds = n % 2 ? n : Math.max(1, n - 1);
+    const round = Math.floor(pr.played / per) + 1, inRound = per - (pr.played % per);
+    const remaining = pr.total - pr.played;
+    const cd = closeDate(k), t0 = V40.today();
+    if (!cd || t0 >= cd) return { limited: false, per, rounds, round, inRound, left: remaining, remaining };
+    const days = Math.max(1, Math.round((new Date(cd + 'T12:00:00') - new Date(t0 + 'T12:00:00')) / 864e5));
+    const rpd = Math.ceil(rounds / days), limit = rpd * per;
+    const used = st.day && st.day.d === t0 ? (st.day.n || 0) : 0;
+    return { limited: true, per, rounds, round, inRound, days, rpd, limit, used, left: Math.max(0, Math.min(limit - used, remaining)), remaining };
+  }
   async function playLeague(k, n, btn) {
     if (V40.guard && !V40.guard()) return;
+    { const st0 = get(k); if (st0) { const di = dayInfo(k, st0, progress(k, st0)); n = Math.min(n, di.left); if (n <= 0) { V40.toast('🗓️ O limite de hoje dessa temporada acabou — amanhã tem mais'); return; } } }
     let done = 0;
     try {
       while (done < n) {
@@ -256,7 +270,9 @@
         if (!pre) { const G = V40.get('temp-pre', null); const pkk = TA.pid < TB.pid ? TA.pid + '§' + TB.pid : TB.pid + '§' + TA.pid; const x = G && G[pkk]; if (x) { const flip = TA.pid > TB.pid; pre = x[0] === 'd' ? 'd' : (flip ? (x[0] === 'a' ? 'b' : 'a') : x[0]); preSc = x[1] != null ? (flip ? [x[2], x[1]] : [x[1], x[2]]) : null; delete G[pkk]; V40.set('temp-pre', G); } }
         const sm = pre ? await F.replayGame({ teams: [] }, { a: TA.pid, b: TB.pid, draw: true }, pre, preSc) : await F.simGame({ teams: [] }, { a: TA.pid, b: TB.pid, draw: true });
         const st2 = get(k);
-        st2.res[key] = sm.w; st2.sc[key] = [sm.ga, sm.gb]; st2.log.push(key); put(k, st2);
+        st2.res[key] = sm.w; st2.sc[key] = [sm.ga, sm.gb]; st2.log.push(key);
+        { const t0 = V40.today(); st2.day = st2.day && st2.day.d === t0 ? { d: t0, n: (st2.day.n || 0) + 1 } : { d: t0, n: 1 }; }
+        put(k, st2);
         done++;
         if (n === 1 && btn && btn.dataset.watch) V40.futWatch(sm, TA, TB);
       }
@@ -422,7 +438,22 @@
       if (k > 1 && !(st.log || []).length) h += `<p style="margin:4px 0;font-weight:800;color:var(--gold,#e8b84a);">🎉 Jogo de abertura: o atual campeão (Liga ${NAMES[k - 2]}) começa a ${T}</p>`;
       { const f = V40.classicPids && V40.classicPids(nxt[0].t.pid, nxt[1].t.pid); if (f && V40.classicBanner) h += V40.classicBanner(f); }
       h += `<div class="v40-l4-match"><div class="v40-l4-team">${nxt[0].t.icon} ${esc(nxt[0].t.name)}</div><span class="v40-l4-draw">×</span><div class="v40-l4-team">${nxt[1].t.icon} ${esc(nxt[1].t.name)}</div></div>
-        <div class="v40-fut-btns"><button class="v40-primary" id="v40TpOne" data-watch="1">▶️ Simular jogo</button><button id="v40TpQ">⚡ Direto pro resultado</button>${left > 1 ? `<button id="v40TpAll" data-n="${left}">⏭ Simular os ${left} que faltam</button>` : ''}</div>`;
+      `;
+      const di = dayInfo(k, st, pr), L = di.left;
+      h += `<div class="v40-tp-day"><b>🗓️ Rodada ${di.round} de ${di.rounds}</b> <span class="v40-muted">· faltam ${di.inRound} jogo(s) nesta rodada</span><br>`
+        + (di.limited ? `<span class="v40-muted">Limite de hoje: <b>${di.limit}</b> jogos (${di.rpd} rodada${di.rpd > 1 ? 's' : ''}: ${di.rounds} rodadas ÷ ${di.days} dia${di.days > 1 ? 's' : ''} até ${whenTxt(k)}) · jogados hoje ${di.used} · pode jogar mais <b>${L}</b></span>` : `<span class="v40-muted">Sem limite por dia — faltam ${left} jogos.</span>`) + `</div>`;
+      if (L <= 0) h += `<div class="v40-daydone">🗓️ <b>O limite de hoje da ${T} acabou.</b><br><span class="v40-muted">Amanhã libera mais (e cada título novo que você terminar aumenta o limite).</span></div>`;
+      else {
+        const pres = [5, 10, 20, 30, 40, 50, 75, 100, 150, 200].filter(x => x < L);
+        h += `<div class="v40-fut-btns"><button class="v40-primary" id="v40TpOne" data-watch="1">▶️ Simular jogo</button><button id="v40TpQ">⚡ Direto pro resultado</button></div>
+        <div class="v40-tp-ctl">
+          <div class="v40-tp-line"><span>🎯 Jogos de uma vez:</span><input id="v40TpN" type="number" min="1" max="${L}" value="${Math.min(10, L)}"><button id="v40TpNGo">Simular</button></div>
+          ${pres.length ? `<div class="v40-tp-line">${pres.map(x => `<button class="v40-tp-pre" data-n="${x}">${x}</button>`).join('')}</div>` : ''}
+          <div class="v40-tp-line">${Math.min(di.inRound, L) > 1 ? `<button class="v40-tp-pre" data-n="${Math.min(di.inRound, L)}">⏭ Rodada ${di.round} toda (${Math.min(di.inRound, L)})</button>` : ''}
+            <span>🔁</span><input id="v40TpR" type="number" min="1" value="2" style="width:4em"><button id="v40TpRGo">rodadas</button>
+            <button class="v40-tp-pre" id="v40TpAll" data-n="${L}">⏩ ${di.limited ? `Tudo o que dá hoje (${L})` : `Todas as rodadas (${L})`}</button></div>
+        </div>`;
+      }
     } else h += `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou.</b><br><span class="v40-muted">A ${T} acaba em ${whenTxt(k)}; até lá, cada título novo entra e joga contra todos.</span></div>`;
     h += `</div>`;
     h += `<div class="stat-card"><h4>📋 Tabela da ${T}</h4><p class="v40-muted" style="margin-top:-4px;">🟢 1º–${s.inf}º Copa do Infinito · 🔵 ${s.inf + 1}º–${s.inf + s.nex}º Copa Nexus · 🔴 ${s.pio} últimos rebaixados (⛓️ Liga da Balsa)</p>
@@ -457,7 +488,9 @@
     if (V40.tempSel.part === 'liga') {
       const o = el.querySelector('#v40TpOne'); if (o) o.addEventListener('click', () => playLeague(k, 1, o));
       const q = el.querySelector('#v40TpQ'); if (q) q.addEventListener('click', () => playLeague(k, 1, q));
-      const a = el.querySelector('#v40TpAll'); if (a) a.addEventListener('click', () => playLeague(k, +a.dataset.n || 1, a));
+      el.querySelectorAll('.v40-tp-pre').forEach(b => b.addEventListener('click', () => playLeague(k, +b.dataset.n || 1, b)));
+      const ng = el.querySelector('#v40TpNGo'); if (ng) ng.addEventListener('click', () => { const v = Math.max(1, Math.round(+el.querySelector('#v40TpN').value || 1)); playLeague(k, v, ng); });
+      const rg = el.querySelector('#v40TpRGo'); if (rg) rg.addEventListener('click', () => { const st0 = get(k); const di = dayInfo(k, st0, progress(k, st0)); const r = Math.max(1, Math.round(+el.querySelector('#v40TpR').value || 1)); playLeague(k, di.inRound + (r - 1) * di.per, rg); });
       V40.penPanelWire(el, 'v40TpPen', (pid, n) => { const st = get(k); if (!st) return; st.pen = st.pen || {}; st.pen[pid] = n ? (st.pen[pid] || 0) + n : 0; if (!st.pen[pid]) delete st.pen[pid]; put(k, st); });
       if (rb && rs) rb.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pid = rs.value; const nm0 = (rs.selectedOptions[0] || {}).textContent || ''; if (!confirm(`Refazer os jogos de ${nm0.replace(/ \(\d+ jogos\)$/, '')} na ${NAMES[k - 1]}?`)) return; const n = redoTeam(k, pid); V40.toast(n ? `🔁 ${n} jogo(s) voltaram pra simular` : 'Esse time ainda não tinha jogos'); V40.renderLiga(); });
     } else F.wireComp(cupDef(k, V40.tempSel.part), el);
@@ -716,6 +749,10 @@
       .v40-cl-card .dupnote{font-size:.68em;line-height:1.25;margin-top:3px;padding:3px 4px;border-radius:6px;background:rgba(229,72,77,.15);color:#ff9a9e;text-align:center}
       .v40-cl-card .nm{font-size:.66rem;font-weight:700;margin-top:3px;line-height:1.15;max-height:2.3em;overflow:hidden}
       .v40-cl-card.s1 .box{border-width:2px}.s1b{position:absolute;top:4px;left:4px;background:#e8b84a;color:#000;font-size:.6rem;border-radius:4px;padding:1px 4px}
+      .v40-tp-day{margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);font-size:.85rem;line-height:1.5}
+      .v40-tp-ctl{margin-top:8px;display:flex;flex-direction:column;gap:6px}.v40-tp-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+      .v40-tp-line input{width:5em;padding:6px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.25);color:inherit}
+      .v40-tp-pre{min-width:3em}
       .v40-tk-tabs button{display:inline-flex;flex-direction:column;align-items:center;line-height:1.1}.v40-tk-end{display:block;font-size:.62em;font-weight:600;opacity:.75;margin-top:2px;white-space:nowrap}
       .v40-cl-leg{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.v40-cl-leg span{border:1px solid;border-radius:999px;padding:2px 8px;font-size:.66rem;font-weight:700}`;
     document.head.appendChild(st);
