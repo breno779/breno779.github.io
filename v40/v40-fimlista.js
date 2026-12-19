@@ -53,6 +53,30 @@
         if (round.length === 2) semis = [];
         round.forEach(([a, b], i) => {
           const key = 'k' + r + '_' + i;
+          // ida e volta (19/12/2026, Super Mundial): todas as fases menos a final; soma dos gols decide,
+          // empate no agregado → jogo de desempate (prorrogação e pênaltis)
+          if (ed.koLegs === 2 && round.length > 1) {
+            const lab = koName(sz) + ` · confronto ${i + 1}`;
+            const g1 = { key: key + 'i', a, b, label: lab + ' · ida', phase: 'k' + sz, draw: true, done: false, w: undefined };
+            const g2 = { key: key + 'v', a: b, b: a, label: lab + ' · volta', phase: 'k' + sz, draw: true, done: false, w: undefined };
+            [g1, g2].forEach(g => { if (g.a && g.b && res[g.key]) { g.done = true; g.w = res[g.key] === 'a' ? g.a : res[g.key] === 'b' ? g.b : null; } });
+            out.games.push(g1, g2);
+            const tie = { a, b, done: false, w: undefined, agg: null };
+            if (g1.done && g2.done) {
+              const s1 = V40.futGoals((ed.score || {})[g1.key], res[g1.key]), s2 = V40.futGoals((ed.score || {})[g2.key], res[g2.key]);
+              const ga = s1[0] + s2[1], gb = s1[1] + s2[0]; tie.agg = [ga, gb];
+              g2.label += ` · agregado ${ga}×${gb}`;
+              if (ga !== gb) { tie.done = true; tie.w = ga > gb ? a : b; }
+              else {
+                const g3 = { key: key + 'p', a, b, label: lab + ` · desempate (agregado ${ga}×${gb}: prorrogação e pênaltis)`, phase: 'k' + sz, draw: false, done: false, w: undefined };
+                if (res[g3.key]) { g3.done = true; g3.w = res[g3.key] === 'a' ? a : b; tie.done = true; tie.w = g3.w; }
+                out.games.push(g3);
+              }
+            }
+            if (semis) semis.push(tie);
+            winners.push(tie.done ? tie.w : undefined);
+            return;
+          }
           const g = { key, a, b, label: koName(sz) + (round.length > 1 ? ` · jogo ${i + 1}` : ''), phase: 'k' + sz, draw: false, done: false, w: undefined };
           if (a && b && res[key]) { g.done = true; g.w = res[key] === 'a' ? a : b; }
           out.games.push(g); if (semis) semis.push(g);
@@ -170,7 +194,7 @@
         record(def, g.key, sm);
         n++;
         if (mode === 'one') { const A = teamOf(ed, g.a), B = teamOf(ed, g.b); if (btn && btn.dataset.watch) V40.futWatch(sm, A, B); break; }
-        if (n > 400) break;
+        if (n > 600) break;
       }
     } catch (e) { console.error(e); V40.toast('⚠️ Não deu pra simular: ' + (e && e.message || e)); }
     V40.renderLiga();
@@ -418,7 +442,8 @@
       let seeds = pv.M.ordered ? ch.map(c => c.t.pid) : ch.map(c => c.t.pid).sort((a, b) => pos(a) - pos(b));
       if (!pv.M.ordered && rc && rc.champion && seeds.includes(rc.champion)) seeds = [rc.champion].concat(seeds.filter(p => p !== rc.champion));   // lista principal: a Recopa não dá mais cabeça de chave
       const n = seeds.length, G = Math.max(2, Math.floor(n / 4)), ko = n >= 64 ? 32 : n >= 32 ? 16 : n >= 16 ? 8 : 4;
-      V40.set(this.key, { n: (V40.get('mundial-campeoes', []) || []).length + 1, created: new Date().toISOString(), fmt: 'g32', engine: 'gk', G, ko, seeds: seeds.slice(0, G * 4), teams: snap(seeds, by), why: Object.fromEntries(ch.map(c => [c.t.pid, c.why])), res: {}, log: [], score: {} });
+      const two = !!pv.M.ordered;   // lista principal (temporadas): turno e returno nos grupos, ida e volta no mata-mata
+      V40.set(this.key, { n: (V40.get('mundial-campeoes', []) || []).length + 1, created: new Date().toISOString(), fmt: 'g32', engine: 'gk', G, ko, legs: two ? 2 : 1, koLegs: two ? 2 : 1, seeds: seeds.slice(0, G * 4), teams: snap(seeds, by), why: Object.fromEntries(ch.map(c => [c.t.pid, c.why])), res: {}, log: [], score: {} });
     },
     onChampion(ed, S) { const h = V40.get('mundial-campeoes', []) || []; h.push({ n: ed.n, pid: S.champion, name: teamOf(ed, S.champion).name, at: new Date().toISOString() }); V40.set('mundial-campeoes', h); V40.toast(`🌀 ${teamOf(ed, S.champion).name} é o campeão do Super Mundial!`); try { V40.confetti && V40.confetti(true); } catch (e) {} },
     onUnchampion(ed) { V40.set('mundial-campeoes', (V40.get('mundial-campeoes', []) || []).filter(h => h.n !== ed.n)); }
