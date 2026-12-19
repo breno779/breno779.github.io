@@ -761,9 +761,16 @@
     if (!d.unlimited) {
       const ah = aheadInfo(teams, st);
       // jogos de quem foi visto antes que já saíram hoje não gastam o limite normal do dia
-      const todayK = st.day && st.day.d === V40.today() ? st.day.keys : [];
-      const usedAh = ah.A.size ? todayK.filter(k => k.split('§').some(p => ah.A.has(p))).length : 0;
-      if (ah.need || usedAh) { const extra = ah.need + Math.min(usedAh, d.done); d.ahead = ah.need; d.aheadNames = teams.filter(t => ah.A.has(t.pid)).map(t => t.name); d.left = Math.max(0, d.left + extra); d.size += extra; d.flex = true; }
+      // 18/12/2026: o extra do dia é FIXO (o quanto faltava quando o time apareceu adiantado hoje) —
+      // antes contava todo jogo dele no dia e o "máximo de hoje" crescia a cada jogo
+      const T0 = V40.today();
+      let book = (st.day && st.day.d === T0 && st.day.ah) || {};
+      let changed = false;
+      ah.A.forEach(p => { if (!(p in book)) { book[p] = Math.max(0, ah.mx - (ah.J[p] || 0)); changed = true; } });
+      if (changed && st.day && st.day.d === T0) { const s2 = l4(); if (s2.day && s2.day.d === T0) { s2.day.ah = book; V40.set(L4_KEY, s2); } }
+      else if (changed) { const s2 = l4(); s2.day = { d: T0, keys: [], ah: book }; V40.set(L4_KEY, s2); }
+      const extra = Object.keys(book).reduce((x, p) => x + (ah.A.has(p) ? book[p] : 0), 0);
+      if (extra || ah.need) { d.ahead = ah.need; d.aheadNames = teams.filter(t => ah.A.has(t.pid)).map(t => t.name); d.size += extra; d.left = Math.max(0, d.size - d.done); d.flex = true; }
     }
     for (let i = 0; i < teams.length; i++) for (let j = i + 1; j < teams.length; j++) if (!st.res[pairKey(teams[i].pid, teams[j].pid)]) avail++;
     d.avail = avail;
