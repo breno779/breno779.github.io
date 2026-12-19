@@ -297,11 +297,15 @@
       });
       pool = rest.concat([...byBase.values()]);
     }
+    // 19/12/2026 (pedido): nomes repetidos (ex.: Quarteto Fantástico de 2005 e de 2015) ganham o ano em todas as tabelas
+    const baseCnt = {}; pool.forEach(t => { if (t.kind !== 'serie') baseCnt[t.base] = (baseCnt[t.base] || 0) + 1; });
+    const yearOfT = t => { for (const u of t.units) { const tx = String((u.it && u.it.text) || ''); const m = tx.match(/\((\d{4})\)/); if (m) return m[1]; const p2 = tx.match(/Parte\s+(\d+)/i); if (p2) return 'Parte ' + p2[1]; } return ''; };
     const list = pool.filter(t => t.whole || (projectAll ? released(t) : t.units.every(unitDone))).map(t => {
       const multi = !t.whole && t.kind === 'serie' && seriesSeasons[t.base] && seriesSeasons[t.base].size > 1;
       t.name = t.kind === 'serie' && multi ? `${t.base} ${typeof t.season === 'number' ? 'T' + t.season : t.season}` : t.base;
       // Homem-Aranha (2017, animado): série inteira = 1 time; o nome não pode confundir com o filme de 2002
       if (t.units.some(u => u.it && u.it.key === 'k54')) t.name = 'Homem-Aranha (série de 2017)';
+      else if (t.kind !== 'serie' && baseCnt[t.base] > 1) { const y = yearOfT(t); if (y) t.name = `${t.base} (${y})`; }
       t.items = t.units.map(u => u.it);
       t.done = true; t.inProgress = false;
       t.poster = null;
