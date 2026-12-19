@@ -227,12 +227,22 @@
   const TEMP_RE = /^v40-(temp\d|temp-|fim-|pen-pend|elektra-|demolidor-|nex-resync|liga-excess|eps-move)/;
   const TEMP_SH = 4;
   const tShard = k => { let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return h % TEMP_SH; };
-  V40.tempSyncPush = async function (db) {
+  const doneCount = obj => Object.keys(obj).filter(k => /^v40-temp\d+$/.test(k)).reduce((n, k) => { try { const v = JSON.parse(obj[k]); return n + (v && v.champAt ? 1 : 0) + Object.keys((v && v.res) || {}).length / 1e6; } catch (e) { return n; } }, 0);
+  V40.tempSyncPush = async function (db, safe) {
     if (window.V40_LIST) return;
+    if (safe) {
+      // envio automático: não cobre a nuvem com temporadas "menos avançadas" (ex.: celular que ainda não trouxe)
+      const loc = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && TEMP_RE.test(k)) loc[k] = localStorage.getItem(k); }
+      const snaps = await Promise.all(Array.from({ length: TEMP_SH }, (_, i) => db.collection(COL).doc(docMain() + '-temp' + i).get().catch(() => null)));
+      const cloud = {}; snaps.forEach(sn => { try { if (sn && sn.exists) Object.assign(cloud, JSON.parse(sn.data().data || '{}')); } catch (e) {} });
+      if (doneCount(cloud) > doneCount(loc)) return { skipped: true };
+    }
     const parts = Array.from({ length: TEMP_SH }, () => ({}));
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && TEMP_RE.test(k)) parts[tShard(k)][k] = localStorage.getItem(k); }
     const at = new Date().toISOString();
-    for (let i = 0; i < TEMP_SH; i++) await db.collection(COL).doc(docMain() + '-temp' + i).set({ data: JSON.stringify(parts[i]), at });
+    let nk = 0, bytes = 0;
+    for (let i = 0; i < TEMP_SH; i++) { const d = JSON.stringify(parts[i]); nk += Object.keys(parts[i]).length; bytes += d.length; await db.collection(COL).doc(docMain() + '-temp' + i).set({ data: d, at, device: V40.deviceName() }); }
+    return { nk, kb: Math.round(bytes / 1024) };
   };
   V40.tempSyncPull = async function (db) {
     if (window.V40_LIST) return 0;
@@ -262,7 +272,7 @@
       V40.saveSyncBase(p.items);
       try { V40.shareCovers && V40.shareCovers(db); } catch (e) {}
       try { V40.futSyncCloud && V40.futSyncCloud(db, docMain()); } catch (e) {}
-      try { await V40.tempSyncPush(db); } catch (e) { console.error(e); }
+      try { await V40.tempSyncPush(db, true); } catch (e) { console.error(e); }
       setStatus('✅ Enviado ' + V40.nowHM());
       if (!silent) V40.toast('☁️ Enviado pra nuvem');
       await maybeCloudBackup(db);
@@ -546,6 +556,8 @@
       <label class="v40-check-row"><input type="checkbox" id="v40SyncAuto" ${st.auto ? 'checked' : ''}><span>🔄 Automática: envia sozinha depois de mudar, e AVISA quando o outro aparelho tem algo mais novo</span></label>
       <label class="v40-check-row"><input type="checkbox" id="v40SyncMergeAuto" ${st.autoMerge ? 'checked' : ''}><span>🤝 Juntar sozinho: em vez de só avisar, já traz o que mudou no outro aparelho (marcar, desmarcar, notas). O que você mudou aqui nunca é apagado, e dá pra desfazer. Precisa da automática ligada nos dois.</span></label>
       <div class="v40-sim" id="v40SyncStatus">${V40.syncMsg || (st.lastPushAt ? 'Último envio: ' + new Date(st.lastPushAt).toLocaleString('pt-BR') : 'Ainda não enviou nada')}</div>
+      ${window.V40_LIST ? '' : `<div class="v40-sim" style="margin-top:8px;"><b>📅 Temporadas</b> (T1…T25, copas, Balsa, Recopa)<br><small class="v40-muted">Vão junto no "Enviar agora". Se num aparelho elas não aparecerem, envie do aparelho certo e traga no outro:</small>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"><button id="v40TempPushBtn">⬆️ Enviar temporadas deste aparelho</button><button id="v40TempPullBtn">⬇️ Trazer temporadas da nuvem</button></div><div id="v40TempMsg" class="v40-muted" style="margin-top:4px;"></div></div>`}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
         <button id="v40SyncPushBtn">⬆️ Enviar agora</button>
         <button id="v40SyncCmpBtn" class="v40-primary">🔍 Comparar com a nuvem</button>
@@ -566,6 +578,24 @@
       if (st.autoMerge) V40.openSyncCompare();   // primeira vez: deixa os dois lados iguais (vira a base)
     });
     document.getElementById('v40SyncPushBtn').addEventListener('click', () => V40.syncPush());
+    const tm = document.getElementById('v40TempMsg');
+    const tp = document.getElementById('v40TempPushBtn');
+    if (tp) tp.addEventListener('click', async () => {
+      const n = Object.keys(localStorage).filter(k => /^v40-temp\d+$/.test(k)).length;
+      if (!confirm(`Enviar as temporadas DESTE aparelho (${n} temporada(s) com dados) pra nuvem? Elas substituem as que estão lá.`)) return;
+      tm.textContent = '⬆️ Enviando…';
+      try { const r = await V40.tempSyncPush(await V40.firestore()); tm.textContent = `✅ Enviado: ${r.nk} itens (${r.kb} KB).`; } catch (e) { tm.textContent = '⚠️ Não deu: ' + (e.message || e); }
+    });
+    const tl = document.getElementById('v40TempPullBtn');
+    if (tl) tl.addEventListener('click', async () => {
+      if (!confirm('Trocar as temporadas DESTE aparelho pelas da nuvem?')) return;
+      tm.textContent = '⬇️ Buscando…';
+      try {
+        try { const bk = {}; Object.keys(localStorage).filter(k => TEMP_RE.test(k)).forEach(k => { bk[k] = localStorage.getItem(k); }); V40.archivePut && V40.archivePut('backup-temp-' + Date.now(), JSON.stringify(bk)); } catch (e) {}
+        const n = await V40.tempSyncPull();
+        tm.textContent = n ? `✅ Trouxe ${n} itens. As temporadas agora estão iguais às da nuvem.` : '⚠️ A nuvem ainda não tem temporadas — primeiro envie do aparelho certo (com a v40.10.3 ou mais nova).';
+      } catch (e) { tm.textContent = '⚠️ Não deu: ' + (e.message || e); }
+    });
     document.getElementById('v40SyncCmpBtn').addEventListener('click', V40.openSyncCompare);
     document.getElementById('v40SyncBkBtn').addEventListener('click', V40.openCloudBackups);
   };
