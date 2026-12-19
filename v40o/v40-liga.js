@@ -864,7 +864,9 @@
     if (!table.length) return '<div class="stat-card"><p>Ninguém em campo ainda. Conclua um filme ou uma temporada e ele entra no campeonato.</p></div>';
     const prev = prevSnapshot(hist);
     const leader = table[0];
-    const rows = table.map(t => `<div class="v40-l4row g9 ${t.zone === 'liberta' ? 'lib' : ''}">
+    // lista principal (19/12/2026): é o 📈 Ranking Geral — sem zona de vaga; só o 1º em verde (vale título no fim da lista)
+    const RG = !!V40.ligaMainList;
+    const rows = table.map(t => `<div class="v40-l4row g9 ${RG ? (t.pos === 1 && t.J ? 'top1' : '') : t.zone === 'liberta' ? 'lib' : ''}">
         <span class="lpos">${t.pos}º</span>
         <span class="lname">${t.pos === 1 && t.J ? '👑 ' : ''}${t.icon} ${V40.teamLink(t)}${t.special ? ` <small class="v40-prog">${t.special}</small>` : ''}${t.inProgress ? ' <small class="v40-prog">em andamento</small>' : ''}${t.bonus ? ` <small class="v40-prog" title="pontos dos jogos entre as temporadas (T1 × T2…)">+${t.bonus} pts T×T</small>` : ''} ${moveHtml(prev && prev.titles[t.pid], t.pos)}</span>
         <span>${t.J}</span><span>${t.V}</span><span>${t.E}</span><span>${t.D}</span><span>${t.GP}:${t.GC}</span><span>${t.SG > 0 ? '+' : ''}${t.SG}</span>
@@ -879,10 +881,10 @@
         <button class="v40-link" data-goto="jogos">⚽ Jogar a próxima partida ›</button>
       </div>
       <div class="stat-card">
-        <h4>📋 Classificação</h4>
+        <h4>${RG ? '📈 Ranking Geral' : '📋 Classificação'}</h4>
         <div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>
         ${rows}
-        <div class="v40-legend"><span><i class="zc"></i>1º ao ${V40.libSlots(table.length)}º: Copa do Infinito${V40.libSlots(table.length) < LIB_MAX() ? ` (cada time novo abre mais 1 vaga, até ${LIB_MAX()})` : ''}</span></div>
+        ${RG ? `<div class="v40-legend"><span><i class="zc" style="background:#3ecf6e"></i>1º lugar: no fim da lista é campeão do 📈 Ranking Geral (vale título na 🏛️ Estante, não dá vaga). Os melhores sem vaga pelas copas entram no Super Mundial pelo ranking.</span></div>` : `<div class="v40-legend"><span><i class="zc"></i>1º ao ${V40.libSlots(table.length)}º: Copa do Infinito${V40.libSlots(table.length) < LIB_MAX() ? ` (cada time novo abre mais 1 vaga, até ${LIB_MAX()})` : ''}</span></div>`}
         <p class="v40-muted" style="margin:6px 0 0;">Vitória 3 · empate 1 · derrota 0. Desempate: vitórias ▸ saldo de gols ▸ gols marcados ▸ confronto direto ▸ ordem alfabética. Jogo decidido na mão conta 1×0 (ou 0×0 no empate). Cada temporada é um time; só entra o que você concluiu. ⚡ Clássico = mesma franquia ou mesma série. ▲▼ = desde a rodada anterior.</p>
       </div>
       <button class="big-action v40-share-btn" id="v40ShareLiga">📤 Compartilhar a tabela como imagem</button>`;
@@ -1573,7 +1575,7 @@
     const heroRows = V40.heroLeague();
     const hist = recordHistory(V40.leagueTable(all), heroRows);
     const hist4 = recordL4History(table, prog.rodada);
-    const tabs = [['titulos', '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Copa do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico'], ['artilharia', '⚽ Artilharia'], ['copas', '🏟 Copas extras'], ['recap', '🎬 Retrospectiva']];
+    const tabs = [['titulos', V40.ligaMainList ? '📈 Ranking Geral' : '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Copa do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico'], ['artilharia', '⚽ Artilharia'], ['copas', '🏟 Copas extras'], ['recap', '🎬 Retrospectiva']];
     // 18/12/2026: competições do fim da lista (Copa Nexus, Liga dos Piores, Recopa) vêm de v40-fimlista.js
     const extra = (V40.ligaExtraTabs || []);
     extra.forEach(x => tabs.push([x.key, x.label]));

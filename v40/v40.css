@@ -837,3 +837,7 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 .v40-l4row .hmove { font-size: .72em; font-weight: 700; margin-left: 4px; white-space: nowrap; }
 .v40-l4row .hmove.up { color: #3ecf6e; }
 .v40-l4row .hmove.down { color: #ff5b4f; }
+
+/* 📈 Ranking Geral: 1º lugar com marca verde no canto (19/12/2026) */
+.v40-l4row.top1 { position: relative; }
+.v40-l4row.top1::before { content: ''; position: absolute; left: -4px; top: 3px; bottom: 3px; width: 4px; border-radius: 2px; background: #3ecf6e; }

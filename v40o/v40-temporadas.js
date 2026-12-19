@@ -401,6 +401,8 @@
       [['inf', '♾️ Copa do Infinito'], ['nex', '🌐 Copa Nexus'], ['rc', '🔁 Recopa'], ['sb', '⛓️ Liga da Balsa']].forEach(([kind, lab]) => { const c = champOf(`temp${k}-${kind}`); if (c) put3(c, null, null, `${lab} ${T}`); });
     }
     const rc = V40.get('fim-recopa', null); if (rc && rc.champion) put3(rc.champion, null, null, '🔁 Recopa');
+    // 📈 Ranking Geral: o 1º da Liga do Infinito no fim da lista leva o título
+    try { const all = typeof items !== 'undefined' ? items : []; const pg = V40.ligaProgress(); if (all.length && all.every(i => i.done || ['k172', 'k174'].includes(i.key)) && pg.played >= pg.total) { const r1 = ranking()[0]; if (r1) put3(r1.pid, null, null, '📈 Ranking Geral'); } } catch (e) {}
     (V40.get('mundial-campeoes', []) || []).forEach(c => put3(c.pid, c.name, null, `🌀 Super Mundial${c.n > 1 ? ' ' + c.n : ''}`));
     (V40.get('liga4-campeoes', []) || []).forEach(c => put3(c.pid, c.name, null, `♾️ Copa do Infinito (geral) ${c.n || ''}`.trim()));
     const ec = V40.get('eps-copa', null); if (ec && ec.champion) { const inf = (ec.info || []).find(c => c.pid === ec.champion); put3(ec.champion, inf ? inf.name : ec.champion, '📺', '🏆 Copa dos Campeões'); }
