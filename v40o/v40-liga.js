@@ -2219,6 +2219,44 @@
     return gone.length;
   };
   V40.rateSnapNow = () => V40.set(RSNAP, curSigs());   // grava as notas atuais sem refazer jogos
+  // 19/12/2026 (pedido): acabou o 10,1–10,5 — quem tinha volta pra 10 (o boost por franquia substitui), sem refazer jogos
+  setTimeout(() => {
+    try {
+      if (V40.get('plus-off-1219', false) || typeof items === 'undefined') return;
+      let n = 0; items.forEach(it => { if (it && it.plus) { delete it.plus; n++; } });
+      V40.set('plus-off-1219', true);
+      if (n) { V40.noRateRedo = true; save(); try { render(); } catch (e) {} V40.toast(`🔟 ${n} nota(s) de 10,1–10,5 viraram 10 (agora vale o boost por franquia)`); }
+    } catch (e) { console.error(e); }
+  }, 2000);
+  // 🔎 lupa em toda tabela de pontos corridos: digita o nome e mostra a posição (19/12/2026)
+  const normS = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function addTableSearch(root) {
+    root.querySelectorAll('.v40-l4row.head').forEach(head => {
+      const table = head.parentElement; if (!table || table.dataset.srch) return;
+      const rows = [...table.querySelectorAll('.v40-l4row:not(.head)')]; if (rows.length < 6) return;
+      table.dataset.srch = '1';
+      const box = document.createElement('div'); box.className = 'v40-tsearch';
+      box.innerHTML = `<input type="search" placeholder="🔎 Procurar time na tabela…"><div class="v40-tsearch-out"></div>`;
+      table.parentElement.insertBefore(box, table);
+      const inp = box.querySelector('input'), out = box.querySelector('.v40-tsearch-out');
+      inp.addEventListener('input', () => {
+        rows.forEach(r => r.classList.remove('v40-tsearch-hit'));
+        const q = normS(inp.value.trim()); if (q.length < 2) { out.innerHTML = ''; return; }
+        const hits = rows.filter(r => normS((r.querySelector('.lname') || r).textContent).includes(q));
+        if (!hits.length) { out.innerHTML = '<span class="v40-muted">Nenhum time com esse nome nesta tabela.</span>'; return; }
+        hits.forEach(r => r.classList.add('v40-tsearch-hit'));
+        out.innerHTML = hits.slice(0, 6).map(r => { const pos = (r.querySelector('.lpos') || {}).textContent || ''; const nm = ((r.querySelector('.lname') || {}).textContent || '').trim(); const pts = (r.querySelector('.lpts') || {}).textContent || ''; return `<div><b>${V40.esc(pos.trim())}</b> ${V40.esc(nm)} · ${V40.esc(pts)} pts</div>`; }).join('') + (hits.length > 6 ? `<small class="v40-muted">+${hits.length - 6}</small>` : '');
+        hits[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+    });
+  }
+  V40.addTableSearch = addTableSearch;
+  (function watchSearch() {
+    let tm = null;
+    const run = () => { clearTimeout(tm); tm = setTimeout(() => { const el = document.getElementById('tabLiga'); if (el) addTableSearch(el); }, 120); };
+    const start = () => { const el = document.getElementById('tabLiga'); if (!el) return setTimeout(start, 500); new MutationObserver(run).observe(el, { childList: true, subtree: true }); run(); };
+    start();
+  })();
   function rateWatch() {
     const now = curSigs();
     const snap = V40.get(RSNAP, null);

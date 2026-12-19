@@ -621,7 +621,7 @@
     t.units.forEach(u => {
       const it = u.it || {};
       const bonus = it.favorite ? 0.3 : 0;
-      if (typeof it.rating === 'number' && it.rating > 0) { vals.push(it.rating + (it.rating >= 10 && typeof it.plus === 'number' ? Math.min(0.5, it.plus) : 0) + bonus); return; }
+      if (typeof it.rating === 'number' && it.rating > 0) { vals.push(Math.min(10, it.rating) + bonus); return; }
       const eps = Array.isArray(it.epRatings) ? it.epRatings.slice(u.from || 0, u.to == null ? undefined : u.to).filter(v => typeof v === 'number') : [];
       if (eps.length) vals.push(eps.reduce((a, b) => a + b, 0) / eps.length + bonus);
     });

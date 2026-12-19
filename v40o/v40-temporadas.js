@@ -456,8 +456,14 @@
       }
     } else h += `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou.</b><br><span class="v40-muted">A ${T} acaba em ${whenTxt(k)}; até lá, cada título novo entra e joga contra todos.</span></div>`;
     h += `</div>`;
+    // ▲▼ posições desde a rodada anterior (tira os últimos n/2 jogos e compara)
+    const prevPos = {};
+    { const per = Math.max(1, Math.floor(tab.length / 2)), lg = st.log || [];
+      if (lg.length > per) { const cut = new Set(lg.slice(-per)); const r0 = {}, s0 = {}; Object.keys(st.res).forEach(key => { if (!cut.has(key)) { r0[key] = st.res[key]; if (st.sc[key]) s0[key] = st.sc[key]; } });
+        standings(k, Object.assign({}, st, { res: r0, sc: s0, log: lg.slice(0, -per) })).forEach((r, n) => { prevPos[r.pid] = n + 1; }); } }
+    const mv = (pid, now) => { const p = prevPos[pid]; if (!p || p === now) return ''; return p > now ? ` <span class="hmove up">▲${p - now}</span>` : ` <span class="hmove down">▼${now - p}</span>`; };
     h += `<div class="stat-card"><h4>📋 Tabela da ${T}</h4><p class="v40-muted" style="margin-top:-4px;">🟢 1º–${s.inf}º Copa do Infinito · 🔵 ${s.inf + 1}º–${s.inf + s.nex}º Copa Nexus · 🔴 ${s.pio} últimos rebaixados (⛓️ Liga da Balsa)</p>
-      <div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${tab.map((r, n) => `<div class="v40-l4row g9 ${zoneOf(r.pid, n)}"><span class="lpos">${n + 1}º</span><span class="lname">${r.icon} ${V40.teamLink ? V40.teamLink(r.t) : esc(r.name)}${V40.penBadge(r.pen)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div></div>`;
+      <div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${tab.map((r, n) => `<div class="v40-l4row g9 ${zoneOf(r.pid, n)}"><span class="lpos">${n + 1}º</span><span class="lname">${r.icon} ${V40.teamLink ? V40.teamLink(r.t) : esc(r.name)}${V40.penBadge(r.pen)}${mv(r.pid, n + 1)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div></div>`;
     const last = (st.log || []).slice(-10).reverse();
     if (last.length) {
       const M = {}; members(k, st).forEach(x => { M[x.i] = x.t; });

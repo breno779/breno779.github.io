@@ -828,3 +828,12 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 .v40-gt td.p{font-weight:800;color:var(--gold,#e8b84a)}
 .v40-gt tr.q td{background:rgba(232,184,74,.08)}
 .v40-gt tr.q td:first-child{box-shadow:inset 3px 0 0 #3ecf8e}
+
+/* 🔎 lupa nas tabelas (19/12/2026) */
+.v40-tsearch { margin: 6px 0 8px; }
+.v40-tsearch input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.25); color: inherit; font: inherit; }
+.v40-tsearch-out { font-size: .82rem; margin-top: 4px; line-height: 1.5; }
+.v40-l4row.v40-tsearch-hit { outline: 2px solid var(--gold, #e8b84a); outline-offset: -2px; background: rgba(232,184,74,.14) !important; }
+.v40-l4row .hmove { font-size: .72em; font-weight: 700; margin-left: 4px; white-space: nowrap; }
+.v40-l4row .hmove.up { color: #3ecf6e; }
+.v40-l4row .hmove.down { color: #ff5b4f; }

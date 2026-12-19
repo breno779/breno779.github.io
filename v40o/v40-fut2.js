@@ -55,7 +55,18 @@
   V40.teamStrength = function (t) {
     const r = str0.apply(this, arguments);
     if (r == null || !t || !t.pid) return r;
-    return Math.max(1, Math.min(11.2, r + V40.futForm(t.pid).adj));
+    // 🚀 boost por franquia (19/12/2026): Vingadores (filmes) +10%, Homem-Aranha (filmes e séries, Aranhaverso) +10%,
+    // Quarteto Fantástico (filmes, menos o de 2015) +5% — vale dos próximos jogos em diante
+    return Math.max(1, Math.min(12, (r + V40.futForm(t.pid).adj) * (1 + V40.teamBoost(t))));
+  };
+  V40.teamBoost = function (t) {
+    if (!t) return 0;
+    const nm = String(t.name || t.base || ''), serie = t.kind === 'serie', txt = (t.units || []).map(u => (u.it && u.it.text) || '').join(' ');
+    if (/One-Shot/i.test(nm)) return 0;
+    if (/Homem-Aranha|Aranhaverso|Spider-?Man|Spider-Noir/i.test(nm)) return 0.10;
+    if (!serie && /Vingadores/.test(nm)) return 0.10;
+    if (!serie && /Quarteto Fantástico/.test(nm) && !/2015/.test(nm + ' ' + txt)) return 0.05;
+    return 0;
   };
 
   // ---------- suspensões (vermelho) e lesões ----------

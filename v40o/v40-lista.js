@@ -368,7 +368,7 @@
           other.items.forEach(o => { const m = mine[o.key]; if (!m) return;
             if (!o.done) return;
             if (m.favorite && !o.favorite) { o.favorite = true; n++; }
-            if (typeof m.plus === 'number' && m.plus > 0 && o.rating === 10 && !(o.plus > 0)) { o.plus = m.plus; n++; } });
+          });
           if (n) localStorage.setItem(ok, JSON.stringify(other));
         }
       }
