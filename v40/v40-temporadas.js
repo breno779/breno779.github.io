@@ -22,11 +22,17 @@
   if (!V40 || !V40.ligaMainList || !V40._fim) return;
   const F = V40._fim, esc = F.esc;
   // 18/12/2026 (pedido): 8 temporadas, uma a cada 12,5% da lista — mais vagas de campeão no Mundial
-  const NT = 8;
-  const CUTS = Array.from({ length: NT }, (_, i) => (i + 1) / NT);
-  const NAMES = CUTS.map((_, i) => 'T' + (i + 1));
+  // 19/12/2026 (pedido): temporadas quinzenais — fecham todo dia 01 e 15, até 01/12/2027 (25 no total).
+  // T1 e T2 ficam como eram (corte em 12,5% e 25% da lista, congelado).
+  const SEASON_DATES = (() => { const out = []; for (let m = 1; m <= 11; m++) { const mm = String(m).padStart(2, '0'); out.push(`2027-${mm}-01`, `2027-${mm}-15`); } out.push('2027-12-01'); return out; })();
+  const NT = 2 + SEASON_DATES.length;   // 25
+  const OLD_CUTS = [1 / 8, 2 / 8];
+  const NAMES = Array.from({ length: NT }, (_, i) => 'T' + (i + 1));
   const LAST = NT;
-  const pct = k => String(Math.round(CUTS[k - 1] * 1000) / 10).replace('.', ',');
+  const closeDate = k => k >= 3 ? SEASON_DATES[k - 3] : null;
+  const dayBefore = d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 1); return x.toISOString().slice(0, 10); };
+  const pct = k => String(Math.round(OLD_CUTS[k - 1] * 1000) / 10).replace('.', ',');
+  const whenTxt = k => k <= 2 ? `${pct(k)}% da lista` : `${V40.fmtBR(closeDate(k), true)}`;
   const REL = 12;
   const d10 = x => String(x || '').slice(0, 10);
 
@@ -48,9 +54,16 @@
   }
   // data em que a lista chegou a 25/50/75/100% (null = ainda não chegou)
   function cutoffs() {
-    const all = (typeof items !== 'undefined' ? items : []);
-    const done = all.filter(i => i.done).map(i => d10(i.completedAt) || '0000-00-00').sort();
-    return CUTS.map(c => { const need = Math.ceil(all.length * c); return done.length >= need ? done[need - 1] : null; });
+    let old = V40.get('temp-cuts-old', null);
+    if (!old || old.length < 2 || !old[0] || !old[1]) {
+      const all = (typeof items !== 'undefined' ? items : []);
+      const done = all.filter(i => i.done).map(i => d10(i.completedAt) || '0000-00-00').sort();
+      old = OLD_CUTS.map(c => { const need = Math.ceil(all.length * c); return done.length >= need ? done[need - 1] : null; });
+      if (old[0] && old[1]) V40.set('temp-cuts-old', old);
+    }
+    const t0 = V40.today();
+    // temporada quinzenal: o corte é o dia anterior ao fechamento (quem você terminar no dia 01/15 já é da próxima)
+    return Array.from({ length: NT }, (_, i) => i < 2 ? old[i] : (t0 >= SEASON_DATES[i - 2] ? dayBefore(SEASON_DATES[i - 2]) : null));
   }
   V40.tempCutoffs = cutoffs;
 
@@ -333,6 +346,7 @@
   };
   // ---------- 🌀 Super Mundial e 🔁 Recopa ----------
   V40.tempRecopaPair = () => [champOf(`temp${LAST}-inf`), champOf(`temp${LAST}-nex`)];
+  const MUN_N = 64; V40.tempMundialN = MUN_N;
   V40.tempMundialSlots = function () {
     const by = F.liveBy(), rows = [], chosen = [], has = p => chosen.some(c => c.t.pid === p);
     const add = (label, pid, wait) => { const t = pid && by[pid]; rows.push({ label, champ: t || null, wait }); if (t && !has(t.pid)) chosen.push({ t, why: label, how: 'campeão' }); };
@@ -340,7 +354,8 @@
     // Copa Nexus, depois Liga / Copa dos Campeões / sede, e por último o ranking. A Recopa vale só o título.
     for (let k = 1; k <= NT; k++) add(`♾️ Copa do Infinito ${NAMES[k - 1]}`, champOf(`temp${k}-inf`), !champOf(`temp${k}-inf`));
     for (let k = 1; k <= NT; k++) add(`🌐 Copa Nexus ${NAMES[k - 1]}`, champOf(`temp${k}-nex`), !champOf(`temp${k}-nex`));
-    for (let k = 1; k <= NT; k++) add(`🏅 Liga ${NAMES[k - 1]}`, leagueDone(k) ? (standings(k)[0] || {}).pid : null, !leagueDone(k));
+    // 19/12/2026: com 25 temporadas o campeão da Liga não tem vaga direta — tem prioridade no ranking
+    const ligaChamps = []; for (let k = 1; k <= NT; k++) if (leagueDone(k)) { const p = (standings(k)[0] || {}).pid; if (p) ligaChamps.push({ p, k }); }
     const ec = V40.get('eps-copa', null);
     if (ec && ec.champion) {
       const p = String(ec.champion).split(':'), key = p[1], e = +p[2];
@@ -350,13 +365,15 @@
     const nChamp = chosen.length;
     const host = V40.tempHost();
     if (host) { by[host.pid] = by[host.pid] || host; rows.push({ label: HOST_LABEL, champ: host, wait: false }); if (!has(host.pid)) chosen.push({ t: host, why: HOST_LABEL, how: 'host' }); }
-    ranking().forEach(r => { if (chosen.length < 32 && by[r.pid] && !has(r.pid)) chosen.push({ t: by[r.pid], why: `📈 Ranking geral (${r.pos}º da Liga do Infinito) — pote mais fraco`, how: 'rank' }); });
+    const rkAll = ranking(), posOf = p => (rkAll.find(r => r.pid === p) || {}).pos || 999;
+    ligaChamps.slice().sort((a, b) => posOf(a.p) - posOf(b.p)).forEach(({ p, k }) => { if (chosen.length < MUN_N && by[p] && !has(p)) chosen.push({ t: by[p], why: `📈 Ranking — prioridade: campeão da 🏅 Liga ${NAMES[k - 1]} (${posOf(p)}º geral)`, how: 'rank' }); });
+    rkAll.forEach(r => { if (chosen.length < MUN_N && by[r.pid] && !has(r.pid)) chosen.push({ t: by[r.pid], why: `📈 Ranking geral (${r.pos}º da Liga do Infinito) — pote mais fraco`, how: 'rank' }); });
     return { rows, chosen, nChamp, F: { table: [], by }, ordered: true };
   };
   const MREG = F.MUNDIAL.rules;
   MREG.length = 0;
   MREG.push('🏟️ Convidado (Sede): Vingadores: Guerras Secretas — o Mundo Bélico, onde o filme se passa, sedia o Super Mundial.');
-  MREG.push('32 vagas. Campeões de cada temporada (T1–T8) o campeão da Liga, da ♾️ Copa do Infinito e da 🌐 Copa Nexus, mais a 🏆 Copa dos Campeões.', 'Campeão que já tem vaga não abre vaga de vice: as vagas que sobram vão pelo 📈 ranking geral — a tabela da Liga do Infinito com a lista toda (os melhores que não se classificaram pelas copas).', 'Quem entra pelo ranking vai pros potes mais fracos → cai em grupo com os cabeças de chave (chave mais difícil).', 'Copas extras e Copas Surpresa não dão vaga — contam na 🏛️ Estante de títulos.', '8 grupos de 4 → oitavas → quartas → semis → 3º lugar → final.');
+  MREG.push('64 vagas. Campeões de cada temporada (T1–T25): ♾️ Copa do Infinito e 🌐 Copa Nexus, mais a 🏆 Copa dos Campeões e a sede.', 'O campeão da 🏅 Liga da temporada não tem vaga direta: tem prioridade nas vagas do 📈 ranking.', 'Campeão que já tem vaga não abre vaga de vice: as vagas que sobram vão pelo 📈 ranking geral — a tabela da Liga do Infinito com a lista toda (os melhores que não se classificaram pelas copas).', 'Quem entra pelo ranking vai pros potes mais fracos → cai em grupo com os cabeças de chave (chave mais difícil).', 'Copas extras e Copas Surpresa não dão vaga — contam na 🏛️ Estante de títulos.', '16 grupos de 4 (passam os 2 primeiros) → 16-avos → oitavas → quartas → semis → 3º lugar → final.');
 
   // ---------- 🏛️ Estante de títulos ----------
   function estante() {
@@ -392,13 +409,13 @@
     // cor da linha: depois que as copas foram montadas, vale onde o time está de verdade
     const edOf = x => V40.get(`temp${k}-${x}`, null), eI = edOf('inf'), eN = edOf('nex'), eB = edOf('sb');
     const zoneOf = (pid, n) => (eI && eI.seeds.includes(pid)) ? 'v40-q' : (eB && eB.seeds.includes(pid)) ? 'v40-z' : (eN && eN.seeds.includes(pid)) ? 'v40-nx' : eB ? '' : (n < s.inf && !eI) ? 'v40-q' : n >= tab.length - s.pio ? 'v40-z' : (!eN && n >= s.inf) ? 'v40-nx' : '';
-    const cutTxt = cuts[k - 1] ? `corte em ${pct(k)}% da lista (${V40.fmtBR(cuts[k - 1], true)})` : `aberta até a lista chegar a ${pct(k)}% — títulos novos vão entrando`;
-    const locked = !cuts[k - 1];
+    const cutTxt = k <= 2 ? `corte em ${pct(k)}% da lista (${V40.fmtBR(cuts[k - 1], true)})` : cuts[k - 1] ? `fechou em ${whenTxt(k)} (entra o que você terminou até ${V40.fmtBR(cuts[k - 1], true)})` : `aberta até ${whenTxt(k)} — títulos novos vão entrando`;
+    const locked = k <= 2 && !cuts[k - 1];   // quinzenais: dá pra jogar durante a temporada
     const nxt = !done && !locked && nextPair(k, st);
     const relPrev = k > 1 ? sittingOut(k - 1) : [];
     let h = `<div class="stat-card"><h4>🏅 Liga ${T}</h4>
       <p class="v40-muted" style="margin-top:-4px;">${pr.n} times · ${pr.played}/${pr.total} jogos · ${cutTxt}${relPrev.length ? ` · ${relPrev.length} rebaixados da ${NAMES[k - 2]} de fora${promoted(k - 1).length ? ` (${promoted(k - 1).length} subiram pela ⛓️ Liga da Balsa)` : ' (jogando a ⛓️ Liga da Balsa)'}` : ''}</p>`;
-    if (locked) h += `<div class="v40-daydone">🔒 <b>Os jogos da ${T} liberam quando a lista chegar a ${pct(k)}%.</b><br><span class="v40-muted">Até lá a tabela vai juntando os títulos que você terminar (${pr.n} até agora).</span></div>`;
+    if (locked) h += `<div class="v40-daydone">🔒 <b>Os jogos da ${T} liberam quando chegar ${whenTxt(k)}.</b><br><span class="v40-muted">Até lá a tabela vai juntando os títulos que você terminar (${pr.n} até agora).</span></div>`;
     else if (done) h += `<div class="v40-daydone">🏆 <b>Campeão da Liga ${T}: ${tab[0] ? `${tab[0].icon} ${esc(tab[0].name)}` : '—'}</b><br><span class="v40-muted">Agora tem ♾️ Copa do Infinito, 🌐 Copa Nexus e ⛓️ Liga da Balsa da ${T} (nos botões acima).</span></div>`;
     else if (nxt) {
       const left = pr.total - pr.played;
@@ -406,7 +423,7 @@
       { const f = V40.classicPids && V40.classicPids(nxt[0].t.pid, nxt[1].t.pid); if (f && V40.classicBanner) h += V40.classicBanner(f); }
       h += `<div class="v40-l4-match"><div class="v40-l4-team">${nxt[0].t.icon} ${esc(nxt[0].t.name)}</div><span class="v40-l4-draw">×</span><div class="v40-l4-team">${nxt[1].t.icon} ${esc(nxt[1].t.name)}</div></div>
         <div class="v40-fut-btns"><button class="v40-primary" id="v40TpOne" data-watch="1">▶️ Simular jogo</button><button id="v40TpQ">⚡ Direto pro resultado</button>${left > 1 ? `<button id="v40TpAll" data-n="${left}">⏭ Simular os ${left} que faltam</button>` : ''}</div>`;
-    } else h += `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou.</b><br><span class="v40-muted">A ${T} acaba quando a lista chegar a ${pct(k)}%; até lá, cada título novo entra e joga contra todos.</span></div>`;
+    } else h += `<div class="v40-daydone">⏸️ <b>Todo mundo já se enfrentou.</b><br><span class="v40-muted">A ${T} acaba em ${whenTxt(k)}; até lá, cada título novo entra e joga contra todos.</span></div>`;
     h += `</div>`;
     h += `<div class="stat-card"><h4>📋 Tabela da ${T}</h4><p class="v40-muted" style="margin-top:-4px;">🟢 1º–${s.inf}º Copa do Infinito · 🔵 ${s.inf + 1}º–${s.inf + s.nex}º Copa Nexus · 🔴 ${s.pio} últimos rebaixados (⛓️ Liga da Balsa)</p>
       <div class="v40-l4table"><div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>${tab.map((r, n) => `<div class="v40-l4row g9 ${zoneOf(r.pid, n)}"><span class="lpos">${n + 1}º</span><span class="lname">${r.icon} ${V40.teamLink ? V40.teamLink(r.t) : esc(r.name)}${V40.penBadge(r.pen)}</span><span>${r.J}</span><span>${r.V}</span><span>${r.E}</span><span>${r.D}</span><span>${r.GP}:${r.GC}</span><span>${r.SG > 0 ? '+' : ''}${r.SG}</span><span class="lpts">${r.P}</span></div>`).join('')}</div></div>`;
@@ -422,7 +439,7 @@
   function seasonIcon(k) { if (leagueDone(k)) return '✅'; if (canOpen(k)) return cutoffs()[k - 1] ? '⏳' : '▶️'; return '🔒'; }
   function tempHtml() {
     const sel = V40.tempSel;
-    const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">A lista em 8 temporadas (uma a cada 12,5%). Cada uma tem Liga, Copa do Infinito, Copa Nexus, 🔁 Recopa e a ⛓️ Liga da Balsa dos rebaixados (o primeiro terço sobe pra próxima). Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
+    const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">25 temporadas: a T1 e a T2 pelo % da lista, e da T3 em diante uma a cada quinzena (fecham todo dia 01 e 15, até 01/12/2027). Cada uma tem Liga, Copa do Infinito, Copa Nexus, 🔁 Recopa e a ⛓️ Liga da Balsa dos rebaixados (o primeiro terço sobe pra próxima). Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
       <div class="v40-subtabs">${NAMES.map((n, i) => `<button data-tk="${i + 1}" class="${sel.k === i + 1 ? 'on' : ''}">${seasonIcon(i + 1)} ${n}</button>`).join('')}</div>
       <div class="v40-subtabs" style="margin-top:6px;">${PARTS.map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
     let body = '';
@@ -647,36 +664,40 @@
       const T = NAMES[k - 1];
       inf.push(card(`${T}`, champOf(`temp${k}-inf`), C.inf, { icon: '♾️' }));
       nex.push(card(`${T}`, champOf(`temp${k}-nex`), C.nex, { icon: '🌐' }));
-      lig.push(card(`${T}`, leagueDone(k) ? (standings(k)[0] || {}).pid : null, C.liga, { icon: '🏅' }));
+      lig.push({ k, pid: leagueDone(k) ? (standings(k)[0] || {}).pid : null });
     }
     let campPid = null;
     const ec = V40.get('eps-copa', null);
     if (ec && ec.champion) { const p = String(ec.champion).split(':'), key = p[1], e = +p[2]; const t = V40.ligaTeams().find(x => x.kind === 'serie' && (x.units || []).some(u => u.it && u.it.key === key && e >= (u.from || 0) && (u.to == null || e < u.to))); campPid = t && t.pid; }
     const camp = [card('Temporada', campPid, C.camp, { icon: '🏆' })];
     const nChamp = used.size;
-    const NCH = 3 * NT + 1;
+    const NCH = 2 * NT + 1;
     // convidado (sede): Vingadores: Guerras Secretas
     const host = V40.tempHost();
     const hostCard = host ? (() => { const dupH = used.has(host.pid); used.add(host.pid); return `<div class="v40-cl-card on" style="--c:#ff8a3d"><div class="lab">Mundo Bélico</div><div class="box">${host.poster ? `<img src="${host.poster}" alt="" onerror="this.outerHTML='<span class=&quot;ph&quot;>🏟️</span>'">` : '<span class="ph">🏟️</span>'}${dupH ? '<i>já classificado</i>' : ''}</div><div class="nm">${esc(host.name)}</div></div>`; })() : '';
-    const free = Math.max(0, 32 - NCH - (host ? 1 : 0) + dups);   // 3 por temporada + Copa dos Campeões + sede; repetido devolve a vaga pro ranking
-    const rk = ranking().filter(r => by[r.pid] && !used.has(r.pid));
+    const free = Math.max(0, MUN_N - NCH - (host ? 1 : 0) + dups);   // 2 por temporada + Copa dos Campeões + sede; repetido devolve a vaga pro ranking
+    // campeões da Liga da temporada têm prioridade no ranking (pela posição na tabela geral)
+    const rkAll = ranking(), posOf = p => (rkAll.find(r => r.pid === p) || {}).pos || 999;
+    const ligP = lig.filter(x => x.pid && by[x.pid] && !used.has(x.pid)).sort((a, b) => posOf(a.pid) - posOf(b.pid));
+    const seenL = new Set(); const ligU = ligP.filter(x => !seenL.has(x.pid) && seenL.add(x.pid));
+    const rk = ligU.map(x => ({ pid: x.pid, pos: posOf(x.pid), liga: NAMES[x.k - 1] })).concat(rkAll.filter(r => by[r.pid] && !used.has(r.pid) && !seenL.has(r.pid)));
     const base = free - dups;
     const ranks = Array.from({ length: free }, (_, n) => {
-      let h = card(`Ranking ${n + 1}`, null, C.rank, { icon: '📈', now: rk[n] ? by[rk[n].pid].name + ` (${rk[n].pos}º geral)` : null });
+      let h = rk[n] && rk[n].liga ? card(`Ranking ${n + 1}`, rk[n].pid, C.liga, {}) : card(`Ranking ${n + 1}`, null, C.rank, { icon: '📈', now: rk[n] ? by[rk[n].pid].name + ` (${rk[n].pos}º geral)` : null });
+      if (rk[n] && rk[n].liga) h = h.replace(/<\/div>$/, `<div class="dupnote" style="background:rgba(62,207,142,.15);color:#7ee2b3">🏅 campeão da Liga ${rk[n].liga} (prioridade)</div></div>`);
       if (n >= base && dupNames[n - base]) h = h.replace(/<\/div>$/, `<div class="dupnote">🔁 vaga extra: ${esc(dupNames[n - base])} repetiu</div></div>`);
       return h;
     });
-    const legend = [['♾️ Copa do Infinito', C.inf], ['🌐 Copa Nexus', C.nex], ['🏅 Liga da temporada', C.liga], ['🏆 Copa dos Campeões', C.camp], ['📈 Ranking geral (pote mais fraco)', C.rank], ['🏟️ Convidado (Sede) — Mundo Bélico', '#ff8a3d']];
+    const legend = [['♾️ Copa do Infinito', C.inf], ['🌐 Copa Nexus', C.nex], ['🏅 Campeão da Liga (prioridade no ranking)', C.liga], ['🏆 Copa dos Campeões', C.camp], ['📈 Ranking geral (pote mais fraco)', C.rank], ['🏟️ Convidado (Sede) — Mundo Bélico', '#ff8a3d']];
     return `<div class="stat-card v40-cl">
-      <div class="v40-cl-head"><small>TODOS OS CLASSIFICADOS</small><h3>🌀 SUPER MUNDIAL</h3><small>${nChamp} de ${NCH - dups} campeões definidos · ${free} vagas pelo ranking · 32 no total</small></div>
+      <div class="v40-cl-head"><small>TODOS OS CLASSIFICADOS</small><h3>🌀 SUPER MUNDIAL</h3><small>${nChamp} de ${NCH - dups} campeões definidos · ${free} vagas pelo ranking · ${MUN_N} no total</small></div>
       ${row('♾️ Copa do Infinito · campeões', C.inf, inf)}
       ${row('🌐 Copa Nexus · campeões', C.nex, nex)}
-      ${row('🏅 Liga da temporada · campeões', C.liga, lig)}
       ${row('🏆 Copa dos Campeões', C.camp, camp)}
       ${row('📈 Ranking geral (Liga do Infinito)', C.rank, ranks)}
       ${hostCard ? row('🏟️ Convidado (Sede)', '#ff8a3d', [hostCard]) : ''}
       <div class="v40-cl-leg">${legend.map(([l, c]) => `<span style="border-color:${c};color:${c}">${l}</span>`).join('')}</div>
-      <p class="v40-muted" style="margin:8px 0 0;font-size:.75rem;">As vagas do ranking vão pros melhores da tabela geral da Liga do Infinito que não se classificaram pelas copas — só se confirmam no fim da lista (em "agora" está quem ocuparia hoje). Campeão repetido não ocupa vaga dupla: ela vai pro ranking. Potes: 1º os campeões da Copa do Infinito, 2º os da Copa Nexus, depois Liga, Copa dos Campeões e sede, e o ranking no pote mais fraco.</p></div>`;
+      <p class="v40-muted" style="margin:8px 0 0;font-size:.75rem;">As vagas do ranking vão pros melhores da tabela geral da Liga do Infinito que não se classificaram pelas copas — só se confirmam no fim da lista (em "agora" está quem ocuparia hoje). Campeão repetido não ocupa vaga dupla: ela vai pro ranking. Os campeões da 🏅 Liga da temporada têm prioridade nas vagas do ranking. Potes: 1º os campeões da Copa do Infinito, 2º os da Copa Nexus, depois Copa dos Campeões e sede, e o ranking no pote mais fraco.</p></div>`;
   }
   try {
     const st = document.createElement('style');

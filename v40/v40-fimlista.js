@@ -407,17 +407,17 @@
     preview() {
       const M = mundialSlots(); const pend = M.rows.filter(r => r.wait).length;
       const f = V40.finals && V40.finals(); const lock = f && V40.today() < f.mundial ? `🔒 Abre em ${V40.fmtBR(f.mundial, true)}` : null;
-      const html = `<p class="v40-muted">${M.chosen.length} de 32 vagas${pend ? ` · ⏳ ${pend} competição(ões) ainda sem campeão` : ''}.</p>
+      const html = `<p class="v40-muted">${M.chosen.length} de ${V40.tempMundialN || 32} vagas${pend ? ` · ⏳ ${pend} competição(ões) ainda sem campeão` : ''}.</p>
         ${M.chosen.map((c, k) => `<div class="v40-row"><span style="width:2.4em">${k + 1}</span><span style="flex:1">${c.t.icon || ''} <b>${esc(c.t.name)}</b><br><small class="v40-muted">${esc(c.why)}</small></span></div>`).join('')}`;
       return { ok: M.chosen.length >= 8 && !lock, lock: lock || '🔒 Poucos times', M, html, confirm: pend ? `${pend} competição(ões) ainda sem campeão — essas vagas vão pra vices/substitutos. Começar assim mesmo?` : null };
     },
     start(pv) {
-      const ch = pv.M.chosen.slice(0, 32); const by = pv.M.F.by;
+      const ch = pv.M.chosen.slice(0, V40.tempMundialN || 32); const by = pv.M.F.by;
       const rc = V40.get('fim-recopa', null);
       const pos = p => { const i = pv.M.F.table.findIndex(r => r.pid === p); return i < 0 ? 999 : i; };
       let seeds = pv.M.ordered ? ch.map(c => c.t.pid) : ch.map(c => c.t.pid).sort((a, b) => pos(a) - pos(b));
       if (!pv.M.ordered && rc && rc.champion && seeds.includes(rc.champion)) seeds = [rc.champion].concat(seeds.filter(p => p !== rc.champion));   // lista principal: a Recopa não dá mais cabeça de chave
-      const n = seeds.length, G = Math.max(2, Math.floor(n / 4)), ko = n >= 32 ? 16 : n >= 16 ? 8 : 4;
+      const n = seeds.length, G = Math.max(2, Math.floor(n / 4)), ko = n >= 64 ? 32 : n >= 32 ? 16 : n >= 16 ? 8 : 4;
       V40.set(this.key, { n: (V40.get('mundial-campeoes', []) || []).length + 1, created: new Date().toISOString(), fmt: 'g32', engine: 'gk', G, ko, seeds: seeds.slice(0, G * 4), teams: snap(seeds, by), why: Object.fromEntries(ch.map(c => [c.t.pid, c.why])), res: {}, log: [], score: {} });
     },
     onChampion(ed, S) { const h = V40.get('mundial-campeoes', []) || []; h.push({ n: ed.n, pid: S.champion, name: teamOf(ed, S.champion).name, at: new Date().toISOString() }); V40.set('mundial-campeoes', h); V40.toast(`🌀 ${teamOf(ed, S.champion).name} é o campeão do Super Mundial!`); try { V40.confetti && V40.confetti(true); } catch (e) {} },
