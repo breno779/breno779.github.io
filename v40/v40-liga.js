@@ -2231,7 +2231,13 @@
   }
   let rwT = null;
   const saveR = window.save;
-  window.save = function () { const r = saveR.apply(this, arguments); clearTimeout(rwT); rwT = setTimeout(() => { try { rateWatch(); } catch (e) {} }, 800); return r; };
+  // 19/12/2026: lista que veio da nuvem/backup (outro aparelho) não é "nota mudou" — só regrava as notas,
+  // senão o celular apagava os jogos de todo mundo que teve nota mudada no iPad
+  window.save = function () {
+    const r = saveR.apply(this, arguments);
+    if (V40.noRateRedo) { V40.noRateRedo = false; clearTimeout(rwT); try { V40.set(RSNAP, curSigs()); V40.set(RSNAP + '-done', (typeof items !== 'undefined' ? items : []).filter(it => it && it.done).map(it => it.key)); } catch (e) {} return r; }
+    clearTimeout(rwT); rwT = setTimeout(() => { try { rateWatch(); } catch (e) {} }, 800); return r;
+  };
   setTimeout(() => {
     try {
       // uma vez: X-Men, X-Men 2 e Loki T1 tiveram a nota mudada em 01/12/2026, antes disso existir

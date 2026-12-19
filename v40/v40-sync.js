@@ -200,7 +200,7 @@
       }
     }
     try { localStorage.setItem('v40-snap-before-sync', JSON.stringify({ at: new Date().toISOString(), items, trash })); } catch (e) {}
-    items = withOrder(list);
+    V40.noRateRedo = true; items = withOrder(list);
     nextId = items.reduce((m, i) => Math.max(m, i.id), 0) + 1;
     try { enforceTrioAnchor(); } catch (e) {}
     V40._state = null;
@@ -211,7 +211,7 @@
       let prev = null;
       try { prev = JSON.parse(localStorage.getItem('v40-snap-before-sync') || 'null'); } catch (e) {}
       if (!prev) return;
-      items = withOrder(prev.items); trash = prev.trash || []; V40._state = null; save(); render();
+      V40.noRateRedo = true; items = withOrder(prev.items); trash = prev.trash || []; V40._state = null; save(); render();
       V40.toast('↺ Desfeito');
     });
     await V40.syncPush(true);
@@ -223,6 +223,29 @@
   function saveState() { V40.set('sync-state', V40.syncState); }
   function setStatus(msg) { V40.syncMsg = msg; const el = document.getElementById('v40SyncStatus'); if (el) el.textContent = msg; }
 
+  // 📅 temporadas (T1…T25, copas, Balsa, Recopa, punições) vão pra nuvem em documentos à parte (19/12/2026)
+  const TEMP_RE = /^v40-(temp\d|temp-|fim-|pen-pend|elektra-|demolidor-|nex-resync|liga-excess|eps-move)/;
+  const TEMP_SH = 4;
+  const tShard = k => { let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return h % TEMP_SH; };
+  V40.tempSyncPush = async function (db) {
+    if (window.V40_LIST) return;
+    const parts = Array.from({ length: TEMP_SH }, () => ({}));
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && TEMP_RE.test(k)) parts[tShard(k)][k] = localStorage.getItem(k); }
+    const at = new Date().toISOString();
+    for (let i = 0; i < TEMP_SH; i++) await db.collection(COL).doc(docMain() + '-temp' + i).set({ data: JSON.stringify(parts[i]), at });
+  };
+  V40.tempSyncPull = async function (db) {
+    if (window.V40_LIST) return 0;
+    db = db || await V40.firestore();
+    const snaps = await Promise.all(Array.from({ length: TEMP_SH }, (_, i) => db.collection(COL).doc(docMain() + '-temp' + i).get().catch(() => null)));
+    const all = {}; snaps.forEach(sn => { try { if (sn && sn.exists) Object.assign(all, JSON.parse(sn.data().data || '{}')); } catch (e) {} });
+    const ks = Object.keys(all);
+    if (!ks.length) return 0;
+    for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && TEMP_RE.test(k) && !(k in all)) localStorage.removeItem(k); }
+    ks.forEach(k => { try { localStorage.setItem(k, all[k]); } catch (e) {} });
+    try { V40.renderLiga && V40.renderLiga(); } catch (e) {}
+    return ks.length;
+  };
   V40.syncPush = async function (silent) {
     if (window.__v40BlockPush) { setStatus('⚠️ Aparelho novo: primeiro traga seu progresso (ou escolha começar do zero)'); if (!silent) V40.openFreshDevice(); return false; }
     if (!items || items.length < V40.minListSize()) { setStatus('⚠️ Lista local parece incompleta — não enviei'); return false; }
@@ -239,6 +262,7 @@
       V40.saveSyncBase(p.items);
       try { V40.shareCovers && V40.shareCovers(db); } catch (e) {}
       try { V40.futSyncCloud && V40.futSyncCloud(db, docMain()); } catch (e) {}
+      try { await V40.tempSyncPush(db); } catch (e) { console.error(e); }
       setStatus('✅ Enviado ' + V40.nowHM());
       if (!silent) V40.toast('☁️ Enviado pra nuvem');
       await maybeCloudBackup(db);
@@ -332,7 +356,7 @@
       <button class="v40-pick" id="v40SyncUseLocal"><b>⬆️ Usar o deste aparelho</b><br><small>A nuvem fica igual a este aparelho.</small></button>` : ''}`);
     const applyRemoteItems = (newItems, label) => {
       try { localStorage.setItem('v40-snap-before-sync', JSON.stringify({ at: new Date().toISOString(), items, trash })); } catch (e) {}
-      items = withOrder(newItems);
+      V40.noRateRedo = true; items = withOrder(newItems);
       nextId = items.reduce((m, i) => Math.max(m, i.id), 0) + 1;
       try { enforceTrioAnchor(); } catch (e) {}
       V40._state = null;
@@ -346,7 +370,7 @@
         let prev = null;
         try { prev = JSON.parse(localStorage.getItem('v40-snap-before-sync') || 'null'); } catch (e) {}
         if (!prev) return;
-        items = withOrder(prev.items); trash = prev.trash || []; V40._state = null; save(); render();
+        V40.noRateRedo = true; items = withOrder(prev.items); trash = prev.trash || []; V40._state = null; save(); render();
         V40.toast('↺ Desfeito');
       });
     };
@@ -367,6 +391,7 @@
       if (remote.v40) {
         try { const v = JSON.parse(remote.v40); Object.keys(v).forEach(k => { if (v[k] !== null) V40.set(k, v[k]); }); V40.activity = V40.get('activity', []); V40.collections = V40.get('collections', V40.collections); } catch (e) {}
       }
+      V40.tempSyncPull().then(n => { if (n) V40.toast('📅 Temporadas trazidas da nuvem'); }).catch(() => {});
       closeModal();
     });
     const l = document.getElementById('v40SyncUseLocal');
@@ -379,13 +404,14 @@
   // =================== 📲 APARELHO NOVO: TRAGA SEU PROGRESSO ===================
   V40.applyCloudData = function (remote, label) {
     try { localStorage.setItem('v40-snap-before-sync', JSON.stringify({ at: new Date().toISOString(), items, trash })); } catch (e) {}
-    items = withOrder(remote.items);
+    V40.noRateRedo = true; items = withOrder(remote.items);
     trash = Array.isArray(remote.trash) ? remote.trash : [];
     nextId = items.reduce((m, i) => Math.max(m, i.id), 0) + 1;
     if (remote.v40) {
       try { const v = JSON.parse(remote.v40); Object.keys(v).forEach(k => { if (v[k] !== null) V40.set(k, v[k]); }); V40.activity = V40.get('activity', []); V40.collections = V40.get('collections', V40.collections); } catch (e) {}
     }
     if (remote.streak) { try { localStorage.setItem('ucm-streak-days', remote.streak); } catch (e) {} }
+    V40.tempSyncPull().then(n => { if (n) V40.toast('📅 Temporadas trazidas da nuvem'); }).catch(() => {});
     try { enforceTrioAnchor(); trimStaleEpisodes(); repairMissingDates(); } catch (e) {}
     V40._state = null;
     V40.saveSrc = label || 'trouxe da nuvem'; save(); V40.saveSrc = null; render();
@@ -501,7 +527,7 @@
         if (!x || !Array.isArray(x.data.items) || x.data.items.length < 100) { alert('Backup incompleto.'); return; }
         if (!confirm('Voltar a lista pra esse backup? (a de agora fica guardada pra desfazer)')) return;
         try { localStorage.setItem('v40-snap-before-sync', JSON.stringify({ at: new Date().toISOString(), items, trash })); } catch (e) {}
-        items = withOrder(x.data.items); trash = x.data.trash || []; V40._state = null; save(); render(); closeModal();
+        V40.noRateRedo = true; items = withOrder(x.data.items); trash = x.data.trash || []; V40._state = null; save(); render(); closeModal();
         V40.toast('🗄 Backup restaurado');
       }));
     } catch (e) { V40.modal(`<h3>🗄 Backups</h3><p>⚠️ ${V40.esc(e.message || e)}</p>`); }
