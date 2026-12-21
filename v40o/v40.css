@@ -841,3 +841,7 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 /* 📈 Ranking Geral: 1º lugar com marca verde no canto (19/12/2026) */
 .v40-l4row.top1 { position: relative; }
 .v40-l4row.top1::before { content: ''; position: absolute; left: -4px; top: 3px; bottom: 3px; width: 4px; border-radius: 2px; background: #3ecf6e; }
+
+/* 🔵 classificando pelo ranking pro Super Mundial (21/12/2026) */
+.v40-l4row.rkq { position: relative; background: rgba(74,158,255,.07); }
+.v40-l4row.rkq::before { content: ''; position: absolute; left: -4px; top: 3px; bottom: 3px; width: 4px; border-radius: 2px; background: #4a9eff; }

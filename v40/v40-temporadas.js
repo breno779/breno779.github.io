@@ -252,7 +252,9 @@
     const days = Math.max(1, Math.round((new Date(cd + 'T12:00:00') - new Date(t0 + 'T12:00:00')) / 864e5));
     const rpd = Math.ceil(rounds / days), limit = rpd * per;
     const used = st.day && st.day.d === t0 ? (st.day.n || 0) : 0;
-    return { limited: true, per, rounds, round, inRound, days, rpd, limit, used, left: Math.max(0, Math.min(limit - used, remaining)), remaining };
+    // 🏦 o que sobrou dos dias anteriores acumula (21/12/2026)
+    const bank = st.day && V40.bankNow ? V40.bankNow(st.day, st.day.n || 0, limit) : 0;
+    return { limited: true, per, rounds, round, inRound, days, rpd, limit, bank, used, left: Math.max(0, Math.min(limit + bank - used, remaining)), remaining };
   }
   async function playLeague(k, n, btn) {
     if (V40.guard && !V40.guard()) return;
@@ -271,7 +273,9 @@
         const sm = pre ? await F.replayGame({ teams: [] }, { a: TA.pid, b: TB.pid, draw: true }, pre, preSc) : await F.simGame({ teams: [] }, { a: TA.pid, b: TB.pid, draw: true });
         const st2 = get(k);
         st2.res[key] = sm.w; st2.sc[key] = [sm.ga, sm.gb]; st2.log.push(key);
-        { const t0 = V40.today(); st2.day = st2.day && st2.day.d === t0 ? { d: t0, n: (st2.day.n || 0) + 1 } : { d: t0, n: 1 }; }
+        { const t0 = V40.today();
+          if (st2.day && st2.day.d === t0) st2.day.n = (st2.day.n || 0) + 1;
+          else { const di0 = dayInfo(k, st2, progress(k, st2)); st2.day = { d: t0, n: 1, bank: st2.day ? V40.bankNow(st2.day, st2.day.n || 0, di0.limit || 0) : 0, limit: di0.limit || 0 }; } }
         put(k, st2);
         done++;
         if (n === 1 && btn && btn.dataset.watch) V40.futWatch(sm, TA, TB);
@@ -384,7 +388,11 @@
     const rkAll = ranking(), posOf = p => (rkAll.find(r => r.pid === p) || {}).pos || 999;
     ligaChamps.slice().sort((a, b) => posOf(a.p) - posOf(b.p)).forEach(({ p, k }) => { if (chosen.length < MUN_N && by[p] && !has(p)) chosen.push({ t: by[p], why: `📈 Ranking — prioridade: campeão da 🏅 Liga ${NAMES[k - 1]} (${posOf(p)}º geral)`, how: 'rank' }); });
     rkAll.forEach(r => { if (chosen.length < MUN_N && by[r.pid] && !has(r.pid)) chosen.push({ t: by[r.pid], why: `📈 Ranking geral (${r.pos}º da Liga do Infinito) — pote mais fraco`, how: 'rank' }); });
-    return { rows, chosen, nChamp, F: { table: [], by }, ordered: true };
+    // vagas que JÁ são do ranking hoje: 64 − (2 por temporada + Copa dos Campeões) − sede + campeões repetidos
+    const titles = rows.filter(r => r.champ && r.label !== HOST_LABEL).length, dupsN = Math.max(0, titles - nChamp);
+    const freeRank = Math.max(0, MUN_N - (2 * NT + 1) - (host ? 1 : 0) + dupsN);
+    const rankQ = chosen.filter(c => c.how === 'rank').slice(0, freeRank);
+    return { rows, chosen, nChamp, rankQ, freeRank, F: { table: [], by }, ordered: true };
   };
   const MREG = F.MUNDIAL.rules;
   MREG.length = 0;
@@ -443,7 +451,7 @@
       `;
       const di = dayInfo(k, st, pr), L = di.left;
       h += `<div class="v40-tp-day"><b>🗓️ Rodada ${di.round} de ${di.rounds}</b> <span class="v40-muted">· faltam ${di.inRound} jogo(s) nesta rodada</span><br>`
-        + (di.limited ? `<span class="v40-muted">Limite de hoje: <b>${di.limit}</b> jogos (${di.rpd} rodada${di.rpd > 1 ? 's' : ''}: ${di.rounds} rodadas ÷ ${di.days} dia${di.days > 1 ? 's' : ''} até ${whenTxt(k)}) · jogados hoje ${di.used} · pode jogar mais <b>${L}</b></span>` : `<span class="v40-muted">Sem limite por dia — faltam ${left} jogos.</span>`) + `</div>`;
+        + (di.limited ? `<span class="v40-muted">Limite de hoje: <b>${di.limit + (di.bank || 0)}</b> jogos (${di.rpd} rodada${di.rpd > 1 ? 's' : ''}: ${di.rounds} rodadas ÷ ${di.days} dia${di.days > 1 ? 's' : ''} até ${whenTxt(k)}${di.bank ? ` · 🏦 +${di.bank} acumulados dos dias anteriores` : ''}) · jogados hoje ${di.used} · pode jogar mais <b>${L}</b></span>` : `<span class="v40-muted">Sem limite por dia — faltam ${left} jogos.</span>`) + `</div>`;
       if (L <= 0) h += `<div class="v40-daydone">🗓️ <b>O limite de hoje da ${T} acabou.</b><br><span class="v40-muted">Amanhã libera mais (e cada título novo que você terminar aumenta o limite).</span></div>`;
       else {
         const pres = [5, 10, 20, 30, 40, 50, 75, 100, 150, 200].filter(x => x < L);

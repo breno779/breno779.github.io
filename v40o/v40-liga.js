@@ -649,7 +649,10 @@
     st.res[k] = val;
     st.log.push(k);
     const day = V40.today();
-    if (!st.day || st.day.d !== day) st.day = { d: day, keys: [] };
+    if (!st.day || st.day.d !== day) {
+      let lim = 0; try { lim = 3 * Math.max(1, Math.floor(V40.ligaTeams().length / 2)); } catch (e) {}
+      st.day = { d: day, keys: [], bank: st.day ? bankNow(st.day, (st.day.keys || []).length, lim) : 0, limit: lim };
+    }
     st.day.keys.push(k);
     st.months = st.months || {};
     st.months[day.slice(0, 7)] = (st.months[day.slice(0, 7)] || 0) + 1;
@@ -661,7 +664,7 @@
     const lim = V40.ligaDaily();
     if (lim.flex && lim.done === lim.min) { V40.set('liga4-rodadas-cheias', (V40.get('liga4-rodadas-cheias', 0) || 0) + 1); V40.toast(`✅ Rodada obrigatória feita! Dá pra jogar mais ${lim.left} hoje, se quiser.`); try { checkAchievements(); } catch (e) {} }
     else if (lim.left === 0 && lim.waiting) V40.toast('⏸️ Todos os times de agora já se enfrentaram — mais jogos quando entrar um filme/série novo.');
-    else if (lim.left === 0) { if (!lim.flex) V40.set('liga4-rodadas-cheias', (V40.get('liga4-rodadas-cheias', 0) || 0) + 1); V40.toast(lim.flex ? '🛑 Limite de hoje atingido (3 rodadas). Amanhã tem mais.' : '✅ Rodada do dia completa! Amanhã tem mais.'); try { checkAchievements(); } catch (e) {} }
+    else if (lim.left === 0) { if (!lim.flex) V40.set('liga4-rodadas-cheias', (V40.get('liga4-rodadas-cheias', 0) || 0) + 1); V40.toast(lim.flex ? '🛑 Limite de hoje atingido. Amanhã tem mais (o que sobrar acumula).' : '✅ Rodada do dia completa! Amanhã tem mais.'); try { checkAchievements(); } catch (e) {} }
     else if (st.log.length % 10 === 0) { try { checkAchievements(); } catch (e) {} }
     V40.renderLiga();
   }
@@ -801,6 +804,17 @@
       try { V40.renderLiga(); } catch (e) {}
     } catch (e) { console.error(e); }
   }, 3000);
+  // 🏦 acumula o limite que sobrou (21/12/2026, pedido): o que não foi jogado num dia passa pro seguinte;
+  // dia sem jogar nada passa o limite inteiro
+  const dBetween = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+  function bankNow(day, used, limitToday) {
+    const t0 = V40.today();
+    if (!day || !day.d) return 0;
+    if (day.d === t0) return day.bank || 0;
+    const gap = Math.max(1, dBetween(day.d, t0));
+    return (day.bank || 0) + Math.max(0, (day.limit || limitToday) - used) + (gap - 1) * limitToday;
+  }
+  V40.bankNow = bankNow;
   function ligaDailyRaw(teams) {
     const st = l4();
     const n = (teams || V40.ligaTeams()).length;
@@ -824,8 +838,9 @@
     }
     // a partir de 14/11/2026 (pedido): 1 rodada obrigatória por dia, podendo jogar até 3
     if (V40.today() >= '2026-11-14') {
-      const size = 3 * rodada, min = rodada;
-      return { size, min, rodada, pace, flex: true, done: Math.min(today, size), left: Math.max(0, size - today), minLeft: Math.max(0, min - today) };
+      const bank = st.day ? bankNow(st.day, (st.day.keys || []).length, 3 * rodada) : 0;
+      const size = 3 * rodada + bank, min = rodada;
+      return { size, min, rodada, pace, flex: true, bank, done: Math.min(today, size), left: Math.max(0, size - today), minLeft: Math.max(0, min - today) };
     }
     const size = Math.max(rodada, pace ? pace.perDay : 0);
     return { size, min: size, rodada, pace, done: Math.min(today, size), left: Math.max(0, size - today), minLeft: Math.max(0, size - today) };
@@ -866,7 +881,9 @@
     const leader = table[0];
     // lista principal (19/12/2026): é o 📈 Ranking Geral — sem zona de vaga; só o 1º em verde (vale título no fim da lista)
     const RG = !!V40.ligaMainList;
-    const rows = table.map(t => `<div class="v40-l4row g9 ${RG ? (t.pos === 1 && t.J ? 'top1' : '') : t.zone === 'liberta' ? 'lib' : ''}">
+    // 🔵 quem está entrando no Super Mundial pelo ranking agora (muda sozinho conforme saem os campeões)
+    let rkSet = new Set(); if (RG) { try { rkSet = new Set((V40.tempMundialSlots().rankQ || []).filter(c => c.t).map(c => c.t.pid)); } catch (e) {} }
+    const rows = table.map(t => `<div class="v40-l4row g9 ${RG ? (t.pos === 1 && t.J ? 'top1' : rkSet.has(t.pid) ? 'rkq' : '') : t.zone === 'liberta' ? 'lib' : ''}">
         <span class="lpos">${t.pos}º</span>
         <span class="lname">${t.pos === 1 && t.J ? '👑 ' : ''}${t.icon} ${V40.teamLink(t)}${t.special ? ` <small class="v40-prog">${t.special}</small>` : ''}${t.inProgress ? ' <small class="v40-prog">em andamento</small>' : ''}${t.bonus ? ` <small class="v40-prog" title="pontos dos jogos entre as temporadas (T1 × T2…)">+${t.bonus} pts T×T</small>` : ''} ${moveHtml(prev && prev.titles[t.pid], t.pos)}</span>
         <span>${t.J}</span><span>${t.V}</span><span>${t.E}</span><span>${t.D}</span><span>${t.GP}:${t.GC}</span><span>${t.SG > 0 ? '+' : ''}${t.SG}</span>
@@ -884,7 +901,7 @@
         <h4>${RG ? '📈 Ranking Geral' : '📋 Classificação'}</h4>
         <div class="v40-l4row g9 head"><span class="lpos">#</span><span class="lname">TIME</span><span>J</span><span>V</span><span>E</span><span>D</span><span>Gols</span><span>SG</span><span class="lpts">P</span></div>
         ${rows}
-        ${RG ? `<div class="v40-legend"><span><i class="zc" style="background:#3ecf6e"></i>1º lugar: no fim da lista é campeão do 📈 Ranking Geral (vale título na 🏛️ Estante, não dá vaga). Os melhores sem vaga pelas copas entram no Super Mundial pelo ranking.</span></div>` : `<div class="v40-legend"><span><i class="zc"></i>1º ao ${V40.libSlots(table.length)}º: Copa do Infinito${V40.libSlots(table.length) < LIB_MAX() ? ` (cada time novo abre mais 1 vaga, até ${LIB_MAX()})` : ''}</span></div>`}
+        ${RG ? `<div class="v40-legend"><span><i class="zc" style="background:#3ecf6e"></i>1º lugar: no fim da lista é campeão do 📈 Ranking Geral (vale título na 🏛️ Estante).</span><span><i class="zc" style="background:#4a9eff"></i>Entrando hoje no 🌀 Super Mundial pelo ranking (${rkSet.size}) — muda sozinho conforme saem os campeões das copas.</span></div>` : `<div class="v40-legend"><span><i class="zc"></i>1º ao ${V40.libSlots(table.length)}º: Copa do Infinito${V40.libSlots(table.length) < LIB_MAX() ? ` (cada time novo abre mais 1 vaga, até ${LIB_MAX()})` : ''}</span></div>`}
         <p class="v40-muted" style="margin:6px 0 0;">Vitória 3 · empate 1 · derrota 0. Desempate: vitórias ▸ saldo de gols ▸ gols marcados ▸ confronto direto ▸ ordem alfabética. Jogo decidido na mão conta 1×0 (ou 0×0 no empate). Cada temporada é um time; só entra o que você concluiu. ⚡ Clássico = mesma franquia ou mesma série. ▲▼ = desde a rodada anterior.</p>
       </div>
       <button class="big-action v40-share-btn" id="v40ShareLiga">📤 Compartilhar a tabela como imagem</button>`;
@@ -1058,7 +1075,7 @@
     if (ls) { try { const T = V40.ligaStandings(teams); const p = pid => T.findIndex(t => t.pid === pid) + 1; const pa = p(st.lastSim.a), pb = p(st.lastSim.b); if (pa && pb) ls += `<div class="v40-posnow v40-muted" style="text-align:center;font-size:.75rem;margin:-4px 0 8px;">📈 Na tabela agora: ${V40.esc(by[st.lastSim.a].name)} em ${pa}º · ${V40.esc(by[st.lastSim.b].name)} em ${pb}º</div>`; } catch (e) {} }
     const narr = (st.narr ? `<div class="v40-narr">📣 ${V40.esc(st.narr)}</div>` : '') + ls;
     const pc = daily.pace;
-    const dailyBar = daily.unlimited ? `<div class="v40-daily"><span>📅 Jogos de hoje: <b>${daily.done}</b> <small class="v40-muted">· sem limite na lista Doomsday · faltam ${daily.left}</small></span></div>` : `<div class="v40-daily"><span>📅 Jogos de hoje: <b>${daily.done}/${daily.flex ? daily.min : daily.size}</b>${daily.flex ? ` <small class="v40-muted">${daily.minLeft ? 'rodada obrigatória' : '✓ obrigatória feita'} · máximo ${daily.size} (3 rodadas)</small>` : (daily.size > daily.rodada ? ` <small class="v40-muted">(${Math.round(daily.size / daily.rodada * 10) / 10} rodadas)</small>` : '')}</span><div class="v40-l4-bar"><i style="width:${Math.min(100, daily.done / (daily.flex ? daily.min : daily.size) * 100)}%"></i></div>${daily.flex && !daily.minLeft ? `<div class="v40-l4-bar" style="margin-top:4px;opacity:.7"><i style="width:${daily.done / daily.size * 100}%"></i></div>` : ''}${pc && pc.end ? `<small class="v40-muted">🎯 Pra acabar até ${V40.fmtBR(pc.ligaEnd || pc.end, true)} (depois vêm as finais): ~${pc.perDay} jogos/dia · faltam ~${pc.remaining} jogos contando os ${pc.projN} times do fim</small>` : ''}</div>`;
+    const dailyBar = daily.unlimited ? `<div class="v40-daily"><span>📅 Jogos de hoje: <b>${daily.done}</b> <small class="v40-muted">· sem limite na lista Doomsday · faltam ${daily.left}</small></span></div>` : `<div class="v40-daily"><span>📅 Jogos de hoje: <b>${daily.done}/${daily.flex ? daily.min : daily.size}</b>${daily.flex ? ` <small class="v40-muted">${daily.minLeft ? 'rodada obrigatória' : '✓ obrigatória feita'} · máximo ${daily.size} (3 rodadas${daily.bank ? ` + 🏦 ${daily.bank} acumulados` : ''})</small>` : (daily.size > daily.rodada ? ` <small class="v40-muted">(${Math.round(daily.size / daily.rodada * 10) / 10} rodadas)</small>` : '')}</span><div class="v40-l4-bar"><i style="width:${Math.min(100, daily.done / (daily.flex ? daily.min : daily.size) * 100)}%"></i></div>${daily.flex && !daily.minLeft ? `<div class="v40-l4-bar" style="margin-top:4px;opacity:.7"><i style="width:${daily.done / daily.size * 100}%"></i></div>` : ''}${pc && pc.end ? `<small class="v40-muted">🎯 Pra acabar até ${V40.fmtBR(pc.ligaEnd || pc.end, true)} (depois vêm as finais): ~${pc.perDay} jogos/dia · faltam ~${pc.remaining} jogos contando os ${pc.projN} times do fim</small>` : ''}</div>`;
     const finished = prog.played >= prog.total;
     return `${extraHtml}
       <div class="stat-card">
