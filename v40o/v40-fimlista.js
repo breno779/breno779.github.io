@@ -144,14 +144,26 @@
     } else if (ed.fmt === 'ko') {
       // ⚡ mata-mata com todo mundo (21/12/2026): se não fechar potência de 2, os de baixo jogam uma fase preliminar
       const s = ed.seeds, N = s.length; let P = 1; while (P * 2 <= N) P *= 2;
-      const E = N - P, ranked = s.slice(0, P - E);
-      for (let i = 0; i < E; i++) {
-        const a = s[P - E + i], b = s[N - 1 - i], key = 'p_' + i;
-        const g = { key, a, b, label: `🎟️ Fase preliminar · jogo ${i + 1}`, phase: 'prelim', draw: false, done: !!res[key] };
-        g.w = g.done ? (res[key] === 'a' ? a : b) : undefined;
-        out.games.push(g); ranked.push(g.done ? g.w : undefined);
+      const E = N - P;
+      if (Array.isArray(ed.slots)) {
+        // 🎲 sorteio guardado (21/12/2026): chave sorteada, com os 12 melhores separados até as oitavas
+        const W = (ed.prelim || []).map(([a, b], i) => {
+          const key = 'p_' + i, g = { key, a, b, label: `🎟️ Fase preliminar · jogo ${i + 1}`, phase: 'prelim', draw: false, done: !!res[key] };
+          g.w = g.done ? (res[key] === 'a' ? a : b) : undefined; out.games.push(g); return g.w;
+        });
+        const slots = ed.slots.map(x => (typeof x === 'string' && x.indexOf('§P') === 0) ? W[+x.slice(2)] : x);
+        const so = seedOrderN(P), ranked = []; so.forEach((seed, i) => { ranked[seed - 1] = slots[i]; });
+        koFrom(ranked, P);
+      } else {
+        const ranked = s.slice(0, P - E);
+        for (let i = 0; i < E; i++) {
+          const a = s[P - E + i], b = s[N - 1 - i], key = 'p_' + i;
+          const g = { key, a, b, label: `🎟️ Fase preliminar · jogo ${i + 1}`, phase: 'prelim', draw: false, done: !!res[key] };
+          g.w = g.done ? (res[key] === 'a' ? a : b) : undefined;
+          out.games.push(g); ranked.push(g.done ? g.w : undefined);
+        }
+        koFrom(ranked, P);
       }
-      koFrom(ranked, P);
       // Copa Quântica (21/12/2026): sem prorrogação — empate vai direto pros pênaltis; só a final (jogo único,
       // sede sorteada) tem prorrogação
       out.games.forEach(g => { if (g.phase === 'final' || g.phase === 'k2') { if (ed.venue) g.label += ` · 🏟️ ${ed.venue}`; } else g.pensOnly = true; });
@@ -193,6 +205,7 @@
     if (sm) { ed.res[key] = sm.w; ed.score[key] = V40.futPack(sm); const g = solve(ed).games.find(x => x.key === key); if (g) V40.futStore(def.pre + '|' + ed.n + '|' + key, sm, g.a, g.b); }
     else { ed.res[key] = pickSide; delete ed.score[key]; }
     ed.log = (ed.log || []).concat([key]);
+    { const t0 = V40.today(); ed.day = ed.day && ed.day.d === t0 ? { d: t0, n: (ed.day.n || 0) + 1 } : { d: t0, n: 1 }; }
     const S = solve(ed);
     if (S.champion && !ed.champion) { ed.champion = S.champion; ed.vice = S.vice; ed.finishedAt = V40.today(); try { def.onChampion && def.onChampion(ed, S); } catch (e) {} }
     if (!V40.set(def.key, ed)) V40.toast('⚠️ Não deu pra salvar o resultado');
@@ -200,11 +213,16 @@
   async function play(def, mode, btn) {
     if (V40.guard && !V40.guard()) return;
     let n = 0; const ph0 = (() => { const ed = V40.get(def.key, null); const S = ed && solve(ed); return S && S.cur ? S.cur.phase : null; })();
+    // 🗓️ limite por dia (Copa Quântica): espalha os jogos até a data da final
+    const lim = def.dayLimit ? def.dayLimit() : null;
+    if (lim && lim.left <= 0) { V40.toast(lim.msg || '🗓️ O limite de hoje acabou — amanhã tem mais'); return; }
     try {
       while (true) {
         const ed = V40.get(def.key, null); if (!ed) break;
         const S = solve(ed); const g = S.cur; if (!g) break;
         if (mode === 'phase' && g.phase !== ph0) break;
+        if (lim && n >= lim.left) break;
+        if (lim && lim.finalLocked && g.phase === 'k2') { if (!n) V40.toast(lim.finalMsg || '🔒 A final ainda não'); break; }
         if (btn) { btn.disabled = true; btn.textContent = n ? `⏳ ${n} jogo(s)…` : '⏳ Escalando os times…'; }
         const pre = ed.pre && ed.pre.res ? ed.pre.res[g.key] : null;
         const sm = pre ? await replayGame(ed, g, pre, (ed.pre.score || {})[g.key]) : await simGame(ed, g);
@@ -262,7 +280,7 @@
     }
     const S = solve(ed);
     const cur = S.cur;
-    let h = `<div class="stat-card">${head}`;
+    let h = `<div class="stat-card">${head}${def.dayNote ? def.dayNote(ed, S) : ''}`;
     if (S.champion) h += `<div class="v40-daydone">🏆 <b>Campeão: ${nm(ed, S.champion)}</b>${S.vice ? `<br><span class="v40-muted">vice: ${nm(ed, S.vice)}${S.third ? ` · 3º: ${nm(ed, S.third)}` : ''}</span>` : ''}</div>`;
     if (def.extraTop) h += def.extraTop(ed, S);
     if (cur) {
