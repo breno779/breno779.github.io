@@ -518,9 +518,12 @@
     const sel = V40.tempSel;
     const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">25 temporadas: a T1 e a T2 pelo % da lista, e da T3 em diante uma a cada quinzena (fecham todo dia 01 e 15, até 01/12/2027). Cada uma tem Liga, Copa do Infinito, Copa Nexus, 🔁 Recopa e a ⛓️ Liga da Balsa dos rebaixados (o primeiro terço sobe; quem não sobe continua na Balsa). Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
       <div class="v40-subtabs v40-tk-tabs">${NAMES.map((n, i) => `<button data-tk="${i + 1}" class="${sel.k === i + 1 ? 'on' : ''}">${seasonIcon(i + 1)} ${n}<small class="v40-tk-end">${i < 2 ? (i === 0 ? '12,5%' : '25%') : 'até ' + V40.fmtBR(SEASON_DATES[i - 2], true).replace(/\/20(\d\d)$/, '/$1')}</small></button>`).join('')}</div>
-      <div class="v40-subtabs" style="margin-top:6px;">${PARTS.filter(([p]) => p !== 'sbp' || SERIEB(sel.k)).map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+      <div class="v40-subtabs" style="margin-top:6px;">${PARTS.filter(([p]) => p !== 'sbp').map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
     let body = '';
+    if (sel.part === 'sbp') sel.part = 'sb';
     if (sel.part === 'liga') body = leagueHtml(sel.k);
+    // 🟠 a Repescagem fica dentro da aba da Liga da Balsa, logo embaixo (21/12/2026)
+    else if (sel.part === 'sb' && SERIEB(sel.k)) body = `<div id="v40SbMain">${F.compHtml(cupDef(sel.k, 'sb'))}</div><div id="v40SbRep" style="column-span:all;">${F.compHtml(cupDef(sel.k, 'sbp'))}</div>`;
     else body = F.compHtml(cupDef(sel.k, sel.part));
     const rk = ranking();
     const rkHtml = '';
@@ -539,6 +542,9 @@
       const rg = el.querySelector('#v40TpRGo'); if (rg) rg.addEventListener('click', () => { const st0 = get(k); const di = dayInfo(k, st0, progress(k, st0)); const r = Math.max(1, Math.round(+el.querySelector('#v40TpR').value || 1)); playLeague(k, di.inRound + (r - 1) * di.per, rg); });
       V40.penPanelWire(el, 'v40TpPen', (pid, n) => { const st = get(k); if (!st) return; st.pen = st.pen || {}; st.pen[pid] = n ? (st.pen[pid] || 0) + n : 0; if (!st.pen[pid]) delete st.pen[pid]; put(k, st); });
       if (rb && rs) rb.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pid = rs.value; const nm0 = (rs.selectedOptions[0] || {}).textContent || ''; if (!confirm(`Refazer os jogos de ${nm0.replace(/ \(\d+ jogos\)$/, '')} na ${NAMES[k - 1]}?`)) return; const n = redoTeam(k, pid); V40.toast(n ? `🔁 ${n} jogo(s) voltaram pra simular` : 'Esse time ainda não tinha jogos'); V40.renderLiga(); });
+    } else if (V40.tempSel.part === 'sb' && SERIEB(k) && el.querySelector('#v40SbMain')) {
+      F.wireComp(cupDef(k, 'sb'), el.querySelector('#v40SbMain'));
+      F.wireComp(cupDef(k, 'sbp'), el.querySelector('#v40SbRep'));
     } else F.wireComp(cupDef(k, V40.tempSel.part), el);
   }
   // 18/12/2026: temporada já fechada (copas começaram) que perdeu jogos (nota mudou) — completa sozinha
