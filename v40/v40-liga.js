@@ -1028,6 +1028,35 @@
         res = `<div class="v40-row"><span style="flex:1">${V40.isClassic(A, B) ? `<small class="v40-classic-tag" style="--c1:${A.franchise.c[0]};--c2:${A.franchise.c[1]}">${A.franchise.emoji} clássico</small> ` : ''}${A.icon} ${V40.teamLink(A)} <b>×</b> ${B.icon} ${V40.teamLink(B)}<br><small class="v40-muted">ainda não aconteceu${notIn.length ? ' · ' + notIn.join(' · ') : ''}</small></span><small style="text-align:right;max-width:9.5em;">${when}</small></div>`;
       }
     } else if (sel.a && sel.a === sel.b) res = '<p class="v40-muted">Escolha dois times diferentes.</p>';
+    else if ((sel.a && !sel.b) || (sel.b && !sel.a)) {
+      // 21/12/2026 (pedido): só um time escolhido → os próximos jogos dele (na ordem prevista) e os últimos resultados
+      const pid = sel.a || sel.b, T = by[pid];
+      if (T && !nowSet.has(pid)) { const e = teamEntry(T); res = `<p class="v40-muted">⏳ ${V40.esc(T.name)} ainda não entrou na Liga — entra ${e ? 'em ' + V40.fmtBR(e, true) : 'mais pra frente'}. Aí os jogos dele aparecem aqui.</p>`; }
+      else if (T) {
+        const st = l4(), list = teams.slice(), J = {};
+        list.forEach(t => { J[t.pid] = 0; });
+        Object.keys(st.res).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
+        // fila prevista: a mesma regra do sorteio (quem jogou menos entra primeiro), andando jogo a jogo
+        const left = []; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const k = pairKey(list[i].pid, list[j].pid); if (!st.res[k]) left.push([list[i].pid, list[j].pid, (i * 131 + j * 977) % 997]); }
+        const mine = left.filter(p => p[0] === pid || p[1] === pid).length;
+        const nexts = []; let step = 0;
+        const pool = left.slice();
+        while (pool.length && nexts.length < 8 && step < 4000) {
+          let bi = 0, bs = Infinity;
+          for (let i = 0; i < pool.length; i++) { const [a, b, r] = pool[i]; const sc = Math.max(J[a], J[b]) * 100000 + (J[a] + J[b]) * 1000 + r; if (sc < bs) { bs = sc; bi = i; } }
+          const [a, b] = pool.splice(bi, 1)[0]; J[a]++; J[b]++; step++;
+          if (a === pid || b === pid) nexts.push({ o: a === pid ? b : a, n: step });
+        }
+        const daily = V40.ligaDaily(teams), per = Math.max(1, daily.size || 1);
+        const whenTxt = n => { if (n <= daily.left) return 'hoje'; const d = Math.ceil((n - daily.left) / per); return d === 1 ? 'amanhã' : `em ~${d} dias`; };
+        let pos = 0, pts = 0; try { const tb = V40.ligaStandings(teams); const r = tb.find(x => x.pid === pid); if (r) { pos = r.pos; pts = r.P; } } catch (e) {}
+        const lastK = st.log.filter(k => k.split('§').includes(pid)).slice(-5).reverse();
+        res = `<p style="margin:0 0 6px;">${T.icon} <b>${V40.teamLink(T)}</b>${pos ? ` · <b>${pos}º</b> no Ranking Geral com ${pts} pts` : ''} · faltam <b>${mine}</b> jogo(s)</p>
+          ${nexts.length ? `<h4 style="margin:8px 0 4px;">⏭ Próximos jogos (ordem prevista)</h4>${nexts.map((x, i) => { const O = by[x.o]; return O ? `<div class="v40-row"><span style="width:1.8em">${i + 1}.</span><span style="flex:1">${V40.isClassic(T, O) ? '⚡ ' : ''}${O.icon} ${V40.esc(O.name)}</span><small class="v40-muted">${whenTxt(x.n)}</small></div>` : ''; }).join('')}` : '<p class="v40-muted">Já enfrentou todo mundo que está na Liga.</p>'}
+          ${lastK.length ? `<h4 style="margin:10px 0 4px;">🗒 Últimos jogos</h4>${lastK.map(k => l4ResultRow(k, by, st)).join('')}` : ''}
+          <p class="v40-muted" style="font-size:.72rem;margin:6px 0 0;">A ordem é uma previsão: muda se entrar time novo, se você pular jogo ou escolher outro confronto.</p>`;
+      }
+    }
     return `<div class="stat-card v40-finder"><h4>🔎 Procurar jogo</h4>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
         <div style="flex:1;min-width:9em;display:flex;flex-direction:column;gap:4px;"><input type="search" class="v40-find-q" data-for="v40FindA" placeholder="🔍 Digite o nome…" autocomplete="off" style="width:100%;box-sizing:border-box;"><select id="v40FindA" style="width:100%;">${opts(sel.a)}</select></div><b>×</b><div style="flex:1;min-width:9em;display:flex;flex-direction:column;gap:4px;"><input type="search" class="v40-find-q" data-for="v40FindB" placeholder="🔍 Digite o nome…" autocomplete="off" style="width:100%;box-sizing:border-box;"><select id="v40FindB" style="width:100%;">${opts(sel.b)}</select></div>
