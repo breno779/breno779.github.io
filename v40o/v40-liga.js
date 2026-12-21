@@ -667,23 +667,77 @@
     order.forEach(a => { if (used.has(a)) return; const b = av[a].find(x => !used.has(x)); if (b) { used.add(a); used.add(b); out.push([a, b]); } });
     return out;
   };
+  // ⚖️ plano de igualar (21/12/2026): quando os nº de jogos estão diferentes (time novo entrou com 0, rodada
+  // pela metade…), monta de uma vez a lista de jogos que deixa TODO MUNDO com o mesmo nº T. T é o menor
+  // possível ≥ quem tem mais jogos: ex. todos com 40 e 1 novo → T = 41 (o novo joga 41, os 24 que não
+  // pegaram ele jogam 12 jogos entre si) — porque cada jogo do novo também dá +1 pro adversário.
+  function eqPlan(teams, st) {
+    const ids = teams.map(t => t.pid), J = {}; ids.forEach(p => { J[p] = 0; });
+    Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
+    const vals = ids.map(p => J[p]), mx = Math.max(...vals);
+    if (Math.min(...vals) === mx) return null;
+    const played = (a, b) => !!st.res[pairKey(a, b)];
+    for (let T = mx; T <= mx + 6; T++) {
+      const d0 = {}; let sum = 0, okT = true;
+      ids.forEach(p => { d0[p] = T - J[p]; sum += d0[p]; });
+      if (sum % 2) continue;
+      ids.forEach(p => { if (d0[p] > ids.filter(q => q !== p && !played(p, q)).length) okT = false; });
+      if (!okT) continue;
+      for (let tr = 0; tr < 30; tr++) {
+        const d = Object.assign({}, d0), keys = [], used = new Set();
+        let fail = false;
+        while (true) {
+          const pend = ids.filter(p => d[p] > 0); if (!pend.length) break;
+          pend.sort((x, y) => d[y] - d[x] || Math.random() - 0.5);
+          const a = pend[0];
+          const cand = pend.slice(1).filter(b => !played(a, b) && !used.has(pairKey(a, b))).sort((x, y) => d[y] - d[x] || Math.random() - 0.5);
+          if (cand.length < d[a]) { fail = true; break; }
+          cand.slice(0, d[a]).forEach(b => { const k = pairKey(a, b); used.add(k); keys.push(k); d[b]--; });
+          d[a] = 0;
+        }
+        if (!fail) {
+          // ordem: intercala pra não ficar 40 jogos seguidos do mesmo time
+          const byT = {}; keys.forEach(k => { const a = k.split('§')[0]; (byT[a] = byT[a] || []).push(k); });
+          const ord = []; let left = keys.length, r = 0; const qs = Object.values(byT);
+          while (left && r < 5000) { qs.forEach(q => { if (q.length) { ord.push(q.shift()); left--; } }); r++; }
+          return { T, keys: ord, n: ids.length };
+        }
+      }
+    }
+    return null;
+  }
+  function eqActive(teams, st) {
+    const by = new Set(teams.map(t => t.pid));
+    let eq = st.eq;
+    const valid = eq && eq.n === teams.length && Array.isArray(eq.keys) && eq.keys.every(k => k.split('§').every(p => by.has(p))) && eq.keys.some(k => !st.res[k]);
+    if (!valid) {
+      const had = !!st.eq;
+      eq = eqPlan(teams, st);
+      if (eq) st.eq = eq; else delete st.eq;
+      if (eq || had) V40.set(L4_KEY, st);
+    }
+    return eq || null;
+  }
+  V40.ligaEq = teams => eqActive(teams || V40.ligaTeams(), l4());
   function nextMatch(teams) {
     const st = l4();
     const by = {}; teams.forEach(t => { by[t.pid] = t; });
+    const pickFrom = keys => { const open = keys.filter(k => !st.res[k]); let k = open.find(x => !skipped.has(x)); if (!k) { skipped = new Set(); k = open[0]; } if (!k) return null; const [a, b] = k.split('§'); return by[a] && by[b] ? [by[a], by[b]] : null; };
+    // 1) rodada começada: termina ela
     let rr = st.rr;
-    const ok = rr && Array.isArray(rr.keys) && rr.keys.every(k => k.split('§').every(p => by[p])) && rr.keys.some(k => !st.res[k]);
-    if (!ok) {
+    const rrOk = rr && Array.isArray(rr.keys) && rr.keys.every(k => k.split('§').every(p => by[p]));
+    if (rrOk && rr.keys.some(k => st.res[k]) && rr.keys.some(k => !st.res[k])) return pickFrom(rr.keys);
+    // 2) números diferentes: plano de igualar
+    const eq = eqActive(teams, st);
+    if (eq) { if (st.rr) { delete st.rr; V40.set(L4_KEY, st); } return pickFrom(eq.keys); }
+    // 3) todo mundo igual: rodada nova (todos jogam 1 vez; com nº ímpar, 1 folga)
+    if (!(rrOk && rr.keys.some(k => !st.res[k]))) {
       const pairs = V40.byeRound(teams.map(t => t.pid), (a, b) => !!st.res[pairKey(a, b)]);
       if (!pairs.length) return null;
       rr = { no: ((st.rr && st.rr.no) || 0) + 1, keys: pairs.map(([a, b]) => pairKey(a, b)) };
       st.rr = rr; V40.set(L4_KEY, st);
     }
-    const open = rr.keys.filter(k => !st.res[k]);
-    let k = open.find(x => !skipped.has(x));
-    if (!k) { skipped = new Set(); k = open[0]; }
-    if (!k) return null;
-    const [a, b] = k.split('§');
-    return [by[a], by[b]];
+    return pickFrom(rr.keys);
   }
   function l4Result(aPid, bPid, r, sim, quiet, guarded) {
     if (!quiet && !guarded && !V40.guard()) return;
@@ -796,10 +850,13 @@
     const st = l4(); let avail = 0;
     // 18/12/2026 (pedido): se uns têm mais jogos que outros, libera além do limite do dia os jogos
     // que faltam pra todo mundo ficar com o mesmo número de jogos (completar a rodada)
-    if (!d.unlimited && teams.length > 1) {   // ⚖️ igualar (21/12/2026: meta = quem tem mais jogos)
-      const ep = evenPlan(teams, st), J = ep.J, mx = ep.T, need = ep.need;
-      d.evenNeed = 0; d.evenTo = mx; d.evenBelow = Object.values(J).filter(v => v < mx).length;
-      void need;   // 21/12/2026: igualar agora é pelas rodadas com folga (NFL), sem jogos extras no dia
+    if (!d.unlimited && teams.length > 1) {   // ⚖️ igualar (21/12/2026): fim do dia sempre com todo mundo igual
+      let need = 0, T = 0, below = 0;
+      const rr = st.rr, inRound = rr && Array.isArray(rr.keys) && rr.keys.some(k => st.res[k]) ? rr.keys.filter(k => !st.res[k]).length : 0;
+      if (inRound) need = inRound;
+      else { const eq = eqActive(teams, st); if (eq) { need = eq.keys.filter(k => !st.res[k]).length; T = eq.T; const J = {}; Object.keys(st.res).forEach(k => k.split('§').forEach(p => { J[p] = (J[p] || 0) + 1; })); below = teams.filter(t => (J[t.pid] || 0) < T).length; } }
+      d.evenNeed = need; d.evenTo = T; d.evenBelow = below;
+      if (need > d.left) { d.even = need; d.left = need; d.size = d.done + need; d.flex = true; }
     }
     if (!d.unlimited) {
       const ah = aheadInfo(teams, st);
@@ -1201,7 +1258,7 @@
         <div class="v40-fut-btns">
           <button class="v40-primary" id="v40L4Sim" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">▶️ Simular jogo</button>
           <button id="v40L4SimQ" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">⚡ Direto pro resultado</button>
-          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.ahead ? `<button class="v40-l4simday" data-n="${daily.ahead}">🆕 ${V40.esc((daily.aheadNames || []).join(', '))} até igualar os outros — visto hoje (${daily.ahead} jogos)</button>` : ''}${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.evenNeed > 0 ? `<button class="v40-l4simday" data-n="${Math.min(daily.evenNeed, daily.left)}">⚖️ Igualar: ${daily.evenBelow} time(s) chegam a ${daily.evenTo} jogos (${Math.min(daily.evenNeed, daily.left)} jogos)</button>` : ''}${daily.left > Math.max(daily.minLeft, daily.evenNeed || 0) ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular até o máximo de hoje (${daily.left} jogos)</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
+          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.ahead ? `<button class="v40-l4simday" data-n="${daily.ahead}">🆕 ${V40.esc((daily.aheadNames || []).join(', '))} até igualar os outros — visto hoje (${daily.ahead} jogos)</button>` : ''}${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.evenNeed > 0 ? `<button class="v40-l4simday" data-n="${Math.min(daily.evenNeed, daily.left)}">⚖️ Igualar: ${daily.evenBelow} time(s) chegam a ${daily.evenTo} jogos (${Math.min(daily.evenNeed, daily.left)} jogos)</button>` : ''}${daily.left > Math.max(daily.minLeft, daily.evenNeed || 0) ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular até o máximo de hoje (${daily.left} jogos)</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
         </div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <button id="v40L4Skip" data-k="${V40.esc(pairKey(m[0].pid, m[1].pid))}">⏭ Pular este jogo</button>
@@ -1626,14 +1683,16 @@
       busy(simD);
       let n = 0, guardN = 0;
       let err = null;
-      while (n < target && guardN++ < target + 50) {
+      let tgt = target;
+      while (guardN++ < 5000) {
+        if (n >= tgt) { if (!simD.dataset.full) break; const L = V40.ligaDaily(teams).left; if (L <= 0) break; tgt = n + L; }
         if (n % 20 === 0 && V40.ligaDaily(teams).left <= 0) break;
         const m = nextMatch(teams);
         if (!m) break;
         try { l4Result(m[0].pid, m[1].pid, null, await simMatch(m[0], m[1], false), true); }
         catch (e) { err = e; console.error(e); break; }
         n++;
-        simD.textContent = `⏳ ${n} de ${target} jogos…`;
+        simD.textContent = `⏳ ${n} de ${tgt} jogos…`;
       }
       if (err) V40.toast('⚠️ Parou num jogo com erro: ' + (err && err.message || err));
       V40.sound('tick');
