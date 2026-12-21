@@ -466,6 +466,19 @@
   // ---------- 🌀 Super Mundial e 🔁 Recopa ----------
   V40.tempRecopaPair = () => [champOf(`temp${LAST}-inf`), champOf(`temp${LAST}-nex`)];
   const MUN_N = 64; V40.tempMundialN = MUN_N;
+  // ⚡ vagas da Copa Quântica (21/12/2026): o ranking fica com só 5 vagas fixas; o resto das vagas livres
+  // vai pros campeões da Copa Quântica (mais títulos da Quântica primeiro, empate = melhor no ranking geral).
+  // Campeão da Quântica que já entrou por outra copa não ocupa vaga dupla; vaga que a Quântica não conseguir
+  // preencher (nem com as edições que ainda faltam) volta pro ranking.
+  const RANK_FIX = 5;
+  function quantPlan(free, isUsed, by, posOf) {
+    const cnt = {}, ts = {}; let left = 0;
+    for (let k = 1; k <= NT; k++) { const p = champOf(`temp${k}-cb`); if (p) { cnt[p] = (cnt[p] || 0) + 1; (ts[p] = ts[p] || []).push(NAMES[k - 1]); } else left++; }
+    const Q = Math.max(0, free - RANK_FIX);
+    const picks = Object.keys(cnt).filter(p => by[p] && !isUsed(p)).sort((a, b) => cnt[b] - cnt[a] || posOf(a) - posOf(b)).slice(0, Q).map(p => ({ pid: p, n: cnt[p], ts: ts[p] }));
+    const proj = Math.min(Q, picks.length + left);   // vagas que a Quântica ainda pode ocupar
+    return { Q, picks, proj, rank: free - proj, back: Q - proj };
+  }
   V40.tempMundialSlots = function () {
     const by = F.liveBy(), rows = [], chosen = [], has = p => chosen.some(c => c.t.pid === p);
     const add = (label, pid, wait) => { const t = pid && by[pid]; rows.push({ label, champ: t || null, wait }); if (t && !has(t.pid)) chosen.push({ t, why: label, how: 'campeão' }); };
@@ -485,13 +498,17 @@
     const host = V40.tempHost();
     if (host) { by[host.pid] = by[host.pid] || host; rows.push({ label: HOST_LABEL, champ: host, wait: false }); if (!has(host.pid)) chosen.push({ t: host, why: HOST_LABEL, how: 'host' }); }
     const rkAll = ranking(), posOf = p => (rkAll.find(r => r.pid === p) || {}).pos || 999;
-    ligaChamps.slice().sort((a, b) => posOf(a.p) - posOf(b.p)).forEach(({ p, k }) => { if (chosen.length < MUN_N && by[p] && !has(p)) chosen.push({ t: by[p], why: `📈 Ranking — prioridade: campeão da 🏅 Liga ${NAMES[k - 1]} (${posOf(p)}º geral)`, how: 'rank' }); });
+    const titles0 = rows.filter(r => r.champ && r.label !== HOST_LABEL).length, dups0 = Math.max(0, titles0 - nChamp);
+    const qp = quantPlan(Math.max(0, MUN_N - (2 * NT + 1) - (host ? 1 : 0) + dups0), has, by, posOf);
+    qp.picks.forEach(q => { if (!has(q.pid)) chosen.push({ t: by[q.pid], why: `⚡ Copa Quântica — campeão ${q.ts.join(', ')}${q.n > 1 ? ` (${q.n} títulos)` : ''}`, how: 'quant' }); });
+    // prioridade no ranking só pro campeão da Liga T1/T2 (quando a Liga ainda dava vaga), se não entrou por copa
+    ligaChamps.filter(x => x.k <= 2).sort((a, b) => posOf(a.p) - posOf(b.p)).forEach(({ p, k }) => { if (chosen.length < MUN_N && by[p] && !has(p)) chosen.push({ t: by[p], why: `📈 Ranking — prioridade: campeão da 🏅 Liga ${NAMES[k - 1]} (${posOf(p)}º geral)`, how: 'rank' }); });
     rkAll.forEach(r => { if (chosen.length < MUN_N && by[r.pid] && !has(r.pid)) chosen.push({ t: by[r.pid], why: `📈 Ranking geral (${r.pos}º da Liga do Infinito) — pote mais fraco`, how: 'rank' }); });
     // vagas que JÁ são do ranking hoje: 64 − (2 por temporada + Copa dos Campeões) − sede + campeões repetidos
     const titles = rows.filter(r => r.champ && r.label !== HOST_LABEL).length, dupsN = Math.max(0, titles - nChamp);
-    const freeRank = Math.max(0, MUN_N - (2 * NT + 1) - (host ? 1 : 0) + dupsN);
+    const freeRank = Math.max(0, MUN_N - (2 * NT + 1) - (host ? 1 : 0) + dupsN - qp.proj);
     const rankQ = chosen.filter(c => c.how === 'rank').slice(0, freeRank);
-    return { rows, chosen, nChamp, rankQ, freeRank, F: { table: [], by }, ordered: true };
+    return { rows, chosen, nChamp, rankQ, freeRank, quant: qp, F: { table: [], by }, ordered: true };
   };
   const MREG = F.MUNDIAL.rules;
   MREG.length = 0;
@@ -813,7 +830,7 @@
       if (t) { used.add(t.pid); return `<div class="v40-cl-card on" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box">${t.poster ? `<img src="${t.poster}" alt="" onerror="this.outerHTML='<span class=&quot;ph&quot;>${t.icon}</span>'">` : `<span class="ph">${t.icon}</span>`}</div><div class="nm">${esc(t.name)}</div></div>`; }
       return `<div class="v40-cl-card off" style="--c:${color}"><div class="lab">${esc(label)}</div><div class="box"><span class="ph">${opts.icon || '❔'}</span>${opts.now ? `<i>agora: ${esc(opts.now)}</i>` : ''}</div><div class="nm">&nbsp;</div></div>`;
     };
-    const C = { inf: '#e8b84a', nex: '#4a9eff', liga: '#3ecf8e', camp: '#c77dff', rank: '#e5484d' };
+    const C = { inf: '#e8b84a', nex: '#4a9eff', liga: '#3ecf8e', camp: '#c77dff', rank: '#e5484d', quant: '#00e5ff' };
     const row = (title, color, cards) => `<div class="v40-cl-row"><div class="v40-cl-rt" style="color:${color}">${title}</div><div class="v40-cl-cards">${cards.join('')}</div></div>`;
     const inf = [], nex = [], lig = [];
     for (let k = 1; k <= NT; k++) {
@@ -831,29 +848,33 @@
     // convidado (sede): Vingadores: Guerras Secretas
     const host = V40.tempHost();
     const hostCard = host ? (() => { const dupH = used.has(host.pid); used.add(host.pid); return `<div class="v40-cl-card on" style="--c:#ff8a3d"><div class="lab">Mundo Bélico</div><div class="box">${host.poster ? `<img src="${host.poster}" alt="" onerror="this.outerHTML='<span class=&quot;ph&quot;>🏟️</span>'">` : '<span class="ph">🏟️</span>'}${dupH ? '<i>já classificado</i>' : ''}</div><div class="nm">${esc(host.name)}</div></div>`; })() : '';
-    const free = Math.max(0, MUN_N - NCH - (host ? 1 : 0) + dups);   // 2 por temporada + Copa dos Campeões + sede; repetido devolve a vaga pro ranking
+    let free = Math.max(0, MUN_N - NCH - (host ? 1 : 0) + dups);   // 2 por temporada + Copa dos Campeões + sede; repetido devolve a vaga pro ranking
     // campeões da Liga da temporada têm prioridade no ranking (pela posição na tabela geral)
     const rkAll = ranking(), posOf = p => (rkAll.find(r => r.pid === p) || {}).pos || 999;
-    const ligP = lig.filter(x => x.pid && by[x.pid] && !used.has(x.pid)).sort((a, b) => posOf(a.pid) - posOf(b.pid));
+    const qp = quantPlan(free, p => used.has(p), by, posOf);
+    const quantCards = Array.from({ length: qp.proj }, (_, n) => { const q = qp.picks[n]; if (!q) return card(`Quântica ${n + 1}`, null, C.quant, { icon: '⚡' }); let h = card(`Quântica ${n + 1}`, q.pid, C.quant, {}); return h.replace(/<\/div>$/, `<div class="dupnote" style="background:rgba(0,229,255,.12);color:#7ff0ff">⚡ campeão ${q.ts.join(', ')}${q.n > 1 ? ` · ${q.n} títulos` : ''}</div></div>`); });
+    const free0 = free; free = qp.rank;
+    const ligP = lig.filter(x => x.k <= 2 && x.pid && by[x.pid] && !used.has(x.pid)).sort((a, b) => posOf(a.pid) - posOf(b.pid));
     const seenL = new Set(); const ligU = ligP.filter(x => !seenL.has(x.pid) && seenL.add(x.pid));
     const rk = ligU.map(x => ({ pid: x.pid, pos: posOf(x.pid), liga: NAMES[x.k - 1] })).concat(rkAll.filter(r => by[r.pid] && !used.has(r.pid) && !seenL.has(r.pid)));
-    const base = free - dups;
+    const base = RANK_FIX;
     const ranks = Array.from({ length: free }, (_, n) => {
       let h = rk[n] && rk[n].liga ? card(`Ranking ${n + 1}`, rk[n].pid, C.liga, {}) : card(`Ranking ${n + 1}`, null, C.rank, { icon: '📈', now: rk[n] ? by[rk[n].pid].name + ` (${rk[n].pos}º geral)` : null });
       if (rk[n] && rk[n].liga) h = h.replace(/<\/div>$/, `<div class="dupnote" style="background:rgba(62,207,142,.15);color:#7ee2b3">🏅 campeão da Liga ${rk[n].liga} (prioridade)</div></div>`);
-      if (n >= base && dupNames[n - base]) h = h.replace(/<\/div>$/, `<div class="dupnote">🔁 vaga extra: ${esc(dupNames[n - base])} repetiu</div></div>`);
+      if (n >= base) h = h.replace(/<\/div>$/, `<div class="dupnote">🔁 sobrou da ⚡ Copa Quântica</div></div>`);
       return h;
     });
-    const legend = [['♾️ Copa do Infinito', C.inf], ['🌐 Copa Nexus', C.nex], ['🏅 Campeão da Liga (prioridade no ranking)', C.liga], ['🏆 Copa dos Campeões', C.camp], ['📈 Ranking geral (pote mais fraco)', C.rank], ['🏟️ Convidado (Sede) — Mundo Bélico', '#ff8a3d']];
+    const legend = [['♾️ Copa do Infinito', C.inf], ['🌐 Copa Nexus', C.nex], ['🏅 Campeão da Liga T1/T2 (prioridade no ranking)', C.liga], ['⚡ Copa Quântica', C.quant], ['🏆 Copa dos Campeões', C.camp], ['📈 Ranking geral (pote mais fraco)', C.rank], ['🏟️ Convidado (Sede) — Mundo Bélico', '#ff8a3d']];
     return `<div class="stat-card v40-cl">
-      <div class="v40-cl-head"><small>TODOS OS CLASSIFICADOS</small><h3>🌀 SUPER MUNDIAL</h3><small>${nChamp} de ${NCH - dups} campeões definidos · ${free} vagas pelo ranking · ${MUN_N} no total</small></div>
+      <div class="v40-cl-head"><small>TODOS OS CLASSIFICADOS</small><h3>🌀 SUPER MUNDIAL</h3><small>${nChamp} de ${NCH - dups} campeões definidos · ${free0} vagas livres (${qp.proj} Quântica + ${free} ranking) · ${MUN_N} no total</small></div>
       ${row('♾️ Copa do Infinito · campeões', C.inf, inf)}
       ${row('🌐 Copa Nexus · campeões', C.nex, nex)}
       ${row('🏆 Copa dos Campeões', C.camp, camp)}
-      ${row('📈 Ranking geral (Liga do Infinito)', C.rank, ranks)}
+      ${quantCards.length ? row(`⚡ Copa Quântica · ${qp.proj} vagas`, C.quant, quantCards) : ''}
+      ${row(`📈 Ranking geral (Liga do Infinito) · ${free} vagas`, C.rank, ranks)}
       ${hostCard ? row('🏟️ Convidado (Sede)', '#ff8a3d', [hostCard]) : ''}
       <div class="v40-cl-leg">${legend.map(([l, c]) => `<span style="border-color:${c};color:${c}">${l}</span>`).join('')}</div>
-      <p class="v40-muted" style="margin:8px 0 0;font-size:.75rem;">As vagas do ranking vão pros melhores da tabela geral da Liga do Infinito que não se classificaram pelas copas — só se confirmam no fim da lista (em "agora" está quem ocuparia hoje). Campeão repetido não ocupa vaga dupla: ela vai pro ranking. Os campeões da 🏅 Liga da temporada têm prioridade nas vagas do ranking. Potes: 1º os campeões da Copa do Infinito, 2º os da Copa Nexus, depois Copa dos Campeões e sede, e o ranking no pote mais fraco.</p></div>`;
+      <p class="v40-muted" style="margin:8px 0 0;font-size:.75rem;">As vagas do ranking vão pros melhores da tabela geral da Liga do Infinito que não se classificaram pelas copas — só se confirmam no fim da lista (em "agora" está quem ocuparia hoje). Das vagas livres, 5 são sempre do ranking e o resto é dos campeões da ⚡ Copa Quântica (mais títulos da Quântica primeiro; empate = melhor no ranking). Campeão repetido não ocupa vaga dupla: a vaga vai pra Quântica, e o que a Quântica não conseguir preencher volta pro ranking. O campeão da 🏅 Liga T1/T2 tem prioridade no ranking enquanto não ganhar uma copa. Potes: 1º os campeões da Copa do Infinito, 2º os da Copa Nexus, depois Copa dos Campeões e sede, e o ranking no pote mais fraco.</p></div>`;
   }
   try {
     const st = document.createElement('style');
