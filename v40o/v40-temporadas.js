@@ -426,7 +426,8 @@
   // 🗓️ Copa Quântica: a final é sempre no fechamento da temporada seguinte (dia 01/15); até lá, jogos por dia
   function cbLimit(k) {
     const ed = V40.get(`temp${k}-cb`, null); if (!ed) return null;
-    const fd = k + 1 <= NT ? closeDate(k + 1) : null, t0 = V40.today();
+    // T1 e T2 já passaram: liberadas sem limite nem data de final (21/12/2026, pedido)
+    const fd = k >= 3 && k + 1 <= NT ? closeDate(k + 1) : null, t0 = V40.today();
     if (!fd || t0 >= fd) return { left: Infinity, free: true, fd, finalLocked: false };
     let S = null; try { S = F.solve(ed); } catch (e) { return null; }
     let P = 1; while (P * 2 <= ed.seeds.length) P *= 2;
