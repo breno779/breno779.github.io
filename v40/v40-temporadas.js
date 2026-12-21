@@ -304,7 +304,7 @@
       inf: { title: `♾️ Copa do Infinito ${T}`, short: `a Copa do Infinito ${T}`, pre: 'ti' + k, rules: [`Os primeiros da tabela da ${T} (até 64).`, (k >= 2 ? 'Fase de grupos de 4 (um de cada pote) em turno e returno (6 jogos cada), pode empatar' : 'Fase de grupos de 4 (um de cada pote), pode empatar') + ' → mata-mata em jogo único (prorrogação e pênaltis), com disputa de 3º lugar.', 'Quando não dá pra todos os 2º colocados passarem, entram os melhores; quando sobra vaga, entram os melhores 3º.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
       nex: { title: `🌐 Copa Nexus ${T}`, short: `a Copa Nexus ${T}`, pre: 'tn' + k, rules: [`Os do meio da tabela da ${T} (depois da Copa do Infinito, antes dos rebaixados).`, (k >= 2 ? 'Grupos de 4 em turno e returno' : 'Grupos de 4') + ' → mata-mata (2 primeiros + melhores 3º), jogo único, com 3º lugar.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
       rc: { title: `🔁 Recopa ${T}`, short: `a Recopa ${T}`, pre: 'tr' + k, rules: [`Campeão da ♾️ Copa do Infinito ${T} × campeão da 🌐 Copa Nexus ${T}.`, 'Jogo único: empate vai pra prorrogação e pênaltis.', 'Vale só o título (entra na 🏛️ Estante). Não dá vaga nem cabeça de chave no Super Mundial.'] },
-      sb: { title: `⛓️ Liga da Balsa ${T}`, short: `a Liga da Balsa ${T}`, pre: 'tb' + k, rules: [`A Balsa é a prisão dos rebaixados: os últimos da ${T} (cerca de 20%, até 12) jogam entre si logo depois da temporada, turno e returno (pode empatar).`, k < LAST ? `🟢 O primeiro terço sobe de volta e joga a ${NAMES[k]}. Os outros ficam presos: fora da ${NAMES[k]}, voltam na ${k < LAST - 1 ? NAMES[k + 1] : 'temporada seguinte'}.` : 'É a última: o campeão é o melhor dos piores dos piores.', k === LAST ? 'Os 4 últimos desta Liga da Balsa são oficialmente os 4 piores filmes/séries da lista. 🪦' : 'O campeão é o melhor dos piores dos piores.'] }
+      sb: { title: `⛓️ Liga da Balsa ${T}`, short: `a Liga da Balsa ${T}`, pre: 'tb' + k, rules: [`A Balsa é a prisão dos rebaixados: os últimos da ${T} (cerca de 20%, até 12) jogam entre si logo depois da temporada, turno e returno (pode empatar).`, k < LAST ? `🟢 O primeiro terço sobe de volta e joga a ${NAMES[k]}. Os outros ficam presos na Balsa${k >= 2 ? ` e jogam a Balsa da ${NAMES[k]} junto com quem cair nela` : `: fora da ${NAMES[k]}, voltam na ${NAMES[k + 1]}`} — só sai quem subir.` : 'É a última: o campeão é o melhor dos piores dos piores.', k === LAST ? 'Os 4 últimos desta Liga da Balsa são oficialmente os 4 piores filmes/séries da lista. 🪦' : 'O campeão é o melhor dos piores dos piores.'] }
     }[kind];
     return Object.assign(base, {
       key: `temp${k}-${kind}`,
@@ -319,6 +319,16 @@
         const t = tb(k), s = split(t.length);
         const list = kind === 'inf' ? t.slice(0, s.inf) : kind === 'nex' ? t.slice(s.inf, s.inf + s.nex) : t.slice(t.length - s.pio);
         const off = kind === 'inf' ? 0 : kind === 'nex' ? s.inf : t.length - s.pio;
+        // ⛓️ Série B que acumula (21/12/2026, pedido): da T3 em diante, quem ficou na Balsa e não subiu continua nela
+        if (kind === 'sb' && k >= 3) {
+          const by = F.liveBy(), have = new Set(list.map(r => r.pid));
+          const stuck = sittingOut(k - 1).filter(p => by[p] && !have.has(p)).map(p => ({ pid: p, name: by[p].name, icon: by[p].icon, P: '—', stuck: true }));
+          if (stuck.length) {
+            const all = list.concat(stuck);
+            const pp = V40.get('pen-pend', null) || {};
+            return { ok: all.length >= 4, lock: '🔒 Poucos times', list: all, html: `<p class="v40-muted">${all.length} times: ${list.length} que caíram agora (do ${off + 1}º ao ${off + list.length}º da ${T}) + ${stuck.length} que já estavam na Balsa e não subiram.</p>${list.map((r, n) => { const pn = (pp[`temp${k}-${kind}`] || {})[r.pid]; return `<div class="v40-row"><span style="width:3em">${off + n + 1}º</span><span style="flex:1">${r.icon || ''} ${esc(r.name)}${pn ? ` <small style="color:#e05a5a">⚠️ começa com −${pn} pts</small>` : ''}</span><b>${r.P}</b></div>`; }).join('')}<h4 style="margin:8px 0 4px;">⛓️ Continuam na Balsa (não subiram na ${NAMES[k - 2]})</h4>${stuck.map(r => `<div class="v40-row"><span style="width:3em">—</span><span style="flex:1">${r.icon || ''} ${esc(r.name)}</span></div>`).join('')}` };
+          }
+        }
         return { ok: list.length >= 4, lock: '🔒 Poucos times', list, html: `<p class="v40-muted">${list.length} times (do ${off + 1}º ao ${off + list.length}º da ${T}).</p>${list.map((r, n) => { const pn = ((V40.get('pen-pend', null) || {})[`temp${k}-${kind}`] || {})[r.pid]; return `<div class="v40-row"><span style="width:3em">${off + n + 1}º</span><span style="flex:1">${r.icon || ''} ${esc(r.name)}${pn ? ` <small style="color:#e05a5a">⚠️ começa com −${pn} pts</small>` : ''}</span><b>${r.P}</b></div>`; }).join('')}` };
       },
       start(pv) {
@@ -486,7 +496,7 @@
   function seasonIcon(k) { if (leagueDone(k)) return '✅'; if (canOpen(k)) return cutoffs()[k - 1] ? '⏳' : '▶️'; return '🔒'; }
   function tempHtml() {
     const sel = V40.tempSel;
-    const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">25 temporadas: a T1 e a T2 pelo % da lista, e da T3 em diante uma a cada quinzena (fecham todo dia 01 e 15, até 01/12/2027). Cada uma tem Liga, Copa do Infinito, Copa Nexus, 🔁 Recopa e a ⛓️ Liga da Balsa dos rebaixados (o primeiro terço sobe pra próxima). Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
+    const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">25 temporadas: a T1 e a T2 pelo % da lista, e da T3 em diante uma a cada quinzena (fecham todo dia 01 e 15, até 01/12/2027). Cada uma tem Liga, Copa do Infinito, Copa Nexus, 🔁 Recopa e a ⛓️ Liga da Balsa dos rebaixados (o primeiro terço sobe; quem não sobe continua na Balsa). Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
       <div class="v40-subtabs v40-tk-tabs">${NAMES.map((n, i) => `<button data-tk="${i + 1}" class="${sel.k === i + 1 ? 'on' : ''}">${seasonIcon(i + 1)} ${n}<small class="v40-tk-end">${i < 2 ? (i === 0 ? '12,5%' : '25%') : 'até ' + V40.fmtBR(SEASON_DATES[i - 2], true).replace(/\/20(\d\d)$/, '/$1')}</small></button>`).join('')}</div>
       <div class="v40-subtabs" style="margin-top:6px;">${PARTS.map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
     let body = '';
