@@ -163,7 +163,7 @@
     { pid: 'whatif-t1', re: /What If…\?\s*T1E\d/, name: 'What If…? T1', season: 1 },
     { pid: 'whatif-t2', re: /What If…\?\s*T2E\d/, name: 'What If…? T2', season: 2 }
   ];
-  V40.participants = function () {
+  const _participantsRaw = function () {
     const order = V40.orderIndex();
     const out = [];
     const groups = {};
@@ -220,6 +220,7 @@
     });
     return out;
   };
+  V40.participants = function () { return V40.memoRev ? (V40._partMemo = V40._partMemo || V40.memoRev(_participantsRaw))() : _participantsRaw(); };
 
   // ---------- registro de atividades + diferenças a cada save() ----------
   const LOG_CAP = 2000;
@@ -354,7 +355,18 @@
 
   // ---------- save() com os extras da v40 ----------
   const origSave = window.save;
+  // ⚡ 21/12/2026: contador de mudanças — cálculos pesados (times da Liga, participantes) ficam em cache até o próximo save
+  V40.rev = 0;
+  V40.memoRev = function (fn) {
+    let key = null, val;
+    return function () {
+      const k = V40.rev + '|' + (typeof items !== 'undefined' ? items.length : 0) + '|' + V40.today() + '|' + JSON.stringify([...arguments]);
+      if (k !== key) { val = fn.apply(this, arguments); key = k; }
+      return Array.isArray(val) ? val.slice() : val;   // cópia rasa: quem der push/sort não estraga o cache
+    };
+  };
   window.save = function () {
+    V40.rev++;
     if (V40.settings.readOnly && !V40._allowSave) {
       // modo só leitura: nada é gravado (e as ações de mudar já ficam bloqueadas antes disso)
       return;

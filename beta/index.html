@@ -932,7 +932,7 @@ window.V40_APK_VERSION = '40.6';
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="../v40/v40.css?b=202612211543">
+<link rel="stylesheet" href="../v40/v40.css?b=202612212005">
 </head>
 <body>
 <div class="v40-beta-ribbon" id="v40BetaRibbon">🧪 BETA — área de testes: o seu app de verdade não é afetado</div>
@@ -3765,6 +3765,11 @@ function adjustRating(id, delta) {
   if (pl) delete it.plus;
   it.rating = Math.round(Math.max(0, Math.min(10, current + delta)) * 10) / 10;
   if (it.rating !== 10) delete it.plus;
+  // ⚡ 21/12/2026: o número muda na hora; salvar + redesenhar a lista espera parar de clicar (rápido no iPad)
+  showRatingNow(it);
+  if (!it.done && it.rating > 0) { queueRatingCommit(it.id, true); return; }
+  queueRatingCommit(it.id, false);
+  return;
   // 17/12/2026: deu nota em algo que ainda não está marcado → pergunta se já marca como visto
   // 18/12/2026 (pedido): deu nota → marca como visto sozinho, sem perguntar
   if (!it.done && it.rating > 0) {
@@ -3775,6 +3780,27 @@ function adjustRating(id, delta) {
   save();
   render();
 }
+
+function showRatingNow(it) {
+  document.querySelectorAll(`[data-id="${it.id}"] .rating-num`).forEach(el => { el.textContent = (it.rating || 0); });
+}
+let _rateT = null, _rateIds = new Map();
+function queueRatingCommit(id, markDone) {
+  _rateIds.set(id, _rateIds.get(id) || markDone);
+  clearTimeout(_rateT);
+  _rateT = setTimeout(flushRatingCommit, 650);
+}
+function flushRatingCommit() {
+  clearTimeout(_rateT); _rateT = null;
+  const ids = [..._rateIds.entries()]; _rateIds = new Map();
+  if (!ids.length) return;
+  save();
+  const toMark = ids.filter(([id, m]) => { const it = items.find(i => i.id === id); return m && it && !it.done && it.rating > 0; });
+  if (toMark.length) { toMark.forEach(([id]) => toggleDone(id, document.querySelector(`[data-id="${id}"] .check`) || null)); return; }
+  render();
+}
+window.addEventListener('pagehide', () => { if (_rateT) flushRatingCommit(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && _rateT) flushRatingCommit(); });
 
 function startRatingEdit(id, spanEl) {
   const it = items.find(i => i.id === id);
@@ -3794,12 +3820,17 @@ function startRatingEdit(id, spanEl) {
     if (isNaN(val)) val = 0;
     const plus = Math.round(Math.max(0, Math.min(0.5, val - 10)) * 10) / 10;   // 10,1 a 10,5
     val = Math.round(Math.max(0, Math.min(10, val)) * 10) / 10;
+    if (committed) return; committed = true;
     it.rating = val;
     delete it.plus;
-    if (!it.done && val > 0) { save(); toggleDone(it.id, document.querySelector(`[data-id="${it.id}"] .check`) || null); return; }
-    save();
-    render();
+    // ⚡ 21/12/2026: volta o número na hora e salva/redesenha logo em seguida (sem travar o toque)
+    const sp = document.createElement('span'); sp.className = 'rating-num'; sp.textContent = val;
+    sp.addEventListener('click', (ev) => { ev.stopPropagation(); startRatingEdit(it.id, sp); });
+    if (input.isConnected) input.replaceWith(sp);
+    queueRatingCommit(it.id, !it.done && val > 0);
+    clearTimeout(_rateT); _rateT = setTimeout(flushRatingCommit, 30);
   }
+  let committed = false;
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); });
   input.addEventListener('blur', commit);
   input.addEventListener('click', (e) => e.stopPropagation());
@@ -4428,7 +4459,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.10.39 beta';
+const APP_VERSION = 'v40.10.40 beta';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -5423,33 +5454,33 @@ if (shortcutAction === 'watchnow') {
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="../v40/v40-catalog.js?b=202612211543"></script>
-<script src="../v40/v40-core.js?b=202612211543"></script>
-<script src="../v40/v40-futcast.js?b=202612211543"></script>
-<script src="../v40/v40-futebol.js?b=202612211543"></script>
-<script src="../v40/v40-fut2.js?b=202612211543"></script>
-<script src="../v40/v40-liga.js?b=202612211543"></script>
-<script src="../v40/v40-stats.js?b=202612211543"></script>
-<script src="../v40/v40-fun.js?b=202612211543"></script>
-<script src="../v40/v40-data.js?b=202612211543"></script>
-<script src="../v40/v40-content.js?b=202612211543"></script>
-<script src="../v40/v40-sync.js?b=202612211543"></script>
-<script src="../v40/v40-pedidos.js?b=202612211543"></script>
-<script src="../v40/v40-eps.js?b=202612211543"></script>
-<script src="../v40/v40-mundial.js?b=202612211543"></script>
-<script src="../v40/v40-fimlista.js?b=202612211543"></script>
-<script src="../v40/v40-temporadas.js?b=202612211543"></script>
-<script src="../v40/v40-artilharia.js?b=202612211543"></script>
-<script src="../v40/v40-numeros.js?b=202612211543"></script>
-<script src="../v40/v40-copas.js?b=202612211543"></script>
-<script src="../v40/v40-diversao.js?b=202612211543"></script>
-<script src="../v40/v40-cron.js?b=202612211543"></script>
-<script src="../v40/v40-lista.js?b=202612211543"></script>
-<script src="../v40/v40-telas.js?b=202612211543"></script>
-<script src="../v40/v40-guard.js?b=202612211543"></script>
-<script src="../v40/v40-extra.js?b=202612211543"></script>
-<script src="../v40/v40-system.js?b=202612211543"></script>
-<script src="../v40/v40-faxina.js?b=202612211543"></script>
-<script src="../v40/v40-ponte.js?b=202612211543"></script>
+<script src="../v40/v40-catalog.js?b=202612212005"></script>
+<script src="../v40/v40-core.js?b=202612212005"></script>
+<script src="../v40/v40-futcast.js?b=202612212005"></script>
+<script src="../v40/v40-futebol.js?b=202612212005"></script>
+<script src="../v40/v40-fut2.js?b=202612212005"></script>
+<script src="../v40/v40-liga.js?b=202612212005"></script>
+<script src="../v40/v40-stats.js?b=202612212005"></script>
+<script src="../v40/v40-fun.js?b=202612212005"></script>
+<script src="../v40/v40-data.js?b=202612212005"></script>
+<script src="../v40/v40-content.js?b=202612212005"></script>
+<script src="../v40/v40-sync.js?b=202612212005"></script>
+<script src="../v40/v40-pedidos.js?b=202612212005"></script>
+<script src="../v40/v40-eps.js?b=202612212005"></script>
+<script src="../v40/v40-mundial.js?b=202612212005"></script>
+<script src="../v40/v40-fimlista.js?b=202612212005"></script>
+<script src="../v40/v40-temporadas.js?b=202612212005"></script>
+<script src="../v40/v40-artilharia.js?b=202612212005"></script>
+<script src="../v40/v40-numeros.js?b=202612212005"></script>
+<script src="../v40/v40-copas.js?b=202612212005"></script>
+<script src="../v40/v40-diversao.js?b=202612212005"></script>
+<script src="../v40/v40-cron.js?b=202612212005"></script>
+<script src="../v40/v40-lista.js?b=202612212005"></script>
+<script src="../v40/v40-telas.js?b=202612212005"></script>
+<script src="../v40/v40-guard.js?b=202612212005"></script>
+<script src="../v40/v40-extra.js?b=202612212005"></script>
+<script src="../v40/v40-system.js?b=202612212005"></script>
+<script src="../v40/v40-faxina.js?b=202612212005"></script>
+<script src="../v40/v40-ponte.js?b=202612212005"></script>
 </body>
 </html>

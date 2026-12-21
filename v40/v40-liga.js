@@ -228,7 +228,7 @@
   V40.LIGA_SPECIALS = SPECIAL_TEAMS;
   V40.teamBase = teamBase;
   V40.seasonSizesOf = seasonSizesOf;
-  V40.ligaTeams = function (projectAll) {
+  const _ligaTeamsRaw = function (projectAll) {
     const today = V40.today();
     const activeSpecial = SPECIAL_TEAMS.filter(x => projectAll || today >= x.from);
     const specialKeys = new Set(activeSpecial.map(x => x.key));
@@ -323,6 +323,8 @@
     });
     return list.sort((a, b) => a.order - b.order);
   };
+  const _ligaTeamsMemo = V40.memoRev(_ligaTeamsRaw);
+  V40.ligaTeams = function (projectAll) { return _ligaTeamsMemo(!!projectAll); };
   // ---------- ⚡ clássicos: mesma franquia / mesma série ----------
   const FRANCHISES = [
     { id: 'aranha-holland', re: /^Spider-Man: (Homecoming|Far From Home|No Way Home|Brand New Day)/, name: 'Clássico do Aranha de Holland', emoji: '🕷️', c: ['#c8102e', '#0b3d91'], pat: 'web' },
