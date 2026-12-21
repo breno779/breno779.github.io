@@ -270,6 +270,20 @@
     return `<div class="stat-card"><h4>⚡ ${title || 'Clássicos'} (${L.length})</h4>${L.map(x => `<div class="v40-row"><span style="flex:1">${nmf(x.a)} <b>×</b> ${nmf(x.b)}</span><small class="v40-muted">${x.f.emoji} ${esc(x.f.name)}</small></div>`).join('')}</div>`;
   }
   V40.clsList = clsList; V40.clsCard = clsCard; V40.clsTag = clsTag;
+
+  // ida e volta num card só (21/12/2026): placar da ida, da volta e o agregado entre parênteses
+  function koGroups(gs) { const out = [], by = {}; gs.forEach(m => { const mm = /^(k\d+_\d+)[ivp]$/.exec(m.key || ''); if (!mm) { out.push([m]); return; } if (!by[mm[1]]) { by[mm[1]] = []; out.push(by[mm[1]]); } by[mm[1]].push(m); }); return out; }
+  function koTieHtml(ed, grp) {
+    const g1 = grp.find(m => /i$/.test(m.key)) || grp[0], g2 = grp.find(m => /v$/.test(m.key)), g3 = grp.find(m => /p$/.test(m.key));
+    const a = g1.a, b = g1.b, sc = ed.score || {}, res = ed.res || {};
+    const gl = m => m && m.done ? V40.futGoals(sc[m.key], res[m.key]) : null;
+    const s1 = gl(g1), s2r = gl(g2), s2 = s2r ? [s2r[1], s2r[0]] : null;
+    const agg = s1 && s2 ? [s1[0] + s2[0], s1[1] + s2[1]] : null;
+    let w; if (g3 && g3.done) w = g3.w; else if (agg && agg[0] !== agg[1]) w = agg[0] > agg[1] ? a : b;
+    const cls = t => w ? (w === t ? 'win' : 'lose') : '';
+    const line = (lab, x) => `<small class="v40-ko-leg">${lab} <b>${x ? x[0] + ' × ' + x[1] : '–'}</b></small>`;
+    return `<div class="v40-ko-m v40-ko-tie">${a && b && clsOf(a, b) ? '<small>⚡ clássico</small>' : ''}<span class="${cls(a)}">${nm(ed, a)}</span><span class="${cls(b)}">${nm(ed, b)}</span>${line('Ida', s1)}${line('Volta', s2)}${agg ? `<small class="v40-ko-agg">(agregado ${agg[0]} × ${agg[1]})</small>` : ''}${g3 ? `<small class="v40-ko-leg">Desempate ${g3.done && sc[g3.key] ? '<b>' + V40.futTxt(sc[g3.key]) + '</b>' : '–'}</small>` : ''}</div>`;
+  }
   function compHtml(def) {
     const ed = V40.get(def.key, null);
     const head = `<h4>${def.title}${ed ? ` <small class="v40-muted">· edição ${ed.n}</small>` : ''}</h4><details class="v40-help"><summary>📜 Regulamento</summary><ol style="margin:6px 0 0 18px;padding:0;font-size:0.8rem;">${def.rules.map(r => `<li>${r}</li>`).join('')}</ol></details>`;
@@ -300,7 +314,7 @@
     const ko = S.games.filter(x => x.phase !== 'grupos' && x.phase !== 'turno' && x.phase !== 'returno');
     if (ko.length && ed.fmt !== 'one') {
       const phases = [...new Set(ko.map(x => x.phase))];
-      h += `<div class="stat-card"><h4>⚔️ Mata-mata</h4><div class="v40-ko-bracket">${phases.map(ph => { const gs = ko.filter(x => x.phase === ph); return `<div class="v40-ko-round"><div class="v40-ko-rname">${ph === 'third' ? '🥉 3º lugar' : koName(+ph.slice(1))}</div>${gs.map(m => `<div class="v40-ko-m">${m.a && m.b && clsOf(m.a, m.b) ? '<small>⚡ clássico</small>' : ''}${(ed.score || {})[m.key] ? `<small class="v40-fut-sc">${V40.futTxt(ed.score[m.key])}</small>` : ''}<span class="${m.done && m.w === m.a ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.a)}</span><span class="${m.done && m.w === m.b ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.b)}</span></div>`).join('')}</div>`; }).join('')}</div></div>`;
+      h += `<div class="stat-card"><h4>⚔️ Mata-mata</h4><div class="v40-ko-bracket">${phases.map(ph => { const gs = ko.filter(x => x.phase === ph); return `<div class="v40-ko-round"><div class="v40-ko-rname">${ph === 'third' ? '🥉 3º lugar' : koName(+ph.slice(1))}</div>${koGroups(gs).map(grp => grp.length > 1 ? koTieHtml(ed, grp) : [grp[0]].map(m => `<div class="v40-ko-m">${m.a && m.b && clsOf(m.a, m.b) ? '<small>⚡ clássico</small>' : ''}${(ed.score || {})[m.key] ? `<small class="v40-fut-sc">${V40.futTxt(ed.score[m.key])}</small>` : ''}<span class="${m.done && m.w === m.a ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.a)}</span><span class="${m.done && m.w === m.b ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.b)}</span></div>`).join('')).join('')}</div>`; }).join('')}</div></div>`;
     }
     const played = (ed.log || []).slice().reverse().slice(0, 12).map(k => S.games.find(x => x.key === k)).filter(x => x && x.done && x.a && x.b);
     if (played.length) h += `<div class="stat-card v40-recap-list"><h4>🗒️ Últimos resultados</h4>${played.map(m => { const A = teamOf(ed, m.a), B = teamOf(ed, m.b), sc = (ed.score || {})[m.key]; return `<div class="v40-row"><span style="flex:1">${nm(ed, m.a)} <b>×</b> ${nm(ed, m.b)}${clsTag(m.a, m.b)}<br><small class="v40-muted">${sc ? `<b>${V40.futTxt(sc)}</b> · ` : ''}${m.w ? 'venceu ' + esc(teamOf(ed, m.w).name) : 'empate'} · ${esc(m.label)}</small></span>${V40.futReplayBtn(def.pre + '|' + ed.n + '|' + m.key, A, B, sc, ed.res[m.key])}</div>`; }).join('')}</div>`;
