@@ -102,10 +102,13 @@
     if (ed.fmt === 'gk' || ed.fmt === 'g32') {
       const G = ed.G, s = ed.seeds;
       const groups = Array.from({ length: G }, (_, g) => [s[g], s[2 * G - 1 - g], s[2 * G + g], s[4 * G - 1 - g]].filter(Boolean));
+      // sobra (21/12/2026): quem passa de 4 por grupo entra nos primeiros grupos, que ficam com 5
+      s.slice(4 * G).forEach((p, i) => { if (p && groups[i % G]) groups[i % G].push(p); });
+      const pairsOf = m => m.length <= 4 ? PAIRS4 : (() => { const out = []; for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) out.push([i, j]); return out; })();
       const gg = [];
-      groups.forEach((m, g) => PAIRS4.forEach(([x, y], k) => { if (m[x] && m[y]) gg.push({ key: 'g' + g + '_' + k, a: m[x], b: m[y], g, label: `Grupo ${GN[g]} · ${ed.legs === 2 ? 'turno · ' : ''}rodada ${Math.floor(k / 2) + 1}`, phase: 'grupos', draw: true, ord: Math.floor(k / 2) * 100 + g * 2 + (k % 2) }); }));
+      groups.forEach((m, g) => pairsOf(m).forEach(([x, y], k) => { if (m[x] && m[y]) gg.push({ key: 'g' + g + '_' + k, a: m[x], b: m[y], g, label: `Grupo ${GN[g]} · ${ed.legs === 2 ? 'turno · ' : ''}rodada ${Math.floor(k / 2) + 1}`, phase: 'grupos', draw: true, ord: Math.floor(k / 2) * 100 + g * 2 + (k % 2) }); }));
       // turno e returno nos grupos (18/12/2026: a partir da T2): mesmos confrontos, mando invertido
-      if (ed.legs === 2) groups.forEach((m, g) => PAIRS4.forEach(([x, y], k) => { if (m[x] && m[y]) gg.push({ key: 'g' + g + '_' + k + 'r', a: m[y], b: m[x], g, label: `Grupo ${GN[g]} · returno · rodada ${Math.floor(k / 2) + 4}`, phase: 'grupos', draw: true, ord: 1000 + Math.floor(k / 2) * 100 + g * 2 + (k % 2) }); }));
+      if (ed.legs === 2) groups.forEach((m, g) => pairsOf(m).forEach(([x, y], k) => { if (m[x] && m[y]) gg.push({ key: 'g' + g + '_' + k + 'r', a: m[y], b: m[x], g, label: `Grupo ${GN[g]} · returno · rodada ${Math.floor(k / 2) + 4}`, phase: 'grupos', draw: true, ord: 1000 + Math.floor(k / 2) * 100 + g * 2 + (k % 2) }); }));
       // abertura: o campeão da edição anterior faz o 1º jogo (18/12/2026)
       if (ed.opener) { const og = gg.find(x => x.a === ed.opener || x.b === ed.opener); if (og) { og.ord = -1; og.label += ' · 🎉 abertura (atual campeão)'; } }
       gg.sort((p, q) => p.ord - q.ord);
@@ -260,7 +263,7 @@
     }
     h += `</div>`;
     const qual = (k, r) => (k === 0) || (k === 1 && (!S.bestSeconds || S.bestSeconds.includes(r.pid))) || (S.bestThirds || []).includes(r.pid);
-    if (S.groups) h += `<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-gt-wrap">${S.groups.map(gr => V40.groupTableHtml('Grupo ' + GN[gr.g], gr.table, p => nm(ed, p) + penBadge((ed.pen || {})[p]), qual)).join('')}</div><p class="v40-muted" style="margin:6px 0 0;">${ed.legs === 2 ? 'Turno e returno: cada time joga 6 vezes no grupo (2 contra cada um).' : 'Cada time joga 3 vezes no grupo (contra os outros 3).'} Em destaque: quem está classificando pro mata-mata.</p>${ed.ko > 2 * ed.G ? `<p class="v40-muted">Passam os 2 primeiros de cada grupo + os ${ed.ko - 2 * ed.G} melhores 3º colocados.</p>` : ed.ko < 2 * ed.G ? `<p class="v40-muted">Passam os 1º de cada grupo + os ${ed.ko - ed.G} melhores 2º colocados.</p>` : ''}</div>`;
+    if (S.groups) h += `<div class="stat-card"><h4>🗂 Fase de grupos</h4><div class="v40-gt-wrap">${S.groups.map(gr => V40.groupTableHtml('Grupo ' + GN[gr.g], gr.table, p => nm(ed, p) + penBadge((ed.pen || {})[p]), qual)).join('')}</div><p class="v40-muted" style="margin:6px 0 0;">${ed.legs === 2 ? 'Turno e returno: cada time joga 6 vezes no grupo (2 contra cada um).' : 'Cada time joga 3 vezes no grupo (contra os outros 3).'}${S.groups.some(g => g.members.length > 4) ? ' Grupos com 5: cada time enfrenta os outros 4.' : ''} Em destaque: quem está classificando pro mata-mata.</p>${ed.ko > 2 * ed.G ? `<p class="v40-muted">Passam os 2 primeiros de cada grupo + os ${ed.ko - 2 * ed.G} melhores 3º colocados.</p>` : ed.ko < 2 * ed.G ? `<p class="v40-muted">Passam os 1º de cada grupo + os ${ed.ko - ed.G} melhores 2º colocados.</p>` : ''}</div>`;
     if (S.table) h += `<div class="stat-card"><h4>📋 Classificação</h4>${def.tableNote || ''}${tableHtml(ed, S.table, { mark: def.mark })}</div>`;
     const ko = S.games.filter(x => x.phase !== 'grupos' && x.phase !== 'turno' && x.phase !== 'returno');
     if (ko.length && ed.fmt !== 'one') {
