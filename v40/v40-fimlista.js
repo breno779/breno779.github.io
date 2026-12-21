@@ -141,6 +141,17 @@
       out.games = all;
       out.table = rowsTable(ed, ed.seeds, all);
       if (all.every(x => x.done)) { out.champion = out.table[0].pid; out.vice = out.table[1] && out.table[1].pid; }
+    } else if (ed.fmt === 'ko') {
+      // ⚡ mata-mata com todo mundo (21/12/2026): se não fechar potência de 2, os de baixo jogam uma fase preliminar
+      const s = ed.seeds, N = s.length; let P = 1; while (P * 2 <= N) P *= 2;
+      const E = N - P, ranked = s.slice(0, P - E);
+      for (let i = 0; i < E; i++) {
+        const a = s[P - E + i], b = s[N - 1 - i], key = 'p_' + i;
+        const g = { key, a, b, label: `🎟️ Fase preliminar · jogo ${i + 1}`, phase: 'prelim', draw: false, done: !!res[key] };
+        g.w = g.done ? (res[key] === 'a' ? a : b) : undefined;
+        out.games.push(g); ranked.push(g.done ? g.w : undefined);
+      }
+      koFrom(ranked, P);
     } else if (ed.fmt === 'one') {
       const g = { key: 'f', a: ed.seeds[0], b: ed.seeds[1], label: '🔁 Jogo único', phase: 'final', draw: false, done: !!res.f };
       g.w = g.done ? (res.f === 'a' ? g.a : g.b) : undefined;

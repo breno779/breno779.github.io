@@ -57,7 +57,7 @@
     if (r == null || !t || !t.pid) return r;
     // 🚀 boost por franquia (19/12/2026): Vingadores (filmes) +10%, Homem-Aranha (filmes e séries, Aranhaverso) +10%,
     // Quarteto Fantástico (filmes, menos o de 2015) +5% — vale dos próximos jogos em diante
-    return Math.max(1, Math.min(12, (r + V40.futForm(t.pid).adj) * (1 + V40.teamBoost(t))));
+    return Math.max(1, Math.min(12, (r + V40.futForm(t.pid).adj) * (1 + V40.teamBoost(t) - (V40.teamFatigue ? V40.teamFatigue(t) : 0))));
   };
   V40.teamBoost = function (t) {
     if (!t) return 0;
