@@ -12,7 +12,7 @@
   V40.BUILD = BUILD;
   const MODE = window.V40_MODE || 'beta';
   V40.MODE = MODE;
-  V40.VERSION_LABEL = MODE === 'beta' ? 'v40.10.11 beta' : 'v40.10.11';
+  V40.VERSION_LABEL = MODE === 'beta' ? 'v40.10.12 beta' : 'v40.10.12';
 
   // =================== APARÊNCIA ===================
   let mql = null;
@@ -298,6 +298,23 @@
     document.getElementById('v40ThemePick').addEventListener('click', V40.openThemePicker);
   };
 
+  // 📦 espaço usado no aparelho (21/12/2026): o navegador dá ~5 MB pra lista; perto do limite o app fica lento
+  V40.openSpace = function () {
+    const ks = Object.keys(localStorage).map(k => [k, ((localStorage.getItem(k) || '').length + k.length)]).sort((a, b) => b[1] - a[1]);
+    const tot = ks.reduce((x, y) => x + y[1], 0), kb = n => (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+    const pct = Math.round(tot / (5 * 1024 * 1024) * 100);
+    const nice = k => k.replace(/^v40-/, '').replace(/^temp(\d+)$/, 'Temporada T$1').replace('liga4', 'Liga do Infinito / Ranking Geral').replace(/^v40fut-sims-.*/, 'replays dos jogos');
+    V40.modal(`<h3>📦 Espaço usado</h3>
+      <p><b>App (código):</b> ~1,6 MB · baixado uma vez, fica no cache.</p>
+      <p><b>Seus dados neste aparelho:</b> ${kb(tot)} de ~5 MB (<b>${pct}%</b>)</p>
+      <div class="v40-l4-bar"><i style="width:${Math.min(100, pct)}%;${pct > 80 ? 'background:#ff5b4f' : ''}"></i></div>
+      <p class="v40-muted" style="margin-top:6px;">${pct > 80 ? '⚠️ Quase cheio — isso deixa o app lento, porque a cada jogo salvo ele precisa abrir espaço. Toque em Liberar espaço.' : 'Tem espaço sobrando.'}</p>
+      <h4>Maiores</h4>${ks.slice(0, 10).map(([k, n]) => `<div class="v40-row"><span style="flex:1">${V40.esc(nice(k))}</span><small>${kb(n)}</small></div>`).join('')}
+      <div class="dash-actions" style="margin-top:10px;"><button id="v40SpaceFree">🧹 Liberar espaço</button></div>
+      <p class="v40-muted"><small>Liberar espaço move cópias de segurança antigas e replays velhos pra outro armazenamento do aparelho. Nenhum resultado, nota ou temporada é apagado.</small></p>`);
+    const b = document.getElementById('v40SpaceFree');
+    if (b) b.addEventListener('click', () => { const f = V40.freeSpace ? V40.freeSpace('') : 0; V40.toast(`🧹 Liberado ${(f / 1024).toFixed(0)} KB`); V40.openSpace(); });
+  };
   V40.renderConfigExtra = function () {
     const page = document.getElementById('tabConfig');
     if (!page) return;
@@ -328,6 +345,7 @@
         <button id="v40QTimeline"><span>🗺</span>Linha do tempo</button>
         <button id="v40QExt"><span>🖼</span>Capas e dados${V40.settings.tmdbKey ? '' : ' <b class="v40-badge">sem chave</b>'}</button>
         <button id="v40QSync"><span>☁️</span>Sincronização</button>
+        <button id="v40QSpace"><span>📦</span>Espaço usado</button>
         <button id="v40QLook"><span>🎨</span>Aparência</button>
         <button id="v40QUni"><span>📚</span>Universo</button>
         <button id="v40QShort"><span>📲</span>Atalhos</button>
@@ -399,6 +417,7 @@
     on('v40QTimeline', () => V40.openTimeline());
     on('v40QExt', V40.openExtSettings);
     on('v40QSync', V40.openSync);
+    on('v40QSpace', V40.openSpace);
     on('v40QLook', V40.openAppearance);
     on('v40QUni', () => V40.openUniverse());
     on('v40QShort', V40.openShortcuts);
