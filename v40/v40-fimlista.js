@@ -20,7 +20,7 @@
   const GN = 'ABCDEFGHIJKLMNOP';
   const PAIRS4 = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]];
   try { const st = document.createElement('style'); st.textContent = '.v40-gt-wrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.v40-gt{width:100%;border-collapse:collapse;font-size:.74rem}.v40-gt th{font-size:.62rem;opacity:.6;font-weight:700;padding:2px 3px;text-align:center}.v40-gt td{padding:4px 3px;text-align:center;border-top:1px solid rgba(255,255,255,.06);font-family:JetBrains Mono,monospace;white-space:nowrap}.v40-gt td.n,.v40-gt th.n{text-align:left;font-family:inherit;white-space:normal;width:100%}.v40-gt td.p{font-weight:800;color:var(--gold,#e8b84a)}.v40-gt tr.q td{background:rgba(232,184,74,.08)}.v40-gt tr.q td:first-child{box-shadow:inset 3px 0 0 #3ecf8e}'; document.head.appendChild(st); } catch (e) {}
-  try { const st = document.createElement('style'); st.textContent = '.v40-l4row.v40-q{box-shadow:inset 3px 0 0 #3ecf8e}.v40-l4row.v40-z{box-shadow:inset 3px 0 0 #e5484d;opacity:.9}'; document.head.appendChild(st); } catch (e) {}
+  try { const st = document.createElement('style'); st.textContent = '.v40-l4row.v40-q{box-shadow:inset 3px 0 0 #3ecf8e}.v40-l4row.v40-z{box-shadow:inset 3px 0 0 #e5484d;opacity:.9}.v40-l4row.v40-po{box-shadow:inset 3px 0 0 #ff9f1c;background:rgba(255,159,28,.06)}'; document.head.appendChild(st); } catch (e) {}
 
   // ---------- times ----------
   const liveBy = () => { const by = {}; try { V40.ligaTeams().forEach(t => { by[t.pid] = t; }); } catch (e) {} return by; };
