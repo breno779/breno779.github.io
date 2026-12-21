@@ -49,10 +49,13 @@
     mins(gb, 1, 90).forEach(m => ev.push([m, 'b']));
     const s = { ga, gb, ev, ra, rb };
     if (ko && ga === gb) {
-      const ea = poisson(la / 3), eb = poisson(lb / 3);
-      mins(ea, 91, 120).forEach(m => ev.push([m, 'a']));
-      mins(eb, 91, 120).forEach(m => ev.push([m, 'b']));
-      s.et = true; s.ga += ea; s.gb += eb;
+      // ko === 'pens' (21/12/2026): sem prorrogação, direto pros pênaltis
+      if (ko !== 'pens') {
+        const ea = poisson(la / 3), eb = poisson(lb / 3);
+        mins(ea, 91, 120).forEach(m => ev.push([m, 'a']));
+        mins(eb, 91, 120).forEach(m => ev.push([m, 'b']));
+        s.et = true; s.ga += ea; s.gb += eb;
+      }
       if (s.ga === s.gb) {
         const pA = Math.min(0.92, Math.max(0.6, 0.76 + (ra - rb) * 0.012)), pB = Math.min(0.92, Math.max(0.6, 0.76 + (rb - ra) * 0.012));
         let a = 0, b = 0;

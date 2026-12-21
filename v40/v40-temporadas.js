@@ -147,8 +147,8 @@
   // 21/12/2026 (pedido): da T3 em diante caem só 4 (o mesmo tanto que sobe da Balsa); a sobra que não fecha
   // grupo de 4 vai pra Copa Nexus (alguns grupos ficam com 5)
   const BALSA_MAX = 20;
-  // 😮‍💨 desgaste de quem domina (21/12/2026, pedido): cada título nas 2 últimas temporadas fechadas (Liga, Copa do
-  // Infinito, Copa Nexus, Recopa, Copa Quântica) tira 3% da força, até 9%. Ninguém é rebaixado por isso — só complica.
+  // 😮‍💨 desgaste de quem domina (21/12/2026, pedido): títulos nas 2 últimas temporadas fechadas (Liga, Copa do
+  // Infinito, Copa Nexus, Recopa, Copa Quântica) tiram de 3% a 5% da força. Ninguém é rebaixado por isso — só complica.
   let fatC = null, fatAt = 0;
   V40.teamFatigue = function (t) {
     if (!t || !t.pid) return 0;
@@ -163,9 +163,9 @@
         });
       } catch (e) {}
     }
-    return Math.min(0.09, 0.03 * (fatC[t.pid] || 0));
+    const n = fatC[t.pid] || 0;
+    return n ? Math.min(0.05, 0.02 + 0.01 * n) : 0;   // 1 título −3%, 2 −4%, 3 ou mais −5%
   };
-  V40.teamFatigueN = t => Math.round(V40.teamFatigue(t) / 0.03);
   function split(n, k) {
     if (k >= 3) {
       // 21/12/2026 (pedido): a Liga da Balsa vai enchendo até 20 times (o máximo) — cai quem falta pra completar 20
@@ -345,7 +345,7 @@
       inf: { title: `♾️ Copa do Infinito ${T}`, short: `a Copa do Infinito ${T}`, pre: 'ti' + k, rules: [`Os primeiros da tabela da ${T} (até 64).`, (k >= 2 ? 'Fase de grupos de 4 (um de cada pote) em turno e returno (6 jogos cada), pode empatar' : 'Fase de grupos de 4 (um de cada pote), pode empatar') + ' → mata-mata em jogo único (prorrogação e pênaltis), com disputa de 3º lugar.', 'Quando não dá pra todos os 2º colocados passarem, entram os melhores; quando sobra vaga, entram os melhores 3º.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
       nex: { title: `🌐 Copa Nexus ${T}`, short: `a Copa Nexus ${T}`, pre: 'tn' + k, rules: [`Os do meio da tabela da ${T} (depois da Copa do Infinito, antes dos rebaixados).`, (k >= 2 ? 'Grupos de 4 em turno e returno' : 'Grupos de 4') + ' → mata-mata (2 primeiros + melhores 3º), jogo único, com 3º lugar.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
       rc: { title: `🔁 Recopa ${T}`, short: `a Recopa ${T}`, pre: 'tr' + k, rules: [`Campeão da ♾️ Copa do Infinito ${T} × campeão da 🌐 Copa Nexus ${T}.`, 'Jogo único: empate vai pra prorrogação e pênaltis.', 'Vale só o título (entra na 🏛️ Estante). Não dá vaga nem cabeça de chave no Super Mundial.'] },
-      cb: { title: `⚡ Copa Quântica ${T}`, short: `a Copa Quântica ${T}`, pre: 'tq' + k, rules: [`Todo mundo da ${T} num mata-mata só (Liga + quem está na ⛓️ Balsa), do jeito da Copa do Brasil. A cada temporada entram os títulos novos.`, 'Jogo único em todas as fases (empate vai pra prorrogação e pênaltis). Os chaveamentos seguem a ordem da tabela: o 1º pega o último.', 'Se o número de times não fechar (16, 32, 64, 128…), os de baixo jogam antes uma 🎟️ fase preliminar.', 'Vale só o título (entra na 🏛️ Estante). Não dá vaga no Super Mundial.'] },
+      cb: { title: `⚡ Copa Quântica ${T}`, short: `a Copa Quântica ${T}`, pre: 'tq' + k, rules: [`Todo mundo da ${T} num mata-mata só (Liga + quem está na ⛓️ Balsa), do jeito da Copa do Brasil. A cada temporada entram os títulos novos.`, 'Jogo único em todas as fases. Empate vai direto pros pênaltis (sem prorrogação) — só a final tem prorrogação, em jogo único numa sede sorteada. Os chaveamentos seguem a ordem da tabela: o 1º pega o último.', 'Se o número de times não fechar (16, 32, 64, 128…), os de baixo jogam antes uma 🎟️ fase preliminar.', 'Vale só o título (entra na 🏛️ Estante). Não dá vaga no Super Mundial.'] },
       sbp: { title: `🟠 Repescagem da Balsa ${T}`, short: `a Repescagem da Balsa ${T}`, pre: 'tp' + k, rules: [`Do 3º ao 6º da ⛓️ Liga da Balsa ${T}.`, 'Turno e returno entre os 4 (pode empatar).', `🟢 Os 2 primeiros sobem pra ${NAMES[k] || 'próxima temporada'} junto com o 1º e o 2º da Balsa. Os outros 2 continuam na Balsa.`] },
       sb: { title: `⛓️ Liga da Balsa ${T}`, short: `a Liga da Balsa ${T}`, pre: 'tb' + k, rules: [`A Balsa é a prisão dos rebaixados: os últimos da ${T} (${k >= 3 ? 'quem cair, mais quem não subiu na Balsa anterior — até 20 times' : 'cerca de 20%, até 12'}) jogam entre si logo depois da temporada, turno e returno (pode empatar).`, k < LAST ? `🟢 O primeiro terço sobe de volta e joga a ${NAMES[k]}. Os outros ficam presos na Balsa${k >= 2 ? ` e jogam a Balsa da ${NAMES[k]} junto com quem cair nela` : `: fora da ${NAMES[k]}, voltam na ${NAMES[k + 1]}`} — só sai quem subir.` : 'É a última: o campeão é o melhor dos piores dos piores.', k === LAST ? 'Os 4 últimos desta Liga da Balsa são oficialmente os 4 piores filmes/séries da lista. 🪦' : 'O campeão é o melhor dos piores dos piores.'] }
     }[kind];
@@ -394,7 +394,7 @@
         const seeds = pv.list.map(r => r.pid), by = F.liveBy();
         if (kind === 'rc') { put2(this.key, { n: k, created: new Date().toISOString(), fmt: 'one', seeds, teams: F.snap(seeds, by), res: {}, log: [], score: {} }); return; }
         const pend = (V40.get('pen-pend', null) || {})[this.key]; const pen = {}; if (pend) Object.keys(pend).forEach(p => { if (seeds.includes(p)) pen[p] = pend[p]; });
-        if (kind === 'cb') { put2(this.key, { n: k, created: new Date().toISOString(), fmt: 'ko', seeds, teams: F.snap(seeds, by), res: {}, log: [], score: {} }); return; }
+        if (kind === 'cb') { const V = ['Wakanda', 'Asgard', 'Nova York', 'Sokovia', 'Kamar-Taj', 'Xandar', 'Knowhere', 'Ta Lo', 'Madripoor', 'Lagos', 'Latvéria', 'Genosha', 'Nova Asgard', 'Talokan', 'Sakaar', 'Mansão X (Westchester)']; put2(this.key, { n: k, created: new Date().toISOString(), fmt: 'ko', venue: V[Math.floor(Math.random() * V.length)], seeds, teams: F.snap(seeds, by), res: {}, log: [], score: {} }); return; }
         if (kind === 'sb' || kind === 'sbp') { put2(this.key, { n: k, created: new Date().toISOString(), fmt: 'rr2', seeds, teams: F.snap(seeds, by), res: {}, log: [], score: {}, pen }); return; }
         const G = Math.max(2, Math.floor(seeds.length / 4));
         let ko = 2; while (ko * 2 <= 2 * G) ko *= 2;

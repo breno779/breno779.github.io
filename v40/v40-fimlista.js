@@ -152,6 +152,9 @@
         out.games.push(g); ranked.push(g.done ? g.w : undefined);
       }
       koFrom(ranked, P);
+      // Copa Quântica (21/12/2026): sem prorrogação — empate vai direto pros pênaltis; só a final (jogo único,
+      // sede sorteada) tem prorrogação
+      out.games.forEach(g => { if (g.phase === 'final' || g.phase === 'k2') { if (ed.venue) g.label += ` · 🏟️ ${ed.venue}`; } else g.pensOnly = true; });
     } else if (ed.fmt === 'one') {
       const g = { key: 'f', a: ed.seeds[0], b: ed.seeds[1], label: '🔁 Jogo único', phase: 'final', draw: false, done: !!res.f };
       g.w = g.done ? (res.f === 'a' ? g.a : g.b) : undefined;
@@ -167,14 +170,14 @@
     const A = teamOf(ed, g.a), B = teamOf(ed, g.b);
     let la = [], lb = [];
     try { [la, lb] = await Promise.race([V40.futPrepare(g.a, V40.teamCastDesc(A), g.b, V40.teamCastDesc(B)), new Promise(r => setTimeout(() => r([[], []]), 6000))]) || [[], []]; } catch (e) {}
-    return V40.futSim(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, !g.draw, la, lb);
+    return V40.futSim(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, g.draw ? false : (g.pensOnly ? 'pens' : true), la, lb);
   }
   // 18/12/2026: resultado "guardado" (jogos zerados que devem sair iguais quando simular de novo)
   async function replayGame(ed, g, r, sc) {
     const A = teamOf(ed, g.a), B = teamOf(ed, g.b);
     let la = [], lb = [];
     try { [la, lb] = await Promise.race([V40.futPrepare(g.a, V40.teamCastDesc(A), g.b, V40.teamCastDesc(B)), new Promise(x => setTimeout(() => x([[], []]), 6000))]) || [[], []]; } catch (e) {}
-    return V40.futReplay(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, !g.draw, la, lb, r, sc);
+    return V40.futReplay(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, g.draw ? false : (g.pensOnly ? 'pens' : true), la, lb, r, sc);
   }
   V40.futReplay = function (ra, rb, ko, la, lb, r, sc) {
     let sm = null;
