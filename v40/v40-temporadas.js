@@ -477,7 +477,7 @@
       const left = pr.total - pr.played;
       if (k > 1 && !(st.log || []).length) h += `<p style="margin:4px 0;font-weight:800;color:var(--gold,#e8b84a);">🎉 Jogo de abertura: o atual campeão (Liga ${NAMES[k - 2]}) começa a ${T}</p>`;
       { const f = V40.classicPids && V40.classicPids(nxt[0].t.pid, nxt[1].t.pid); if (f && V40.classicBanner) h += V40.classicBanner(f); }
-      h += `<div class="v40-l4-match"><div class="v40-l4-team">${nxt[0].t.icon} ${esc(nxt[0].t.name)}</div><span class="v40-l4-draw">×</span><div class="v40-l4-team">${nxt[1].t.icon} ${esc(nxt[1].t.name)}</div></div>
+      h += `<div class="v40-l4-match">${V40.teamCard ? V40.teamCard(nxt[0].t, '') : `<div class="v40-l4-team">${nxt[0].t.icon} ${esc(nxt[0].t.name)}</div>`}<span class="v40-l4-draw">×</span>${V40.teamCard ? V40.teamCard(nxt[1].t, '') : `<div class="v40-l4-team">${nxt[1].t.icon} ${esc(nxt[1].t.name)}</div>`}</div>
       `;
       const di = dayInfo(k, st, pr), L = di.left;
       h += `<div class="v40-tp-day"><b>🗓️ Rodada ${di.round} de ${di.rounds}</b> <span class="v40-muted">· faltam ${di.inRound} jogo(s) nesta rodada</span><br>`
