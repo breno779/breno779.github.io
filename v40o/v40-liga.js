@@ -591,6 +591,32 @@
   let skipped = new Set();
   // 🆕 visto hoje (18/12/2026, pedido): filme ou temporada marcado como visto HOJE joga contra todo mundo
   // na hora, fora do limite do dia. (21/12: só até igualar o nº de jogos da maioria.)
+  // ⚖️ 21/12/2026 (pedido): no fim do dia todo mundo com o MESMO nº de jogos. Meta = quem tem mais jogos
+  // (ou a meta liberada do dia, ex.: 42). Conta só jogos possíveis (2 times abaixo da meta que ainda não se
+  // enfrentaram); se sobrar 1 time sozinho, ele joga com alguém da meta e a meta sobe 1 (todos completam).
+  function evenPlan(teams, st) {
+    const J = {}; teams.forEach(t => { J[t.pid] = 0; });
+    Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
+    const vals = Object.values(J); let T = vals.length ? Math.max(...vals) : 0;
+    const fr = V40.get('liga-free-to', null);
+    if (fr && fr.d === V40.today() && fr.to > T) T = fr.to;
+    const T0 = T, J2 = Object.assign({}, J), played = new Set(Object.keys(st.res || {}));
+    let need = 0, bumps = 0;
+    for (let guard = 0; guard < 20000; guard++) {
+      const below = teams.filter(t => J2[t.pid] < T).sort((a, b) => J2[a.pid] - J2[b.pid]);
+      if (!below.length) break;
+      let pair = null;
+      outer: for (let i = 0; i < below.length; i++) for (let j = i + 1; j < below.length; j++) { const k = pairKey(below[i].pid, below[j].pid); if (!played.has(k)) { pair = [below[i].pid, below[j].pid, k]; break outer; } }
+      if (!pair && bumps < 2) {
+        const x = below[0], y = teams.find(t => J2[t.pid] >= T && !played.has(pairKey(x.pid, t.pid)));
+        if (y) { pair = [x.pid, y.pid, pairKey(x.pid, y.pid)]; T++; bumps++; }
+      }
+      if (!pair) break;
+      played.add(pair[2]); J2[pair[0]]++; J2[pair[1]]++; need++;
+    }
+    return { need, T: T0, J };
+  }
+  V40.ligaEvenPlan = teams => evenPlan(teams || V40.ligaTeams(), l4());
   // 🆕 visto hoje (21/12/2026, corrigido): joga fora do limite só ATÉ IGUALAR o nº de jogos da maioria dos outros times
   function aheadInfo(teams, st) {
     const t0 = V40.today();
@@ -598,7 +624,7 @@
     const J = {}; teams.forEach(t => { J[t.pid] = 0; });
     Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
     const fq = {}; teams.forEach(t => { if (!A0.has(t.pid)) fq[J[t.pid]] = (fq[J[t.pid]] || 0) + 1; });
-    const ks = Object.keys(fq); const TGT = ks.length ? +ks.sort((x, y) => (fq[y] - fq[x]) || (y - x))[0] : 0;
+    const ks = Object.keys(fq); const TGT = ks.length ? Math.max(...ks.map(Number)) : 0;   // até quem tem mais jogos
     const A = new Set([...A0].filter(p => J[p] < TGT));
     let need = 0; A.forEach(p => { let free = 0; teams.forEach(t => { if (t.pid !== p && !st.res[pairKey(p, t.pid)]) free++; }); need += Math.min(TGT - J[p], free); });
     return { A, A0, need, total: A0.size, TGT, J };
@@ -611,8 +637,7 @@
     Object.keys(st.res).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
     const AH = aheadInfo(teams, st);
     // ⚖️ meta do igualar = nº de jogos da maioria; quem está abaixo joga ENTRE SI primeiro (ninguém passa da meta)
-    const fqE = {}; Object.values(J).forEach(v => { fqE[v] = (fqE[v] || 0) + 1; });
-    const TGT = +Object.keys(fqE).sort((x, y) => (fqE[y] - fqE[x]) || (y - x))[0];
+    const TGT = evenPlan(teams, st).T;
     let best = null, bestScore = Infinity, bestSkip = null, bestSkipScore = Infinity;
     const seed = st.log.length * 7919;
     for (let i = 0; i < teams.length; i++) {
@@ -742,20 +767,8 @@
     const st = l4(); let avail = 0;
     // 18/12/2026 (pedido): se uns têm mais jogos que outros, libera além do limite do dia os jogos
     // que faltam pra todo mundo ficar com o mesmo número de jogos (completar a rodada)
-    if (!d.unlimited && teams.length > 1) {   // ⚖️ igualar (de volta a pedido, 18/12 12:40)
-      const J = {}; teams.forEach(t => { J[t.pid] = 0; });
-      Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
-      // 18/12/2026: a meta é o nº de jogos que a MAIORIA tem (não o máximo) — se 1 time passou na frente,
-      // ele espera; não obriga todo mundo a jogar mais 2 rodadas por causa dele
-      const freq = {}; Object.values(J).forEach(v => { freq[v] = (freq[v] || 0) + 1; });
-      const mx = +Object.keys(freq).sort((a, b) => (freq[b] - freq[a]) || (b - a))[0];
-      // 18/12/2026: só conta jogo que dá pra fazer SEM ninguém passar do máximo atual — antes o igualar
-      // obrigava quem estava no máximo a jogar, o máximo subia e liberava tudo, sem fim
-      let need = 0; const J2 = Object.assign({}, J);
-      for (let i = 0; i < teams.length; i++) for (let j = i + 1; j < teams.length; j++) {
-        const a = teams[i].pid, b = teams[j].pid;
-        if (J2[a] < mx && J2[b] < mx && !st.res[pairKey(a, b)]) { need++; J2[a]++; J2[b]++; }
-      }
+    if (!d.unlimited && teams.length > 1) {   // ⚖️ igualar (21/12/2026: meta = quem tem mais jogos)
+      const ep = evenPlan(teams, st), J = ep.J, mx = ep.T, need = ep.need;
       d.evenNeed = need; d.evenTo = mx; d.evenBelow = Object.values(J).filter(v => v < mx).length;
       if (need > d.left) { d.even = need; d.left = need; d.size = d.done + need; d.flex = true; }
     }
@@ -766,7 +779,8 @@
         const T0 = V40.today(), todayK = st.day && st.day.d === T0 ? st.day.keys : [];
         const used = todayK.filter(k => k.split('§').some(p => ah.A0.has(p))).length;
         d.ahead = ah.need; d.aheadNames = teams.filter(t => ah.A0.has(t.pid)).map(t => t.name);
-        d.done = todayK.length; d.size += used + ah.need; d.left = Math.max(0, d.size - d.done); d.flex = true;
+        // 21/12/2026: o extra de quem foi visto hoje já está no ⚖️ igualar (até quem tem mais jogos) — não soma de novo
+        void used;
       }
     }
     for (let i = 0; i < teams.length; i++) for (let j = i + 1; j < teams.length; j++) if (!st.res[pairKey(teams[i].pid, teams[j].pid)]) avail++;
@@ -776,6 +790,39 @@
     if (!avail) d.waiting = true;
     return d;
   };
+  // 21/12/2026 (pedido): Thor: O Mundo Sombrio ficou com 64 jogos (regra antiga do "visto hoje" = contra todos).
+  // Apaga os jogos mais recentes de quem passou muito dos outros até ficar igual a quem tem mais jogos entre
+  // o resto; e hoje libera o limite até todo mundo ter 42 jogos.
+  setTimeout(() => {
+    try {
+      if (typeof FINALS_END !== 'undefined' || V40.get('liga-thor-1221', false)) return;
+      const teams = V40.ligaTeams(); if (teams.length < 3) return;
+      const st = l4(); V40.set('liga-thor-1221', true);
+      if (V40.today() <= '2026-12-21') V40.set('liga-free-to', { d: V40.today(), to: 42 });
+      const J = {}; teams.forEach(t => { J[t.pid] = 0; });
+      Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
+      const drop = [], who = [];
+      teams.forEach(t => {
+        const others = teams.filter(x => x.pid !== t.pid).map(x => J[x.pid]), m = Math.max(...others);
+        if (J[t.pid] - m < 5) return;
+        who.push(t.name);
+        const mine = (st.log || []).filter(k => st.res[k] && k.split('§').includes(t.pid) && !drop.includes(k));
+        let over = J[t.pid] - m;
+        for (let i = mine.length - 1; i >= 0 && over > 0; i--) { drop.push(mine[i]); over--; const o = mine[i].split('§').find(x => x !== t.pid); J[t.pid]--; if (o in J) J[o]--; }
+      });
+      if (!drop.length) { V40.renderLiga && V40.renderLiga(); return; }
+      try { V40.archivePut && V40.archivePut('backup-liga-thor-1221', JSON.stringify({ res: st.res, log: st.log, score: st.score, day: st.day })); } catch (e) {}
+      const D = new Set(drop);
+      drop.forEach(k => { delete st.res[k]; if (st.score) delete st.score[k]; try { V40.futForget('l4|' + k); } catch (e) {} });
+      st.log = (st.log || []).filter(k => !D.has(k));
+      if (st.day && Array.isArray(st.day.keys)) st.day.keys = st.day.keys.filter(k => !D.has(k));
+      const ym = V40.today().slice(0, 7); if (st.months && st.months[ym]) st.months[ym] = Math.max(0, st.months[ym] - drop.length);
+      if (st.lastSim && D.has(st.lastSim.k)) st.lastSim = null;
+      V40.set(L4_KEY, st);
+      V40.toast && V40.toast(`↺ ${drop.length} jogos a mais de ${who.join(', ')} foram desfeitos · hoje o limite vai até todo mundo ter 42 jogos`);
+      V40.renderLiga && V40.renderLiga();
+    } catch (e) { console.error(e); }
+  }, 2600);
   // 18/12/2026 (pedido): o ⚖️ igualar soltou a Liga inteira (1830 jogos num dia). Desfaz o excesso de hoje:
   // fica cada jogo de hoje (na ordem) enquanto os 2 times estiverem abaixo de (máximo de antes de hoje + 3 rodadas)
   setTimeout(() => {
