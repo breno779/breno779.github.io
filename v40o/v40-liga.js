@@ -783,6 +783,8 @@
         void used;
       }
     }
+    // 🔒 21/12/2026 (pedido): dia encerrado — não simula mais nada hoje, volta amanhã
+    if (!d.unlimited && V40.get('liga-closed-day', null) === V40.today()) { d.left = 0; d.minLeft = 0; d.size = d.done; d.even = 0; d.evenNeed = 0; d.ahead = 0; d.closedDay = true; }
     for (let i = 0; i < teams.length; i++) for (let j = i + 1; j < teams.length; j++) if (!st.res[pairKey(teams[i].pid, teams[j].pid)]) avail++;
     d.avail = avail;
     if (d.left > avail) { d.left = avail; d.size = d.done + avail; }
@@ -790,6 +792,7 @@
     if (!avail) d.waiting = true;
     return d;
   };
+  try { if (!V40.get('liga-close-1221', false)) { V40.set('liga-close-1221', true); if (V40.today() === '2026-12-21') { V40.set('liga-closed-day', '2026-12-21'); V40.set('liga-free-to', null); } } } catch (e) {}
   // 21/12/2026 (pedido): Thor: O Mundo Sombrio ficou com 64 jogos (regra antiga do "visto hoje" = contra todos).
   // Apaga os jogos mais recentes de quem passou muito dos outros até ficar igual a quem tem mais jogos entre
   // o resto; e hoje libera o limite até todo mundo ter 42 jogos.
