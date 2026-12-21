@@ -600,6 +600,8 @@
     const vals = Object.values(J); let T = vals.length ? Math.max(...vals) : 0;
     const fr = V40.get('liga-free-to', null);
     if (fr && fr.d === V40.today() && fr.to > T) T = fr.to;
+    // nº ímpar de times (65): todo mundo igual só dá em nº PAR de jogos (cada jogo soma 2) → meta par
+    if (teams.length % 2 === 1 && T % 2 === 1) T++;
     const T0 = T, J2 = Object.assign({}, J), played = new Set(Object.keys(st.res || {}));
     let need = 0, bumps = 0;
     for (let guard = 0; guard < 20000; guard++) {
