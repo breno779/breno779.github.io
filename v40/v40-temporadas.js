@@ -223,15 +223,19 @@
     const op = openingPair(k, st, M);
     if (op && !st.res[pk(op[0].i, op[1].i)] && !(st.log || []).length) return op;
     for (const key of (st.order || [])) { if (st.res[key]) continue; const [i, j] = key.split('_').map(Number); const A = M.find(x => x.i === i), B = M.find(x => x.i === j); if (A && B) return [A, B]; }
-    const J = {}; M.forEach(x => { J[x.i] = 0; });
-    Object.keys(st.res).forEach(key => { const [i, j] = key.split('_').map(Number); if (i in J && j in J) { J[i]++; J[j]++; } });
-    let best = null, bs = Infinity;
-    for (let a = 0; a < M.length; a++) for (let b = a + 1; b < M.length; b++) {
-      const i = M[a].i, j = M[b].i, key = pk(i, j); if (st.res[key]) continue;
-      const sc = Math.max(J[i], J[j]) * 100000 + (J[i] + J[j]) * 1000 + ((a * 131 + b * 977 + st.log.length * 7919) % 997);
-      if (sc < bs) { bs = sc; best = [M[a], M[b]]; }
+    // 🏈 rodadas com folga (21/12/2026): time novo que entrou no meio joga toda rodada, quem está adiantado folga
+    const byI = {}; M.forEach(x => { byI[x.i] = x; });
+    let rr = st.rr;
+    const ok = rr && Array.isArray(rr.keys) && rr.keys.every(key => key.split('_').every(i => byI[i])) && rr.keys.some(key => !st.res[key]);
+    if (!ok) {
+      const pairs = V40.byeRound ? V40.byeRound(M.map(x => x.i), (a, b) => !!st.res[pk(a, b)]) : [];
+      if (!pairs.length) return null;
+      rr = { no: ((st.rr && st.rr.no) || 0) + 1, keys: pairs.map(([a, b]) => pk(a, b)) };
+      st.rr = rr; put(k, st);
     }
-    return best;
+    const key = rr.keys.find(x => !st.res[x]); if (!key) return null;
+    const [i, j] = key.split('_').map(Number);
+    return [byI[i], byI[j]];
   }
   // 🔁 nota mudou (18/12/2026): os jogos do time nas temporadas voltam pra simular (e o resultado
   // guardado dele é esquecido, pra sair de novo com a força nova)

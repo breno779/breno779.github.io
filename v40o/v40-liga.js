@@ -632,31 +632,58 @@
     return { A, A0, need, total: A0.size, TGT, J };
   }
   V40.ligaAhead = teams => aheadInfo(teams || V40.ligaTeams(), l4());
-  function nextMatch(teams) {
-    const st = l4();
-    const J = {};
-    teams.forEach(t => { J[t.pid] = 0; });
-    Object.keys(st.res).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
-    const AH = aheadInfo(teams, st);
-    // ⚖️ meta do igualar = nº de jogos da maioria; quem está abaixo joga ENTRE SI primeiro (ninguém passa da meta)
-    const TGT = evenPlan(teams, st).T;
-    let best = null, bestScore = Infinity, bestSkip = null, bestSkipScore = Infinity;
-    const seed = st.log.length * 7919;
-    for (let i = 0; i < teams.length; i++) {
-      for (let j = i + 1; j < teams.length; j++) {
-        const a = teams[i], b = teams[j];
-        const k = pairKey(a.pid, b.pid);
-        if (st.res[k]) continue;
-        // equilibra quem jogou menos; o resto é "sorteio" fixo pra não repetir sempre o mesmo time
-        let score = Math.max(J[a.pid], J[b.pid]) * 100000 + (J[a.pid] + J[b.pid]) * 1000 + ((i * 131 + j * 977 + seed) % 997);
-        if (AH.need && (AH.A.has(a.pid) || AH.A.has(b.pid))) score -= 1e9;   // 🆕 quem foi visto hoje joga primeiro
-        else if (J[a.pid] < TGT && J[b.pid] < TGT) score -= 5e8;   // os dois atrasados: jogo de igualar
-        if (skipped.has(k)) { if (score < bestSkipScore) { bestSkipScore = score; bestSkip = [a, b]; } continue; }
-        if (score < bestScore) { bestScore = score; best = [a, b]; }
+  // 🏈 rodadas com folga, estilo NFL (21/12/2026): cada rodada cada time joga no máximo 1 vez; quem tem
+  // MAIS jogos pela frente joga sempre, quem está adiantado folga. Assim todo mundo termina junto (todos
+  // contra todos = mesmo nº de jogos no fim), mesmo com time novo entrando com 0 jogos.
+  V40.byeRound = function (ids, played, rnd) {
+    rnd = rnd || Math.random;
+    const av = {}, rem = {};
+    ids.forEach(a => { av[a] = ids.filter(b => b !== a && !played(a, b)); rem[a] = av[a].length; });
+    const live = ids.filter(a => rem[a] > 0); if (live.length < 2) return [];
+    const L = Math.max(...live.map(a => rem[a])), S = live.reduce((x, a) => x + rem[a], 0);
+    let m = Math.round(S / L); if (m % 2) m++; m = Math.max(2, Math.min(m, live.length - (live.length % 2)));
+    const order = live.map(a => [a, rem[a] + rnd() * 0.9]).sort((x, y) => y[1] - x[1]).map(x => x[0]);
+    const match = sel => {
+      const S2 = new Set(sel), un = new Set(sel), out = [];
+      const deg = a => av[a].filter(b => un.has(b)).length;
+      while (un.size) {
+        const a = [...un].sort((x, y) => deg(x) - deg(y) || rem[y] - rem[x])[0];
+        const cand = av[a].filter(b => un.has(b) && b !== a);
+        if (!cand.length) return null;
+        cand.sort((x, y) => rem[y] - rem[x] + (rnd() - 0.5) * 0.8);
+        const b = cand[0]; un.delete(a); un.delete(b); out.push([a, b]);
+      }
+      void S2; return out;
+    };
+    for (let mm = m; mm >= 2; mm -= 2) {
+      for (let t = 0; t < 40; t++) {
+        let pool = order.slice();
+        if (t) { const must = pool.filter(a => rem[a] === L), rest = pool.filter(a => rem[a] !== L); for (let i = rest.length - 1; i > 0; i--) { if (rnd() < 0.35) { const j = Math.max(0, i - 1 - Math.floor(rnd() * 3)); [rest[i], rest[j]] = [rest[j], rest[i]]; } } pool = must.concat(rest); }
+        const r = match(pool.slice(0, mm)); if (r) return r;
       }
     }
-    if (!best && bestSkip) { skipped = new Set(); best = bestSkip; }
-    return best;
+    // último recurso: emparelha o que der, priorizando quem tem mais jogos pela frente
+    const used = new Set(), out = [];
+    order.forEach(a => { if (used.has(a)) return; const b = av[a].find(x => !used.has(x)); if (b) { used.add(a); used.add(b); out.push([a, b]); } });
+    return out;
+  };
+  function nextMatch(teams) {
+    const st = l4();
+    const by = {}; teams.forEach(t => { by[t.pid] = t; });
+    let rr = st.rr;
+    const ok = rr && Array.isArray(rr.keys) && rr.keys.every(k => k.split('§').every(p => by[p])) && rr.keys.some(k => !st.res[k]);
+    if (!ok) {
+      const pairs = V40.byeRound(teams.map(t => t.pid), (a, b) => !!st.res[pairKey(a, b)]);
+      if (!pairs.length) return null;
+      rr = { no: ((st.rr && st.rr.no) || 0) + 1, keys: pairs.map(([a, b]) => pairKey(a, b)) };
+      st.rr = rr; V40.set(L4_KEY, st);
+    }
+    const open = rr.keys.filter(k => !st.res[k]);
+    let k = open.find(x => !skipped.has(x));
+    if (!k) { skipped = new Set(); k = open[0]; }
+    if (!k) return null;
+    const [a, b] = k.split('§');
+    return [by[a], by[b]];
   }
   function l4Result(aPid, bPid, r, sim, quiet, guarded) {
     if (!quiet && !guarded && !V40.guard()) return;
@@ -771,8 +798,8 @@
     // que faltam pra todo mundo ficar com o mesmo número de jogos (completar a rodada)
     if (!d.unlimited && teams.length > 1) {   // ⚖️ igualar (21/12/2026: meta = quem tem mais jogos)
       const ep = evenPlan(teams, st), J = ep.J, mx = ep.T, need = ep.need;
-      d.evenNeed = need; d.evenTo = mx; d.evenBelow = Object.values(J).filter(v => v < mx).length;
-      if (need > d.left) { d.even = need; d.left = need; d.size = d.done + need; d.flex = true; }
+      d.evenNeed = 0; d.evenTo = mx; d.evenBelow = Object.values(J).filter(v => v < mx).length;
+      void need;   // 21/12/2026: igualar agora é pelas rodadas com folga (NFL), sem jogos extras no dia
     }
     if (!d.unlimited) {
       const ah = aheadInfo(teams, st);
@@ -780,7 +807,7 @@
       if (ah.total) {
         const T0 = V40.today(), todayK = st.day && st.day.d === T0 ? st.day.keys : [];
         const used = todayK.filter(k => k.split('§').some(p => ah.A0.has(p))).length;
-        d.ahead = ah.need; d.aheadNames = teams.filter(t => ah.A0.has(t.pid)).map(t => t.name);
+        d.ahead = 0; d.aheadNames = teams.filter(t => ah.A0.has(t.pid)).map(t => t.name);
         // 21/12/2026: o extra de quem foi visto hoje já está no ⚖️ igualar (até quem tem mais jogos) — não soma de novo
         void used;
       }
