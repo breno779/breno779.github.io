@@ -1179,4 +1179,31 @@
     if (purged) { V40._allowSave = true; save(); V40._allowSave = false; }
     V40.syncMenuChecks();
   };
+
+  // 🚫1️⃣3️⃣ (21/12/2026, pedido): o número 13 não aparece em lugar nenhum do app — vira "12+1"
+  // (13 dias → 12+1 dias, 13º → 12+1º, T13 → T12+1, 13/01 → 12+1/01). Não mexe em números maiores (2013, 130…).
+  (function no13() {
+    const RE = /(^|[^0-9])13(?![0-9])/g, SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, NOSCRIPT: 1 };
+    const fix = node => {
+      if (node.nodeType === 3) { const v = node.nodeValue; if (v && v.indexOf('13') >= 0) { const n = v.replace(RE, '$112+1'); if (n !== v) node.nodeValue = n; } return; }
+      if (node.nodeType !== 1 || SKIP[node.nodeName] || node.isContentEditable) return;
+      const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, { acceptNode: t => (t.parentNode && SKIP[t.parentNode.nodeName]) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+      let t; while ((t = w.nextNode())) fix(t);
+      ['title', 'placeholder', 'aria-label'].forEach(a => { const v = node.getAttribute && node.getAttribute(a); if (v && v.indexOf('13') >= 0) node.setAttribute(a, v.replace(RE, '$112+1')); });
+    };
+    let queue = new Set(), raf = 0;
+    const flush = () => { raf = 0; const q = queue; queue = new Set(); q.forEach(n => { if (n.isConnected) fix(n); }); };
+    const start = () => {
+      if (!document.body) return setTimeout(start, 50);
+      fix(document.body); document.title = document.title.replace(RE, '$112+1');
+      new MutationObserver(ms => {
+        ms.forEach(m => { if (m.type === 'characterData') queue.add(m.target); else m.addedNodes.forEach(n => queue.add(n)); });
+        if (!raf) raf = requestAnimationFrame(flush);
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    };
+    start();
+    V40.no13 = v => String(v).replace(RE, '$112+1');
+    // imagens geradas pelo app (compartilhar tabela etc.) também
+    try { ['fillText', 'strokeText'].forEach(fn => { const o = CanvasRenderingContext2D.prototype[fn]; CanvasRenderingContext2D.prototype[fn] = function (t, ...r) { return o.call(this, typeof t === 'string' || typeof t === 'number' ? V40.no13(t) : t, ...r); }; }); } catch (e) {}
+  })();
 })();
