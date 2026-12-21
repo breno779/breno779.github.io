@@ -271,6 +271,66 @@
   }
   V40.clsList = clsList; V40.clsCard = clsCard; V40.clsTag = clsTag;
 
+
+  // 🏆 chaveamento em árvore (21/12/2026): metade de cima desce, metade de baixo sobe, final no meio
+  // (3º lugar do lado, taça do outro) — pôsteres redondos no lugar das bandeiras
+  function bracketHtml(ed, ko) {
+    const by = liveBy(), T = pid => by[pid] || (ed.teams || []).find(t => t.pid === pid) || null;
+    const sc = ed.score || {}, res = ed.res || {};
+    const info = grp => {
+      const g1 = grp.find(m => /i$/.test(m.key)) || grp[0], g2 = grp.find(m => /v$/.test(m.key)), g3 = grp.find(m => /p$/.test(m.key));
+      const a = g1.a, b = g1.b; let main = null, pens = null, sub = '', w;
+      if (grp.length === 1) {
+        if (g1.done) { const x = sc[g1.key]; main = V40.futGoals(x, res[g1.key]); if (Array.isArray(x) && x.length > 2) pens = [x[2], x[3]]; w = g1.w; }
+      } else {
+        const gl = m => m && m.done ? V40.futGoals(sc[m.key], res[m.key]) : null;
+        const s1 = gl(g1), s2r = gl(g2), s2 = s2r ? [s2r[1], s2r[0]] : null;
+        if (s1) sub = `ida ${s1[0]}×${s1[1]}` + (s2 ? ` · volta ${s2[0]}×${s2[1]}` : '');
+        if (s1 && s2) { main = [s1[0] + s2[0], s1[1] + s2[1]]; if (main[0] !== main[1]) w = main[0] > main[1] ? a : b; }
+        if (g3) { const x = sc[g3.key]; if (g3.done) { w = g3.w; if (Array.isArray(x)) { sub += ` · desemp. ${x[0]}×${x[1]}`; if (x.length > 2) pens = [x[2], x[3]]; } } else sub += ' · desempate'; }
+      }
+      return { a, b, main, pens, sub, w, cls: a && b && clsOf(a, b) };
+    };
+    const side = (pid, w) => {
+      if (pid === undefined) return `<div class="bk-t"><span class="bk-ph">?</span><span class="bk-n v40-muted">a definir</span></div>`;
+      const t = T(pid) || { name: '—', icon: '❔' };
+      const ph = t.poster ? `<img class="bk-ph" src="${t.poster}" alt="" loading="lazy" onerror="this.outerHTML='<span class=&quot;bk-ph&quot;>${t.icon || '🎬'}</span>'">` : `<span class="bk-ph">${t.icon || '🎬'}</span>`;
+      return `<div class="bk-t ${w ? (w === pid ? 'w' : 'l') : ''}" title="${esc(t.name)}">${ph}<span class="bk-n">${esc(t.name)}</span></div>`;
+    };
+    const card = (grp, x, y, extra) => {
+      const f = info(grp), wa = f.w ? (f.w === f.a ? 'w' : 'l') : '', wb = f.w ? (f.w === f.b ? 'w' : 'l') : '';
+      const scH = f.main ? `<span class="${wa}">${f.main[0]}${f.pens ? ` <small>(${f.pens[0]})</small>` : ''}</span> : <span class="${wb}">${f.main[1]}${f.pens ? ` <small>(${f.pens[1]})</small>` : ''}</span>` : '<span class="v40-muted">– : –</span>';
+      return `<div class="bk-c${extra ? ' ' + extra : ''}" style="left:${x}px;top:${y}px">${f.cls ? '<i class="bk-cl">⚡</i>' : ''}<div class="bk-ts">${side(f.a, f.w)}${side(f.b, f.w)}</div><div class="bk-sc">${scH}</div>${f.sub ? `<div class="bk-sub">${f.sub}</div>` : ''}</div>`;
+    };
+    const idx = g => { const m = /^k\d+_(\d+)/.exec(g[0].key); return m ? +m[1] : 0; };
+    const rounds = [...new Set(ko.filter(x => /^k\d/.test(x.phase)).map(x => x.phase))].sort((p, q) => +q.slice(1) - +p.slice(1))
+      .map(ph => koGroups(ko.filter(x => x.phase === ph)).sort((p, q) => idx(p) - idx(q)));
+    const third = ko.filter(x => x.phase === 'third'), pre = ko.filter(x => x.phase === 'prelim');
+    const CW = 116, UNIT = 124, CH = 132, RH = 168;
+    let h = '';
+    if (pre.length) h += `<div class="v40-ko-rname" style="margin:4px 0">🎟️ Fase preliminar</div><div class="bk-pre">${koGroups(pre).map(g => card(g, 0, 0, 'st')).join('')}</div>`;
+    if (!rounds.length) return h;
+    const R = rounds.length, N0 = rounds[0].length, U = Math.max(1, N0 / 2), W = Math.max(U, 3) * UNIT, ox = (W - U * UNIT) / 2;
+    const H = (2 * R - 1) * RH - (RH - CH), box = [], lines = [];
+    const put = (r, j, cx, row) => { const x = cx - CW / 2, y = row * RH; box[r] = box[r] || []; box[r][j] = { cx, y }; return [x, y]; };
+    let cards = '';
+    for (let r = 0; r < R - 1; r++) {
+      const n = rounds[r].length, half = n / 2, span = (U / half) * UNIT;
+      rounds[r].forEach((g, j) => {
+        const top = j < half, jj = top ? j : j - half, cx = ox + (jj + 0.5) * span, row = top ? r : 2 * R - 2 - r;
+        const [x, y] = put(r, j, cx, row); cards += card(g, x, y);
+      });
+    }
+    const fx = W / 2, [fX, fY] = put(R - 1, 0, fx, R - 1);
+    cards += card(rounds[R - 1][0], fX, fY, 'fin');
+    if (third.length) cards += `<div class="bk-lab" style="left:${fx + UNIT - CW / 2}px;top:${fY - 16}px">🥉 3º lugar</div>` + card(koGroups(third)[0], fx + UNIT - CW / 2, fY, 'thd');
+    cards += `<div class="bk-cup" style="left:${fx - UNIT - CW / 2}px;top:${fY}px">🏆</div><div class="bk-lab" style="left:${fX}px;top:${fY - 16}px">Final</div>`;
+    const link = (c, p) => { const up = c.y < p.y, y1 = up ? c.y + CH : c.y, y2 = up ? p.y : p.y + CH, ym = (y1 + y2) / 2; lines.push(`M${c.cx} ${y1}V${ym}H${p.cx}V${y2}`); };
+    for (let r = 1; r < R; r++) (box[r] || []).forEach((p, j) => { if (!p) return; [2 * j, 2 * j + 1].forEach(c => { const cb = (box[r - 1] || [])[c]; if (cb) link(cb, p); }); });
+    if (R === 1) { /* só a final */ }
+    else if (rounds[R - 2].length === 2) { /* semifinais ligadas acima */ }
+    return h + `<div class="bk-scroll"><div class="bk" style="width:${W}px;height:${H + 8}px"><svg class="bk-ln" width="${W}" height="${H}"><path d="${lines.join('')}"/></svg>${cards}</div></div>`;
+  }
   // ida e volta num card só (21/12/2026): placar da ida, da volta e o agregado entre parênteses
   function koGroups(gs) { const out = [], by = {}; gs.forEach(m => { const mm = /^(k\d+_\d+)[ivp]$/.exec(m.key || ''); if (!mm) { out.push([m]); return; } if (!by[mm[1]]) { by[mm[1]] = []; out.push(by[mm[1]]); } by[mm[1]].push(m); }); return out; }
   function koTieHtml(ed, grp) {
@@ -314,7 +374,7 @@
     const ko = S.games.filter(x => x.phase !== 'grupos' && x.phase !== 'turno' && x.phase !== 'returno');
     if (ko.length && ed.fmt !== 'one') {
       const phases = [...new Set(ko.map(x => x.phase))];
-      h += `<div class="stat-card"><h4>⚔️ Mata-mata</h4><div class="v40-ko-bracket">${phases.map(ph => { const gs = ko.filter(x => x.phase === ph); return `<div class="v40-ko-round"><div class="v40-ko-rname">${ph === 'third' ? '🥉 3º lugar' : koName(+ph.slice(1))}</div>${koGroups(gs).map(grp => grp.length > 1 ? koTieHtml(ed, grp) : [grp[0]].map(m => `<div class="v40-ko-m">${m.a && m.b && clsOf(m.a, m.b) ? '<small>⚡ clássico</small>' : ''}${(ed.score || {})[m.key] ? `<small class="v40-fut-sc">${V40.futTxt(ed.score[m.key])}</small>` : ''}<span class="${m.done && m.w === m.a ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.a)}</span><span class="${m.done && m.w === m.b ? 'win' : (m.done ? 'lose' : '')}">${nm(ed, m.b)}</span></div>`).join('')).join('')}</div>`; }).join('')}</div></div>`;
+      h += `<div class="stat-card"><h4>⚔️ Mata-mata</h4>${bracketHtml(ed, ko)}</div>`;
     }
     const played = (ed.log || []).slice().reverse().slice(0, 12).map(k => S.games.find(x => x.key === k)).filter(x => x && x.done && x.a && x.b);
     if (played.length) h += `<div class="stat-card v40-recap-list"><h4>🗒️ Últimos resultados</h4>${played.map(m => { const A = teamOf(ed, m.a), B = teamOf(ed, m.b), sc = (ed.score || {})[m.key]; return `<div class="v40-row"><span style="flex:1">${nm(ed, m.a)} <b>×</b> ${nm(ed, m.b)}${clsTag(m.a, m.b)}<br><small class="v40-muted">${sc ? `<b>${V40.futTxt(sc)}</b> · ` : ''}${m.w ? 'venceu ' + esc(teamOf(ed, m.w).name) : 'empate'} · ${esc(m.label)}</small></span>${V40.futReplayBtn(def.pre + '|' + ed.n + '|' + m.key, A, B, sc, ed.res[m.key])}</div>`; }).join('')}</div>`;
@@ -325,6 +385,7 @@
     return h;
   }
   function wireComp(def, el) {
+    el.querySelectorAll('.bk-scroll').forEach(b => { b.scrollLeft = (b.scrollWidth - b.clientWidth) / 2; });
     const st = el.querySelector('#v40FimStart');
     if (st) st.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pv = def.preview(); if (!pv.ok) return; if (pv.confirm && !confirm(pv.confirm)) return; def.start(pv); V40.renderLiga(); });
     el.querySelectorAll('[data-fimpick]').forEach(b => b.addEventListener('click', async () => {
