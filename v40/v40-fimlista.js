@@ -66,7 +66,10 @@
               const s1 = V40.futGoals((ed.score || {})[g1.key], res[g1.key]), s2 = V40.futGoals((ed.score || {})[g2.key], res[g2.key]);
               const ga = s1[0] + s2[1], gb = s1[1] + s2[0]; tie.agg = [ga, gb];
               g2.label += ` · agregado ${ga}×${gb}`;
+              const sc2 = (ed.score || {})[g2.key];
               if (ga !== gb) { tie.done = true; tie.w = ga > gb ? a : b; }
+              // 21/12/2026: agregado empatado → pênaltis no fim da volta (sem jogo de desempate)
+              else if (Array.isArray(sc2) && sc2.length > 2) { tie.done = true; tie.w = sc2[2] > sc2[3] ? b : a; g2.label += ` · pênaltis ${sc2[3]}×${sc2[2]}`; }
               else {
                 const g3 = { key: key + 'p', a, b, label: lab + ` · desempate (agregado ${ga}×${gb}: prorrogação e pênaltis)`, phase: 'k' + sz, draw: false, done: false, w: undefined };
                 if (res[g3.key]) { g3.done = true; g3.w = res[g3.key] === 'a' ? a : b; tie.done = true; tie.w = g3.w; }
@@ -181,6 +184,34 @@
   }
 
   // ---------- simulação ----------
+  // 🥅 volta com agregado empatado: pênaltis no fim do jogo (21/12/2026)
+  function addPens(sm, wSide, rnd, fixed) {
+    rnd = rnd || Math.random;
+    const ra = sm.ra || 7, rb = sm.rb || 7;
+    const pA = Math.min(0.92, Math.max(0.6, 0.76 + (ra - rb) * 0.012)), pB = Math.min(0.92, Math.max(0.6, 0.76 + (rb - ra) * 0.012));
+    let a = 0, b = 0; for (let i = 0; i < 5; i++) { if (rnd() < pA) a++; if (rnd() < pB) b++; }
+    let guard = 0; while (a === b && guard++ < 40) { const x = rnd() < pA, y = rnd() < pB; if (x !== y) { if (x) a++; else b++; } }
+    if (a === b) a++;
+    if (wSide && (a > b ? 'a' : 'b') !== wSide) [a, b] = [b, a];
+    if (fixed) [a, b] = fixed;
+    sm.pen = [a, b]; sm.w = a > b ? 'a' : 'b';
+    const n = Math.max(5, a, b), seq = [];
+    [['a', a, sm.la], ['b', b, sm.lb]].forEach(([sd, h, L]) => {
+      const tk = L && L.length > 1 ? L.slice(1) : [(L && L[0]) || '?'];
+      const hits = new Array(n).fill(false); Array.from({ length: n }, (_, i) => i).sort(() => rnd() - 0.5).slice(0, h).forEach(i => { hits[i] = true; });
+      hits.forEach((x, i) => seq.push([i, sd, tk[i % tk.length], x]));
+    });
+    sm.penSeq = seq.sort((x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : 1));
+    return sm;
+  }
+  function voltaPens(ed, g, sm) {
+    const m = /^(k\d+_\d+)v$/.exec(g.key || ''); if (!sm || !m || sm.pen) return sm;
+    const ik = m[1] + 'i'; if (!(ed.res || {})[ik]) return sm;
+    const s1 = V40.futGoals((ed.score || {})[ik], ed.res[ik]);
+    if (s1[0] + sm.gb === s1[1] + sm.ga) addPens(sm);
+    return sm;
+  }
+  V40._fimPens = { addPens, voltaPens };
   async function simGame(ed, g) {
     const A = teamOf(ed, g.a), B = teamOf(ed, g.b);
     let la = [], lb = [];
@@ -228,7 +259,7 @@
         if (lim && lim.finalLocked && g.phase === 'k2') { if (!n) V40.toast(lim.finalMsg || '🔒 A final ainda não'); break; }
         if (btn) { btn.disabled = true; btn.textContent = n ? `⏳ ${n} jogo(s)…` : '⏳ Escalando os times…'; }
         const pre = ed.pre && ed.pre.res ? ed.pre.res[g.key] : null;
-        const sm = pre ? await replayGame(ed, g, pre, (ed.pre.score || {})[g.key]) : await simGame(ed, g);
+        const sm = voltaPens(ed, g, pre ? await replayGame(ed, g, pre, (ed.pre.score || {})[g.key]) : await simGame(ed, g));
         record(def, g.key, sm);
         n++;
         if (mode === 'one') { const A = teamOf(ed, g.a), B = teamOf(ed, g.b); if (btn && btn.dataset.watch) V40.futWatch(sm, A, B); break; }
@@ -290,6 +321,7 @@
         const s1 = gl(g1), s2r = gl(g2), s2 = s2r ? [s2r[1], s2r[0]] : null;
         if (s1) sub = `ida ${s1[0]}×${s1[1]}` + (s2 ? ` · volta ${s2[0]}×${s2[1]}` : '');
         if (s1 && s2) { main = [s1[0] + s2[0], s1[1] + s2[1]]; if (main[0] !== main[1]) w = main[0] > main[1] ? a : b; }
+        { const x2 = g2 && g2.done ? sc[g2.key] : null; if (main && main[0] === main[1] && Array.isArray(x2) && x2.length > 2) { pens = [x2[3], x2[2]]; w = pens[0] > pens[1] ? a : b; } }
         if (g3) { const x = sc[g3.key]; if (g3.done) { w = g3.w; if (Array.isArray(x)) { sub += ` · desemp. ${x[0]}×${x[1]}`; if (x.length > 2) pens = [x[2], x[3]]; } } else sub += ' · desempate'; }
       }
       return { a, b, main, pens, sub, w, cls: a && b && clsOf(a, b) };
@@ -342,10 +374,10 @@
     const gl = m => m && m.done ? V40.futGoals(sc[m.key], res[m.key]) : null;
     const s1 = gl(g1), s2r = gl(g2), s2 = s2r ? [s2r[1], s2r[0]] : null;
     const agg = s1 && s2 ? [s1[0] + s2[0], s1[1] + s2[1]] : null;
-    let w; if (g3 && g3.done) w = g3.w; else if (agg && agg[0] !== agg[1]) w = agg[0] > agg[1] ? a : b;
+    let w; if (g3 && g3.done) w = g3.w; else if (agg && agg[0] !== agg[1]) w = agg[0] > agg[1] ? a : b; else if (agg && g2 && Array.isArray(sc[g2.key]) && sc[g2.key].length > 2) w = sc[g2.key][2] > sc[g2.key][3] ? b : a;
     const cls = t => w ? (w === t ? 'win' : 'lose') : '';
     const line = (lab, x) => `<small class="v40-ko-leg">${lab} <b>${x ? x[0] + ' × ' + x[1] : '–'}</b></small>`;
-    return `<div class="v40-ko-m v40-ko-tie">${a && b && clsOf(a, b) ? '<small>⚡ clássico</small>' : ''}<span class="${cls(a)}">${nm(ed, a)}</span><span class="${cls(b)}">${nm(ed, b)}</span>${line('Ida', s1)}${line('Volta', s2)}${agg ? `<small class="v40-ko-agg">(agregado ${agg[0]} × ${agg[1]})</small>` : ''}${g3 ? `<small class="v40-ko-leg">Desempate ${g3.done && sc[g3.key] ? '<b>' + V40.futTxt(sc[g3.key]) + '</b>' : '–'}</small>` : ''}</div>`;
+    return `<div class="v40-ko-m v40-ko-tie">${a && b && clsOf(a, b) ? '<small>⚡ clássico</small>' : ''}<span class="${cls(a)}">${nm(ed, a)}</span><span class="${cls(b)}">${nm(ed, b)}</span>${line('Ida', s1)}${line('Volta', s2)}${agg ? `<small class="v40-ko-agg">(agregado ${agg[0]} × ${agg[1]}${g2 && Array.isArray(sc[g2.key]) && sc[g2.key].length > 2 ? ` · pên. ${sc[g2.key][3]}×${sc[g2.key][2]}` : ''})</small>` : ''}${g3 ? `<small class="v40-ko-leg">Desempate ${g3.done && sc[g3.key] ? '<b>' + V40.futTxt(sc[g3.key]) + '</b>' : '–'}</small>` : ''}</div>`;
   }
   function compHtml(def) {
     const ed = V40.get(def.key, null);
@@ -397,7 +429,7 @@
       const g = solve(ed).games.find(x => x.key === b.dataset.fimpick); if (!g || g.done) return;
       const side = b.dataset.side;
       let sm = null;
-      try { const A = teamOf(ed, g.a), B = teamOf(ed, g.b); sm = V40.futSimAs(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, !g.draw, [], [], side); } catch (e) {}
+      try { const A = teamOf(ed, g.a), B = teamOf(ed, g.b); sm = voltaPens(ed, g, V40.futSimAs(V40.teamStrength(A) || 7, V40.teamStrength(B) || 7, !g.draw, [], [], side)); } catch (e) {}
       record(def, g.key, sm, sm ? null : side); V40.renderLiga();
     }));
     V40.penPanelWire(el, 'v40FimPen', (pid, n) => { const ed = V40.get(def.key, null);
@@ -571,6 +603,42 @@
   V40.wireMundial = function (el) { const ed = V40.get('mundial', null); if (ed && ed.fmt && ed.fmt !== 'g32' && oldMunWire) return oldMunWire(el); wireComp(MUNDIAL, el); try { V40.wireArt && V40.wireArt(el); } catch (e) {} };
 
   // usado pelas Temporadas (v40-temporadas.js)
+  // 🔧 21/12/2026: confrontos de ida e volta empatados no agregado — o "jogo de desempate" vira pênaltis
+  // no fim da volta (mesmo placar, mesmos gols nos mesmos minutos). Se o desempate já tinha sido jogado,
+  // o vencedor dele ganha nos pênaltis.
+  function migVoltaPens() {
+    if (V40.get('ko-volta-pens-1221', false)) return;
+    let fixed = 0;
+    try {
+      const sims = V40.futSimsAll ? V40.futSimsAll() : {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const lk = localStorage.key(i); if (!lk || lk.indexOf('v40-') !== 0) continue;
+        const raw = localStorage.getItem(lk); if (!raw || raw[0] !== '{' || raw.indexOf('"koLegs":2') < 0) continue;
+        const key = lk.slice(4), ed = V40.get(key, null); if (!ed || ed.koLegs !== 2 || !ed.res) continue;
+        let S; try { S = solve(ed); } catch (e) { continue; }
+        let ch = false;
+        S.games.filter(g => /^k\d+_\d+v$/.test(g.key) && g.done).forEach(g2 => {
+          const base = g2.key.slice(0, -1), g1 = S.games.find(x => x.key === base + 'i'); if (!g1 || !g1.done) return;
+          const sc2 = (ed.score || {})[g2.key]; if (Array.isArray(sc2) && sc2.length > 2) return;
+          const s1 = V40.futGoals(ed.score[g1.key], ed.res[g1.key]), s2 = V40.futGoals(sc2, ed.res[g2.key]);
+          if (s1[0] + s2[1] !== s1[1] + s2[0]) return;
+          const pk = base + 'p', rp = ed.res[pk], scp = (ed.score || {})[pk];
+          const wSide = rp === 'a' ? 'b' : rp === 'b' ? 'a' : null;   // 'a' do desempate = time de casa da ida = 'b' da volta
+          const id = Object.keys(sims).find(x => x.endsWith('|' + ed.n + '|' + g2.key) && sims[x].a === g2.a && sims[x].b === g2.b);
+          let sm = id ? V40.futUnpackEx(Object.assign({}, sims[id].s)) : { ga: s2[0], gb: s2[1], ev: [], ra: 7, rb: 7 };
+          addPens(sm, wSide, null, Array.isArray(scp) && scp.length > 2 ? [scp[3], scp[2]] : null);
+          ed.res[g2.key] = sm.w; ed.score[g2.key] = [s2[0], s2[1], sm.pen[0], sm.pen[1]];
+          if (id) V40.futStore(id, sm, g2.a, g2.b);
+          delete ed.res[pk]; if (ed.score) delete ed.score[pk]; ed.log = (ed.log || []).filter(x => x !== pk);
+          ch = true; fixed++;
+        });
+        if (ch) V40.set(key, ed);
+      }
+    } catch (e) { console.error(e); }
+    V40.set('ko-volta-pens-1221', true);
+    if (fixed) setTimeout(() => { V40.toast && V40.toast(`🥅 ${fixed} confronto(s) empatados no agregado agora decididos nos pênaltis da volta`); V40.renderLiga && V40.renderLiga(); }, 2500);
+  }
+  setTimeout(migVoltaPens, 1500);
   V40._fim = { replayGame, solve, compHtml, wireComp, teamOf, snap, liveBy, nm, esc, simGame, champHist, unChamp, nextN, tableHtml, GN, MUNDIAL, RECOPA };
   // ⚽ artilharia e Retrospectiva leem os jogos daqui
   V40.artSources = V40.artSources || [];
