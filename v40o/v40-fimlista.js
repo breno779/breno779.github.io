@@ -173,7 +173,10 @@
       out.games = [g];
       if (g.done) { out.champion = g.w; out.vice = g.w === g.a ? g.b : g.a; }
     }
-    out.cur = out.games.find(x => !x.done && x.a && x.b) || null;
+    // ida e volta (21/12/2026): na fase, primeiro todos os jogos de ida, depois todas as voltas, depois os desempates
+    { const pend = out.games.filter(x => !x.done && x.a && x.b), f = pend[0];
+      const leg = x => { const m = /^k\d+_\d+([ivp])$/.exec(x.key || ''); return m ? 'ivp'.indexOf(m[1]) : 0; };
+      out.cur = f ? pend.filter(x => x.phase === f.phase).reduce((b, x) => leg(x) < leg(b) ? x : b, f) : null; }
     return out;
   }
 
