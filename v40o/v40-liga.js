@@ -888,12 +888,23 @@
   V40.ligaDQ = () => V40.get('liga-dq', {}) || {};
   setTimeout(() => {
     try {
+      if (!V40.ligaMainList || window.V40_LIST) {
+        // conserto: a v40.10.41 tirou a série também das outras listas (Doomsday, amigo) — devolve
+        if (V40.get('dq-xmen-animada-1222', false) && !V40.get('dq-xmen-undo-1222', false)) {
+          V40.set('dq-xmen-undo-1222', true);
+          const ti = (typeof trash !== 'undefined' ? trash : []).findIndex(i => /X-Men: A Série Animada/.test(i.text) && !/'97/.test(i.text));
+          if (ti >= 0 && !items.some(i => i.id === trash[ti].id)) { items.push(trash[ti]); trash.splice(ti, 1); V40.del('liga-dq'); V40.del('dq-xmen-animada-1222'); save(); render(); }
+        }
+        return;   // só na lista principal
+      }
       if (V40.get('dq-xmen-animada-1222', false)) return;
       const it = (typeof items !== 'undefined' ? items : []).find(i => /X-Men: A Série Animada/.test(i.text) && !/'97/.test(i.text));
-      V40.set('dq-xmen-animada-1222', true);
-      if (!it) return;
+      if (!it) { V40.set('dq-xmen-animada-1222', true); return; }
       const dq = V40.ligaDQ();
-      const T = _ligaTeamsRaw(true).filter(t => (t.units || []).some(u => u.it && u.it.id === it.id));
+      const T = _ligaTeamsRaw(false).filter(t => (t.units || []).some(u => u.it && u.it.id === it.id));
+      const st0 = l4(), P0 = new Set(T.map(t => t.pid));
+      if (!T.length || !Object.keys(st0.res || {}).some(k => k.split('§').some(p => P0.has(p)))) return;   // sem jogos ainda (lista nova/teste) — não mexe
+      V40.set('dq-xmen-animada-1222', true);
       T.forEach(t => { dq[t.pid] = { pid: t.pid, name: t.name, base: t.base, season: t.season, icon: t.icon, kind: t.kind, poster: t.poster || null, franchise: t.franchise || null, dq: true, units: [], items: [] }; });
       V40.set('liga-dq', dq);
       const pendingBefore = sortItems(items.filter(i => !i.done));
