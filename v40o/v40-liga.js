@@ -896,6 +896,20 @@
     return d;
   };
   try { if (!V40.get('liga-close-1221', false)) { V40.set('liga-close-1221', true); if (V40.today() === '2026-12-21') { V40.set('liga-closed-day', '2026-12-21'); V40.set('liga-free-to', null); } } } catch (e) {}
+  // 22/12/2026: a nota de Olhos de Wakanda mudou no iPad antes da sincronização guardar "jogo apagado" —
+  // marca os jogos antigos dele como apagados (com hora), pra nuvem não trazer de volta e o outro aparelho apagar também
+  setTimeout(() => {
+    try {
+      if (V40.get('tomb-olhos-1222', false) || !V40.ligaMainList || window.V40_LIST) return;
+      const T = V40.ligaTeams(), O = T.find(t => t.name === 'Olhos de Wakanda'); if (!O) return;
+      const st = l4(), mine = Object.keys(st.res).filter(k => k.split('§').includes(O.pid)).length;
+      V40.set('tomb-olhos-1222', true);
+      if (mine >= 10) return;   // este aparelho ainda tem os jogos antigos: quem apaga é a nuvem
+      const now = Date.now(); st.del = st.del || {};
+      T.forEach(t => { if (t.pid === O.pid) return; const k = pairKey(O.pid, t.pid); if (!st.res[k]) st.del[k] = now; });
+      V40.set(L4_KEY, st);
+    } catch (e) { console.error(e); }
+  }, 2600);
   // 22/12/2026 (pedido): Homem-Aranha 2 × Motoqueiro Fantasma foi simulado nos 2 aparelhos (iPad 5×0,
   // celular 7×0). Vale o do iPad: 5×0 — com hora nova, pra ganhar na sincronização dos 2 lados.
   setTimeout(() => {
@@ -1328,7 +1342,7 @@
         <div class="v40-fut-btns">
           <button class="v40-primary" id="v40L4Sim" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">▶️ Simular jogo</button>
           <button id="v40L4SimQ" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">⚡ Direto pro resultado</button>
-          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.ahead ? `<button class="v40-l4simday" data-n="${daily.ahead}">🆕 ${V40.esc((daily.aheadNames || []).join(', '))} até igualar os outros — visto hoje (${daily.ahead} jogos)</button>` : ''}${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.evenNeed > 0 ? `<button class="v40-l4simday" data-n="${Math.min(daily.evenNeed, daily.left)}">⚖️ Igualar: ${daily.evenBelow} time(s) chegam a ${daily.evenTo} jogos (${Math.min(daily.evenNeed, daily.left)} jogos)</button>` : ''}${daily.left > Math.max(daily.minLeft, daily.evenNeed || 0) ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular até o máximo de hoje (${daily.left} jogos)</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
+          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.ahead ? `<button class="v40-l4simday" data-n="${daily.ahead}">🆕 ${V40.esc((daily.aheadNames || []).join(', '))} até igualar os outros — visto hoje (${daily.ahead} jogos)</button>` : ''}${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.evenNeed > 0 ? `<button class="v40-l4simday" data-n="${Math.min(daily.evenNeed, daily.left)}">${daily.evenTo ? `⚖️ Igualar: ${daily.evenBelow} time(s) chegam a ${daily.evenTo} jogos (${Math.min(daily.evenNeed, daily.left)}` : `🔁 Terminar a rodada (${Math.min(daily.evenNeed, daily.left)}`} jogos)</button>` : ''}${daily.left > Math.max(daily.minLeft, daily.evenNeed || 0) ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular até o máximo de hoje (${daily.left} jogos)</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
         </div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <button id="v40L4Skip" data-k="${V40.esc(pairKey(m[0].pid, m[1].pid))}">⏭ Pular este jogo</button>

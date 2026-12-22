@@ -892,9 +892,20 @@
     if (!rem || typeof rem !== 'object' || !rem.res) return null;
     if (!loc || !loc.res) return rem;
     const lk = Object.keys(loc.res), rk = Object.keys(rem.res);
-    if (rk.length > lk.length && lk.every(x => x in rem.res)) return rem;   // a nuvem tem tudo daqui e mais
+    const ldel = loc.del || {};
+    if (rk.length > lk.length && lk.every(x => x in rem.res) && !rk.some(x => ldel[x] && ldel[x] >= ((rem.at || {})[x] || 0))) return rem;   // a nuvem tem tudo daqui e mais
     if (!/^(liga4|temp\d+)$/.test(k)) return null;   // copas: só pega se a da nuvem estiver "na frente"
     let add = 0;
+    const ld = loc.del || {}, rd2 = rem.del || {};
+    // apagado lá depois de ter sido jogado aqui → apaga aqui também
+    Object.keys(rd2).forEach(x => {
+      if (!(x in loc.res) || ((loc.at || {})[x] || 0) > rd2[x]) return;
+      delete loc.res[x]; if (loc.score) delete loc.score[x]; if (loc.sc) delete loc.sc[x]; if (loc.at) delete loc.at[x];
+      loc.log = (loc.log || []).filter(y => y !== x);
+      try { if (k === 'liga4' && V40.futForget) V40.futForget('l4|' + x); } catch (e) {}
+      add++;
+    });
+    Object.keys(rd2).forEach(x => { if (!ld[x] || ld[x] < rd2[x]) (loc.del = loc.del || {})[x] = rd2[x]; });
     const scOf = (o, x) => (o.score || {})[x] || (o.sc || {})[x] || null;
     const putSc = (x, sc) => { if (!sc) return; if (k === 'liga4') (loc.score = loc.score || {})[x] = sc; else (loc.sc = loc.sc || {})[x] = sc; };
     rk.forEach(x => {
@@ -910,6 +921,7 @@
         try { if (k === 'liga4' && V40.futForget) V40.futForget('l4|' + x); } catch (e) {}
         add++; return;
       }
+      if (ld[x] && ld[x] >= ((rem.at || {})[x] || 0)) { gsAhead = true; return; }   // apagado aqui depois: não volta
       loc.res[x] = rem.res[x]; putSc(x, scOf(rem, x)); if ((rem.at || {})[x]) (loc.at = loc.at || {})[x] = rem.at[x];
       (loc.log = loc.log || []).push(x); add++;
     });
@@ -964,6 +976,11 @@
         v.at = v.at || prev.at || {};
         Object.keys(v.res).forEach(x => { if (pr[x] !== v.res[x] || JSON.stringify(ps[x]) !== JSON.stringify(vs[x])) v.at[x] = now; });
         Object.keys(v.at).forEach(x => { if (!(x in v.res)) delete v.at[x]; });
+        // jogo apagado aqui (nota mudou, desfazer, rollback): guarda a hora, pra nuvem não trazer ele de volta
+        v.del = v.del || prev.del || {};
+        Object.keys(pr).forEach(x => { if (!(x in v.res)) v.del[x] = now; });
+        Object.keys(v.res).forEach(x => { if (v.del[x] && v.at[x] >= v.del[x]) delete v.del[x]; });
+        const old = now - 30 * 864e5; Object.keys(v.del).forEach(x => { if (v.del[x] < old) delete v.del[x]; });
       } catch (e) {}
     }
     const r = set0.apply(this, arguments);
