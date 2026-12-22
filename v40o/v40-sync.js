@@ -883,13 +883,83 @@
       <a class="v40-primary" style="display:block;text-align:center;text-decoration:none;margin-top:10px;" href="${V40.APK_URL}" target="_blank" rel="noopener">⬇️ Baixar APK v${V40.APK_VERSION}</a>`);
   };
 
+  // =================== ⚽ JOGOS NOS 2 APARELHOS (22/12/2026) ===================
+  // Simulou no iPad → em poucos segundos sobe pra nuvem; o celular, ao abrir/voltar pro app ou tocar em
+  // 🔄 Recarregar, junta os jogos que faltam (Ranking Geral, Ligas das temporadas e copas).
+  // Junta, nunca apaga: jogo que só um aparelho tem, entra no outro; se os dois têm, vale o daqui.
+  const GAME_K = k => /^(liga4|temp\d+|temp\d+-.+|fim-.+)$/.test(k);
+  function mergeGame(k, loc, rem) {
+    if (!rem || typeof rem !== 'object' || !rem.res) return null;
+    if (!loc || !loc.res) return rem;
+    const lk = Object.keys(loc.res), rk = Object.keys(rem.res);
+    if (rk.length > lk.length && lk.every(x => x in rem.res)) return rem;   // a nuvem tem tudo daqui e mais
+    if (!/^(liga4|temp\d+)$/.test(k)) return null;   // copas: só pega se a da nuvem estiver "na frente"
+    let add = 0;
+    rk.forEach(x => {
+      if (x in loc.res) return;
+      loc.res[x] = rem.res[x];
+      const sc = (rem.score || {})[x] || (rem.sc || {})[x];
+      if (sc) { if (k === 'liga4') (loc.score = loc.score || {})[x] = sc; else (loc.sc = loc.sc || {})[x] = sc; }
+      (loc.log = loc.log || []).push(x); add++;
+    });
+    if (!add) return null;
+    delete loc.rr; delete loc.eq;   // rodada/plano são remontados com os jogos novos
+    // limite do dia: os jogos de hoje do outro aparelho também contam
+    const rd = rem.day, t0 = V40.today();
+    if (rd && rd.d === t0) {
+      if (!loc.day || loc.day.d !== t0) loc.day = JSON.parse(JSON.stringify(rd));
+      else if (Array.isArray(loc.day.keys) && Array.isArray(rd.keys)) loc.day.keys = [...new Set(loc.day.keys.concat(rd.keys))];
+      else if (rd.n != null) loc.day.n = Math.max(loc.day.n || 0, rd.n);
+    }
+    return loc;
+  }
+  V40._mergeGame = mergeGame;
+  let gsBusy = false, gsApplying = false;
+  V40.gamesSync = async function (quiet) {
+    if (gsBusy || window.V40_LIST || !V40.syncState.auto || !navigator.onLine) return 0;
+    gsBusy = true; let n = 0;
+    try {
+      const db = await V40.firestore();
+      const [main, ...sh] = await Promise.all([db.collection(COL).doc(docMain()).get().catch(() => null)].concat(Array.from({ length: TEMP_SH }, (_, i) => db.collection(COL).doc(docMain() + '-temp' + i).get().catch(() => null))));
+      const remote = {};
+      try { const d = main && main.exists ? main.data() : null; if (d && d.device !== V40.deviceId()) { const rv = d.v40 ? JSON.parse(d.v40) : null; if (rv && rv.liga4) remote['liga4'] = rv.liga4; } } catch (e) {}
+      sh.forEach(sn => { try { if (sn && sn.exists) { const o = JSON.parse(sn.data().data || '{}'); Object.keys(o).forEach(lk => { const k = lk.replace(/^v40-/, ''); if (GAME_K(k)) { try { remote[k] = JSON.parse(o[lk]); } catch (e) {} } }); } } catch (e) {} });
+      gsApplying = true;
+      Object.keys(remote).forEach(k => {
+        const loc = V40.get(k, null), before = loc && loc.res ? Object.keys(loc.res).length : 0;
+        if (k === 'liga4' && loc && remote[k].ep !== loc.ep) return;   // outra "época" da Liga: não mistura
+        const m = mergeGame(k, loc ? JSON.parse(JSON.stringify(loc)) : null, remote[k]);
+        if (!m) return;
+        const after = Object.keys(m.res).length;
+        if (after <= before && loc) return;
+        V40.set(k, m); n += after - before;
+      });
+    } catch (e) { /* sem internet/nuvem: tudo bem */ }
+    finally { gsApplying = false; gsBusy = false; }
+    if (n) { try { V40.renderLiga && V40.renderLiga(); } catch (e) {} if (!quiet) V40.toast(`⚽ ${n} jogo(s) vieram do outro aparelho`); }
+    return n;
+  };
+  // simulou aqui → manda pra nuvem uns segundos depois (junta antes, pra não cobrir o que o outro fez)
+  let gsTimer = null;
+  const set0 = V40.set;
+  V40.set = function (k, v) {
+    const r = set0.apply(this, arguments);
+    if (!gsApplying && GAME_K(k) && V40.syncState && V40.syncState.auto && !window.V40_LIST) {
+      clearTimeout(gsTimer);
+      gsTimer = setTimeout(async () => { await V40.gamesSync(true); V40.syncPush(true); }, 5000);
+    }
+    return r;
+  };
+
   V40.initSync = async function () {
     if (V40.lockCfg()) await V40.unlockPrompt(false);
     V40.handleUrlActions();
     setTimeout(V40.checkCloudOnOpen, 3000);
+    setTimeout(() => V40.gamesSync(), 2000);
     // o iPad/celular costuma só "voltar" pro app, sem reabrir — confere a nuvem nessa hora também
     let lastCheck = Date.now();
     document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') V40.gamesSync();
       if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 30000) return;
       lastCheck = Date.now();
       V40.checkCloudOnOpen();
