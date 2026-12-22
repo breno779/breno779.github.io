@@ -675,12 +675,12 @@
   // pela metade…), monta de uma vez a lista de jogos que deixa TODO MUNDO com o mesmo nº T. T é o menor
   // possível ≥ quem tem mais jogos: ex. todos com 40 e 1 novo → T = 41 (o novo joga 41, os 24 que não
   // pegaram ele jogam 12 jogos entre si) — porque cada jogo do novo também dá +1 pro adversário.
-  function eqPlan(teams, st) {
-    const ids = teams.map(t => t.pid), J = {}; ids.forEach(p => { J[p] = 0; });
-    Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); { const dq = V40.ligaDQ(); if ((a in J || dq[a]) && (b in J || dq[b])) { if (a in J) J[a]++; if (b in J) J[b]++; } } });
-    const vals = ids.map(p => J[p]), mx = Math.max(...vals);
+  // ⚖️ plano de igualar genérico (Ranking Geral e Ligas das temporadas): ids, J (jogos de cada um),
+  // played(a,b) e key(a,b) → { T, keys } com a menor meta T que todos alcançam sem repetir confronto
+  V40.eqPairs = function (ids, J, played, key) {
+    const vals = ids.map(p => J[p]); if (!vals.length) return null;
+    const mx = Math.max(...vals);
     if (Math.min(...vals) === mx) return null;
-    const played = (a, b) => !!st.res[pairKey(a, b)];
     for (let T = mx; T <= mx + 6; T++) {
       const d0 = {}; let sum = 0, okT = true;
       ids.forEach(p => { d0[p] = T - J[p]; sum += d0[p]; });
@@ -694,21 +694,27 @@
           const pend = ids.filter(p => d[p] > 0); if (!pend.length) break;
           pend.sort((x, y) => d[y] - d[x] || Math.random() - 0.5);
           const a = pend[0];
-          const cand = pend.slice(1).filter(b => !played(a, b) && !used.has(pairKey(a, b))).sort((x, y) => d[y] - d[x] || Math.random() - 0.5);
+          const cand = pend.slice(1).filter(b => !played(a, b) && !used.has(key(a, b))).sort((x, y) => d[y] - d[x] || Math.random() - 0.5);
           if (cand.length < d[a]) { fail = true; break; }
-          cand.slice(0, d[a]).forEach(b => { const k = pairKey(a, b); used.add(k); keys.push(k); d[b]--; });
+          cand.slice(0, d[a]).forEach(b => { const k = key(a, b); used.add(k); keys.push([a, k]); d[b]--; });
           d[a] = 0;
         }
         if (!fail) {
           // ordem: intercala pra não ficar 40 jogos seguidos do mesmo time
-          const byT = {}; keys.forEach(k => { const a = k.split('§')[0]; (byT[a] = byT[a] || []).push(k); });
+          const byT = {}; keys.forEach(([a, k]) => { (byT[a] = byT[a] || []).push(k); });
           const ord = []; let left = keys.length, r = 0; const qs = Object.values(byT);
           while (left && r < 5000) { qs.forEach(q => { if (q.length) { ord.push(q.shift()); left--; } }); r++; }
-          return { T, keys: ord, n: ids.length };
+          return { T, keys: ord };
         }
       }
     }
     return null;
+  };
+  function eqPlan(teams, st) {
+    const ids = teams.map(t => t.pid), J = {}; ids.forEach(p => { J[p] = 0; });
+    Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); { const dq = V40.ligaDQ(); if ((a in J || dq[a]) && (b in J || dq[b])) { if (a in J) J[a]++; if (b in J) J[b]++; } } });
+    const r = V40.eqPairs(ids, J, (a, b) => !!st.res[pairKey(a, b)], pairKey);
+    return r ? { T: r.T, keys: r.keys, n: ids.length } : null;
   }
   function eqActive(teams, st) {
     const by = new Set(teams.map(t => t.pid));
