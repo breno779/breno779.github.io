@@ -896,6 +896,25 @@
     return d;
   };
   try { if (!V40.get('liga-close-1221', false)) { V40.set('liga-close-1221', true); if (V40.today() === '2026-12-21') { V40.set('liga-closed-day', '2026-12-21'); V40.set('liga-free-to', null); } } } catch (e) {}
+  // 22/12/2026 (pedido): Homem-Aranha 2 × Motoqueiro Fantasma foi simulado nos 2 aparelhos (iPad 5×0,
+  // celular 7×0). Vale o do iPad: 5×0 — com hora nova, pra ganhar na sincronização dos 2 lados.
+  setTimeout(() => {
+    try {
+      if (V40.get('fix-ha2-mf-1222', false) || !V40.ligaMainList || window.V40_LIST) return;
+      const T = V40.ligaTeams(), A = T.find(t => t.name === 'Homem-Aranha 2'), B = T.find(t => t.name === 'Motoqueiro Fantasma');
+      if (!A || !B) return;
+      V40.set('fix-ha2-mf-1222', true);
+      const st = l4(), k = pairKey(A.pid, B.pid), aFirst = k.split('§')[0] === A.pid;
+      const want = aFirst ? [5, 0] : [0, 5];
+      const cur = (st.score || {})[k];
+      if (!st.res[k] || (cur && cur[0] === want[0] && cur[1] === want[1])) return;
+      if (cur && V40.futForget) V40.futForget('l4|' + k);   // replay do 7×0 daqui
+      st.res[k] = aFirst ? 'a' : 'b'; (st.score = st.score || {})[k] = want;
+      V40.set(L4_KEY, st);
+      V40.toast('⚽ Homem-Aranha 2 × Motoqueiro Fantasma acertado pro resultado do iPad: 5 × 0');
+      V40.renderLiga && V40.renderLiga();
+    } catch (e) { console.error(e); }
+  }, 2400);
   // 🚫 desclassificados (22/12/2026): times que saíram da lista mas deixaram jogos — somem das tabelas
   // (Ranking Geral e temporadas da T3 em diante), os adversários mantêm os pontos; T1/T2 ficam como história.
   V40.ligaDQ = () => V40.get('liga-dq', {}) || {};
