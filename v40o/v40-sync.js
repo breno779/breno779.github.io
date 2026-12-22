@@ -895,11 +895,22 @@
     if (rk.length > lk.length && lk.every(x => x in rem.res)) return rem;   // a nuvem tem tudo daqui e mais
     if (!/^(liga4|temp\d+)$/.test(k)) return null;   // copas: só pega se a da nuvem estiver "na frente"
     let add = 0;
+    const scOf = (o, x) => (o.score || {})[x] || (o.sc || {})[x] || null;
+    const putSc = (x, sc) => { if (!sc) return; if (k === 'liga4') (loc.score = loc.score || {})[x] = sc; else (loc.sc = loc.sc || {})[x] = sc; };
     rk.forEach(x => {
-      if (x in loc.res) return;
-      loc.res[x] = rem.res[x];
-      const sc = (rem.score || {})[x] || (rem.sc || {})[x];
-      if (sc) { if (k === 'liga4') (loc.score = loc.score || {})[x] = sc; else (loc.sc = loc.sc || {})[x] = sc; }
+      if (x in loc.res) {
+        // 22/12/2026: o mesmo jogo simulado nos 2 aparelhos → vale o MAIS RECENTE (hora em que foi
+        // simulado); jogo antigo sem hora: desempate fixo, igual nos 2 aparelhos. O replay daqui some.
+        const a = scOf(loc, x), b = scOf(rem, x);
+        if (loc.res[x] === rem.res[x] && JSON.stringify(a) === JSON.stringify(b)) return;
+        const ta = (loc.at || {})[x] || 0, tb = (rem.at || {})[x] || 0;
+        const remWins = tb > ta || (tb === ta && JSON.stringify([rem.res[x], b]) > JSON.stringify([loc.res[x], a]));
+        if (!remWins) { gsAhead = true; return; }
+        loc.res[x] = rem.res[x]; putSc(x, b); if (tb) (loc.at = loc.at || {})[x] = tb;
+        try { if (k === 'liga4' && V40.futForget) V40.futForget('l4|' + x); } catch (e) {}
+        add++; return;
+      }
+      loc.res[x] = rem.res[x]; putSc(x, scOf(rem, x)); if ((rem.at || {})[x]) (loc.at = loc.at || {})[x] = rem.at[x];
       (loc.log = loc.log || []).push(x); add++;
     });
     if (!add) return null;
@@ -914,7 +925,7 @@
     return loc;
   }
   V40._mergeGame = mergeGame;
-  let gsBusy = false, gsApplying = false;
+  let gsBusy = false, gsApplying = false, gsAhead = false;
   V40.gamesSync = async function (quiet) {
     if (gsBusy || window.V40_LIST || !V40.syncState.auto || !navigator.onLine) return 0;
     gsBusy = true; let n = 0;
@@ -924,25 +935,37 @@
       const remote = {};
       try { const d = main && main.exists ? main.data() : null; if (d && d.device !== V40.deviceId()) { const rv = d.v40 ? JSON.parse(d.v40) : null; if (rv && rv.liga4) remote['liga4'] = rv.liga4; } } catch (e) {}
       sh.forEach(sn => { try { if (sn && sn.exists) { const o = JSON.parse(sn.data().data || '{}'); Object.keys(o).forEach(lk => { const k = lk.replace(/^v40-/, ''); if (GAME_K(k)) { try { remote[k] = JSON.parse(o[lk]); } catch (e) {} } }); } } catch (e) {} });
-      gsApplying = true;
+      gsApplying = true; gsAhead = false;
       Object.keys(remote).forEach(k => {
+        { const l0 = V40.get(k, null); if (l0 && l0.res && Object.keys(l0.res).some(x => !(x in (remote[k].res || {})))) gsAhead = true; }
         const loc = V40.get(k, null), before = loc && loc.res ? Object.keys(loc.res).length : 0;
         if (k === 'liga4' && loc && remote[k].ep !== loc.ep) return;   // outra "época" da Liga: não mistura
         const m = mergeGame(k, loc ? JSON.parse(JSON.stringify(loc)) : null, remote[k]);
         if (!m) return;
         const after = Object.keys(m.res).length;
-        if (after <= before && loc) return;
-        V40.set(k, m); n += after - before;
+        if (loc && JSON.stringify(m.res) === JSON.stringify(loc.res) && JSON.stringify(m.score || m.sc || {}) === JSON.stringify(loc.score || loc.sc || {})) return;
+        V40.set(k, m); n += Math.max(1, after - before);
       });
     } catch (e) { /* sem internet/nuvem: tudo bem */ }
     finally { gsApplying = false; gsBusy = false; }
-    if (n) { try { V40.renderLiga && V40.renderLiga(); } catch (e) {} if (!quiet) V40.toast(`⚽ ${n} jogo(s) vieram do outro aparelho`); }
+    // este aparelho tem jogo que a nuvem não tem (ou ganhou o desempate): sobe pro outro pegar
+    if (gsAhead && !quiet) { gsAhead = false; setTimeout(() => V40.syncPush(true), 500); }
+    if (n) { try { V40.renderLiga && V40.renderLiga(); } catch (e) {} if (!quiet) V40.toast(`⚽ ${n} jogo(s) acertado(s) com o outro aparelho`); }
     return n;
   };
   // simulou aqui → manda pra nuvem uns segundos depois (junta antes, pra não cobrir o que o outro fez)
   let gsTimer = null;
   const set0 = V40.set;
   V40.set = function (k, v) {
+    // hora em que cada jogo foi simulado/mudado aqui (pra saber qual vale se os 2 aparelhos jogaram)
+    if (!gsApplying && v && v.res && /^(liga4|temp\d+)$/.test(k)) {
+      try {
+        const prev = V40.get(k, null) || {}, pr = prev.res || {}, ps = prev.score || prev.sc || {}, vs = v.score || v.sc || {}, now = Date.now();
+        v.at = v.at || prev.at || {};
+        Object.keys(v.res).forEach(x => { if (pr[x] !== v.res[x] || JSON.stringify(ps[x]) !== JSON.stringify(vs[x])) v.at[x] = now; });
+        Object.keys(v.at).forEach(x => { if (!(x in v.res)) delete v.at[x]; });
+      } catch (e) {}
+    }
     const r = set0.apply(this, arguments);
     if (!gsApplying && GAME_K(k) && V40.syncState && V40.syncState.auto && !window.V40_LIST) {
       clearTimeout(gsTimer);
