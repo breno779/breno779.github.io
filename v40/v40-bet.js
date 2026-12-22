@@ -1,6 +1,6 @@
 /* 🎰 Multiverso Bet (v40.11 · 22/12/2026)
  * Casa de apostas 100% de mentira, com 🪙 Vibranium (VB). Substitui o 🔮 palpite.
- * - odds calculadas simulando o jogo ~1200 vezes com o MESMO motor da Liga (força, boost, desgaste, mando)
+ * - odds calculadas simulando o jogo ~1200 vezes com o MESMO motor da Liga (força, boost, mando)
  * - aposta simples, múltipla (jogos diferentes) e Bet Builder (várias seleções do mesmo jogo — odd conjunta)
  * - liquida sozinha quando o jogo é simulado (Ranking Geral, Liga da temporada, copas das temporadas)
  * - recarga: +50 VB por título assistido, mesada diária de 25 VB e 🆘 resgate do Nick Fury quando zera

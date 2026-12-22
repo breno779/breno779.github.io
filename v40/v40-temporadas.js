@@ -153,7 +153,9 @@
   // 😮‍💨 desgaste de quem domina (21/12/2026, pedido): títulos nas 2 últimas temporadas fechadas (Liga, Copa do
   // Infinito, Copa Nexus, Recopa, Copa Quântica) tiram de 3% a 5% da força. Ninguém é rebaixado por isso — só complica.
   let fatC = null, fatAt = 0;
-  V40.teamFatigue = function (t) {
+  // 22/12/2026: desgaste REMOVIDO a pedido — ninguém perde força por ter ganhado títulos
+  V40.teamFatigue = function () { return 0; };
+  V40._teamFatigueOld = function (t) {
     if (!t || !t.pid) return 0;
     if (!fatC || Date.now() - fatAt > 4000) {
       fatC = {}; fatAt = Date.now();
