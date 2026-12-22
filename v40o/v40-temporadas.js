@@ -395,7 +395,10 @@
       try { const lk = k <= 2 ? false : (closeDate(k) && V40.today() >= closeDate(k)); if (lk) continue; } catch (e) {}
       try { nextPair(k, st); } catch (e) {}
       const s2 = get(k), by = {}; members(k, s2).forEach(x => { by[x.i] = x.t; });
-      const keys = ((s2.rr && s2.rr.keys) || []).filter(x => !s2.res[x]);
+      // mesma ordem do nextPair: rodada começada → plano de igualar → rodada nova
+      const open = ks => (ks || []).filter(x => !s2.res[x]);
+      const rrK = s2.rr && Array.isArray(s2.rr.keys) ? s2.rr.keys : [];
+      const keys = rrK.some(x => s2.res[x]) && open(rrK).length ? open(rrK) : (s2.eq && open(s2.eq.keys).length ? open(s2.eq.keys) : open(rrK));
       keys.slice(0, max || 12).forEach(key => { const [i, j] = key.split('_').map(Number); const A = by[Math.min(i, j)], B = by[Math.max(i, j)]; if (A && B) out.push({ comp: 'tl' + k, title: `🏅 Liga ${NAMES[k - 1]}`, a: A, b: B, ko: false }); });
       break;
     }
