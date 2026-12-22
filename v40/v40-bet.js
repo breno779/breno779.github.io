@@ -184,6 +184,7 @@
 
   // ---------- simulação de Monte Carlo (mesmo motor da Liga) ----------
   const MC = {};
+  const QUICK = ['1x2', 'dc', 'btts'];   // aparecem direto no card do jogo (22/12/2026)
   function lineupLike(pool) {
     if (!pool.length) return [];
     const size = pool.length >= 17 ? 11 : Math.max(1, Math.min(11, pool.length < 3 ? pool.length : Math.floor(pool.length * 2 / 3)));
@@ -203,7 +204,7 @@
     [['a', pa], ['b', pb]].forEach(([sd, pool]) => pool.slice(0, 14).forEach(n => players.push([sd, n])));
     const G = markets(m.a, m.b, m.ko, players);
     // só o resultado final é calculado na lista; o resto quando abre "Todos os mercados" (mais leve no iPad)
-    G[0].list[0].sels.forEach(s => { s.odds = oddsOf(Rs, [[G[0].list[0].mk, s.sel]]); });
+    G.forEach(g => g.list.forEach(x => { if (QUICK.includes(x.mk)) x.sels.forEach(s => { s.odds = oddsOf(Rs, [[x.mk, s.sel]]); }); }));
     Object.keys(MC).length > 40 && delete MC[Object.keys(MC)[0]];
     return (MC[id] = { Rs, G, ra, rb, full: false });
   }
@@ -329,11 +330,14 @@
       if (!list.length) h += `<div class="stat-card v40-muted">Nenhum jogo pra apostar agora.</div>`;
       list.forEach(m => {
         const id = mid(m), M = mc(m), main = M.G[0].list[0];
+        const q = mk => { let r = null; M.G.forEach(g => g.list.forEach(x => { if (x.mk === mk) r = x; })); return r; };
+        const quick = ['dc', 'btts'].map(q).filter(Boolean);
         if (openMatch === id) full(M);
         const isOpen = openMatch === id;
         h += `<div class="stat-card bt-match"><button class="bt-skip" data-bskip="${esc(id)}" title="Recusar: mostra o próximo jogo">✕</button><small class="v40-muted">${esc(m.title)}${m.label ? ' · ' + esc(m.label) : ''}${m.ko ? ' · mata-mata' : ''}</small>
           <div class="bt-teams"><span>${m.a.icon || ''} <b>${esc(m.a.name)}</b></span><span class="v40-muted">×</span><span><b>${esc(m.b.name)}</b> ${m.b.icon || ''}</span></div>
           <div class="bt-row3">${main.sels.map(sx => selBtn(m, main, sx)).join('')}</div>
+          ${quick.map(x => `<div class="bt-qt">${esc(x.title)}</div><div class="bt-row3">${x.sels.map(sx => selBtn(m, x, sx)).join('')}</div>`).join('')}
           <button class="bt-more" data-bopen="${esc(id)}">${isOpen ? '▲ Fechar mercados' : `▼ Todos os mercados (${M.G.reduce((n, g) => n + g.list.length, 0)})`}</button>
           ${isOpen ? M.G.map(g => `<details class="bt-grp" ${g.g === '⭐ Principais' ? 'open' : ''}><summary>${esc(g.g)}</summary>${g.list.map(x => `<div class="bt-mk"><div class="bt-mkt">${esc(x.title)}</div><div class="bt-sels">${x.sels.map(sx => selBtn(m, x, sx)).join('')}</div></div>`).join('')}</details>`).join('') : ''}</div>`;
       });
