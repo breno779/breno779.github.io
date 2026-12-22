@@ -101,13 +101,16 @@
     if (add || !get(k)) put(k, st);
     return st;
   }
-  function members(k, st) { const by = F.liveBy(), out = st.out || []; return (st.teams || []).map((p, i) => ({ i, t: by[p] })).filter(x => x.t && !out.includes(x.t.pid)); }
+  function members(k, st) { const by = F.liveBy(), out = st.out || [], dq = k >= 3 && V40.ligaDQ ? V40.ligaDQ() : {}; return (st.teams || []).map((p, i) => ({ i, t: by[p] })).filter(x => x.t && !out.includes(x.t.pid) && !dq[x.t.pid]); }
   function standings(k, st) {
     st = st || get(k); if (!st) return [];
     const M = members(k, st), R = {};
     M.forEach(x => { R[x.i] = { i: x.i, pid: x.t.pid, t: x.t, name: x.t.name, icon: x.t.icon, J: 0, V: 0, E: 0, D: 0, GP: 0, GC: 0, P: 0 }; });
     Object.keys(st.res).forEach(key => {
-      const [i, j] = key.split('_').map(Number), A = R[i], B = R[j]; if (!A || !B) return;
+      const [i, j] = key.split('_').map(Number);
+      // desclassificado (T3 em diante): some da tabela, quem jogou contra mantém os pontos
+      const dq = k >= 3 && V40.ligaDQ ? V40.ligaDQ() : {}, gh = n => dq[(st.teams || [])[n]] ? { J: 0, V: 0, E: 0, D: 0, GP: 0, GC: 0, P: 0 } : null;
+      const A = R[i] || gh(i), B = R[j] || gh(j); if (!A || !B || (!R[i] && !R[j])) return;
       const r = st.res[key], g = V40.futGoals(st.sc[key], r);
       A.J++; B.J++; A.GP += g[0]; A.GC += g[1]; B.GP += g[1]; B.GC += g[0];
       if (r === 'd') { A.E++; B.E++; A.P++; B.P++; } else if (r === 'a') { A.V++; B.D++; A.P += 3; } else { B.V++; A.D++; B.P += 3; }

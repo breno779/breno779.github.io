@@ -23,7 +23,7 @@
   try { const st = document.createElement('style'); st.textContent = '.v40-l4row.v40-q{box-shadow:inset 3px 0 0 #3ecf8e}.v40-l4row.v40-z{box-shadow:inset 3px 0 0 #e5484d;opacity:.9}.v40-l4row.v40-po{box-shadow:inset 3px 0 0 #ff9f1c;background:rgba(255,159,28,.06)}'; document.head.appendChild(st); } catch (e) {}
 
   // ---------- times ----------
-  const liveBy = () => { const by = {}; try { V40.ligaTeams().forEach(t => { by[t.pid] = t; }); } catch (e) {} return by; };
+  const liveBy = () => { const by = {}; try { const dq = V40.ligaDQ ? V40.ligaDQ() : {}; Object.keys(dq).forEach(p => { by[p] = dq[p]; }); V40.ligaTeams().forEach(t => { by[t.pid] = t; }); } catch (e) {} return by; };
   const teamOf = (ed, pid) => { const live = liveBy(); return live[pid] || (ed.teams || []).find(t => t.pid === pid) || { pid, name: '(saiu)', icon: '❔' }; };
   const snap = (pids, by) => pids.map(p => { const t = by[p] || {}; return { pid: p, name: t.name || p, icon: t.icon || '🎬' }; });
   const nm = (ed, pid) => { if (pid === undefined) return '<i class="v40-muted">a definir</i>'; if (!pid) return '<i class="v40-muted">—</i>'; const t = teamOf(ed, pid); return `${t.icon || ''} ${V40.teamLink ? V40.teamLink(t) : esc(t.name)}`; };

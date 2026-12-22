@@ -511,8 +511,10 @@
     teams.forEach(t => { by[t.pid] = Object.assign(t, { J: 0, V: 0, E: 0, D: 0, P: 0, GP: 0, GC: 0, SG: 0 }); });
     Object.keys(st.res).forEach(k => {
       const [a, b] = k.split('§');
-      const A = by[a], B = by[b];
-      if (!A || !B) return;
+      // desclassificado (22/12/2026): ele some, mas quem jogou contra ele mantém os pontos
+      const dq = V40.ligaDQ(), Z = { J: 0, V: 0, E: 0, D: 0, P: 0, GP: 0, GC: 0, SG: 0 };
+      const A = by[a] || (dq[a] ? Object.assign({}, Z) : null), B = by[b] || (dq[b] ? Object.assign({}, Z) : null);
+      if (!A || !B || (!by[a] && !by[b])) return;
       const r = st.res[k];
       A.J++; B.J++;
       const g = V40.futGoals((st.score || {})[k], r);
@@ -598,7 +600,7 @@
   // enfrentaram); se sobrar 1 time sozinho, ele joga com alguém da meta e a meta sobe 1 (todos completam).
   function evenPlan(teams, st) {
     const J = {}; teams.forEach(t => { J[t.pid] = 0; });
-    Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
+    Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); { const dq = V40.ligaDQ(); if ((a in J || dq[a]) && (b in J || dq[b])) { if (a in J) J[a]++; if (b in J) J[b]++; } } });
     const vals = Object.values(J); let T = vals.length ? Math.max(...vals) : 0;
     const fr = V40.get('liga-free-to', null);
     if (fr && fr.d === V40.today() && fr.to > T) T = fr.to;
@@ -626,7 +628,7 @@
     const t0 = V40.today();
     const A0 = new Set(teams.filter(t => (t.units || []).some(u => u.it && u.it.done && String(u.it.completedAt || '').slice(0, 10) === t0)).map(t => t.pid));
     const J = {}; teams.forEach(t => { J[t.pid] = 0; });
-    Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
+    Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); { const dq = V40.ligaDQ(); if ((a in J || dq[a]) && (b in J || dq[b])) { if (a in J) J[a]++; if (b in J) J[b]++; } } });
     const fq = {}; teams.forEach(t => { if (!A0.has(t.pid)) fq[J[t.pid]] = (fq[J[t.pid]] || 0) + 1; });
     const ks = Object.keys(fq); const TGT = ks.length ? Math.max(...ks.map(Number)) : 0;   // até quem tem mais jogos
     const A = new Set([...A0].filter(p => J[p] < TGT));
@@ -675,7 +677,7 @@
   // pegaram ele jogam 12 jogos entre si) — porque cada jogo do novo também dá +1 pro adversário.
   function eqPlan(teams, st) {
     const ids = teams.map(t => t.pid), J = {}; ids.forEach(p => { J[p] = 0; });
-    Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); if (a in J && b in J) { J[a]++; J[b]++; } });
+    Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); { const dq = V40.ligaDQ(); if ((a in J || dq[a]) && (b in J || dq[b])) { if (a in J) J[a]++; if (b in J) J[b]++; } } });
     const vals = ids.map(p => J[p]), mx = Math.max(...vals);
     if (Math.min(...vals) === mx) return null;
     const played = (a, b) => !!st.res[pairKey(a, b)];
@@ -881,6 +883,29 @@
     return d;
   };
   try { if (!V40.get('liga-close-1221', false)) { V40.set('liga-close-1221', true); if (V40.today() === '2026-12-21') { V40.set('liga-closed-day', '2026-12-21'); V40.set('liga-free-to', null); } } } catch (e) {}
+  // 🚫 desclassificados (22/12/2026): times que saíram da lista mas deixaram jogos — somem das tabelas
+  // (Ranking Geral e temporadas da T3 em diante), os adversários mantêm os pontos; T1/T2 ficam como história.
+  V40.ligaDQ = () => V40.get('liga-dq', {}) || {};
+  setTimeout(() => {
+    try {
+      if (V40.get('dq-xmen-animada-1222', false)) return;
+      const it = (typeof items !== 'undefined' ? items : []).find(i => /X-Men: A Série Animada/.test(i.text) && !/'97/.test(i.text));
+      V40.set('dq-xmen-animada-1222', true);
+      if (!it) return;
+      const dq = V40.ligaDQ();
+      const T = _ligaTeamsRaw(true).filter(t => (t.units || []).some(u => u.it && u.it.id === it.id));
+      T.forEach(t => { dq[t.pid] = { pid: t.pid, name: t.name, base: t.base, season: t.season, icon: t.icon, kind: t.kind, poster: t.poster || null, franchise: t.franchise || null, dq: true, units: [], items: [] }; });
+      V40.set('liga-dq', dq);
+      const pendingBefore = sortItems(items.filter(i => !i.done));
+      const myIdx = pendingBefore.findIndex(i => i.id === it.id);
+      const nextItem = myIdx >= 0 ? pendingBefore[myIdx + 1] : null;
+      trash.push(it); items = items.filter(i => i.id !== it.id);
+      save(); render();
+      try { if (nextItem && typeof autoReschedule === 'function') autoReschedule('item removido', nextItem.id); } catch (e) {}
+      V40.toast && V40.toast(`🚫 X-Men: A Série Animada saiu da lista (${T.length} times desclassificados — os adversários mantêm os pontos)`);
+      V40.renderLiga && V40.renderLiga();
+    } catch (e) { console.error(e); }
+  }, 2200);
   // 21/12/2026 (pedido): Thor: O Mundo Sombrio ficou com 64 jogos (regra antiga do "visto hoje" = contra todos).
   // Apaga os jogos mais recentes de quem passou muito dos outros até ficar igual a quem tem mais jogos entre
   // o resto; e hoje libera o limite até todo mundo ter 42 jogos.
