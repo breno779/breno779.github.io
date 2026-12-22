@@ -223,11 +223,29 @@
     if (!B) B = M.find(x => x !== A);
     return B ? [A, B] : null;
   }
+  // times marcados como vistos HOJE que ainda estão atrás dos outros (quantos jogos faltam pra alcançar)
+  function newToday(k, st, M) {
+    M = M || members(k, st); const t0 = V40.today(), J = {};
+    M.forEach(x => { J[x.i] = 0; });
+    Object.keys(st.res || {}).forEach(key => { const [i, j] = key.split('_').map(Number); if (i in J) J[i]++; if (j in J) J[j]++; });
+    const isNew = x => (x.t.units || []).some(u => u.it && u.it.done && String(u.it.completedAt || '').slice(0, 10) === t0);
+    const nw = M.filter(isNew), set = new Set(nw.map(x => x.i));
+    const others = M.filter(x => !set.has(x.i)).map(x => J[x.i]), mx = others.length ? Math.max(...others) : 0;
+    const list = nw.map(x => ({ x, need: Math.min(mx - J[x.i], M.filter(y => y.i !== x.i && !st.res[pk(x.i, y.i)]).length) })).filter(o => o.need > 0);
+    return { list, set, J, need: list.reduce((a, o) => a + o.need, 0) };
+  }
   function nextPair(k, st) {
     const M = members(k, st);
     const op = openingPair(k, st, M);
     if (op && !st.res[pk(op[0].i, op[1].i)] && !(st.log || []).length) return op;
     for (const key of (st.order || [])) { if (st.res[key]) continue; const [i, j] = key.split('_').map(Number); const A = M.find(x => x.i === i), B = M.find(x => x.i === j); if (A && B) return [A, B]; }
+    // 🆕 visto hoje (22/12/2026): o título que você marcou hoje joga primeiro, até alcançar os outros
+    { const nt = newToday(k, st, M); if (nt.list.length) {
+        const x = nt.list.sort((a, b) => b.need - a.need)[0];
+        const opp = M.filter(y => y.i !== x.x.i && !nt.set.has(y.i) && !st.res[pk(x.x.i, y.i)]).sort((a, b) => nt.J[a.i] - nt.J[b.i])[0]
+          || M.filter(y => y.i !== x.x.i && !st.res[pk(x.x.i, y.i)]).sort((a, b) => nt.J[a.i] - nt.J[b.i])[0];
+        if (opp) return x.x.i < opp.i ? [x.x, opp] : [opp, x.x];
+    } }
     // 🏈 rodadas com folga (21/12/2026): time novo que entrou no meio joga toda rodada, quem está adiantado folga
     const byI = {}; M.forEach(x => { byI[x.i] = x; });
     let rr = st.rr;
@@ -304,7 +322,9 @@
     const used = st.day && st.day.d === t0 ? (st.day.n || 0) : 0;
     // 🏦 o que sobrou dos dias anteriores acumula (21/12/2026)
     const bank = st.day && V40.bankNow ? V40.bankNow(st.day, st.day.n || 0, limit) : 0;
-    return { limited: true, per, rounds, round, inRound, days, rpd, limit, bank, used, left: Math.max(0, Math.min(limit + bank - used, remaining)), remaining };
+    // 🆕 título marcado hoje: libera fora do limite só os jogos dele (até alcançar os outros)
+    let extra = 0; try { const nt = newToday(k, st); extra = nt.need + ((st.day && st.day.d === t0 && st.day.nk) || []).length; } catch (e) {}
+    return { limited: true, per, rounds, round, inRound, days, rpd, limit, bank, used, extra, left: Math.max(0, Math.min(limit + bank + extra - used, remaining)), remaining };
   }
   async function playLeague(k, n, btn) {
     if (V40.guard && !V40.guard()) return;
@@ -322,10 +342,12 @@
         if (!pre) { const G = V40.get('temp-pre', null); const pkk = TA.pid < TB.pid ? TA.pid + '§' + TB.pid : TB.pid + '§' + TA.pid; const x = G && G[pkk]; if (x) { const flip = TA.pid > TB.pid; pre = x[0] === 'd' ? 'd' : (flip ? (x[0] === 'a' ? 'b' : 'a') : x[0]); preSc = x[1] != null ? (flip ? [x[2], x[1]] : [x[1], x[2]]) : null; delete G[pkk]; V40.set('temp-pre', G); } }
         const sm = pre ? await F.replayGame({ teams: [] }, { a: TA.pid, b: TB.pid, draw: true }, pre, preSc) : await F.simGame({ teams: [] }, { a: TA.pid, b: TB.pid, draw: true });
         const st2 = get(k);
+        const wasNew = (() => { try { const nt = newToday(k, st2); return nt.list.some(o => o.x.i === i || o.x.i === j); } catch (e) { return false; } })();
         st2.res[key] = sm.w; st2.sc[key] = [sm.ga, sm.gb]; st2.log.push(key);
         { const t0 = V40.today();
           if (st2.day && st2.day.d === t0) st2.day.n = (st2.day.n || 0) + 1;
-          else { const di0 = dayInfo(k, st2, progress(k, st2)); st2.day = { d: t0, n: 1, bank: st2.day ? V40.bankNow(st2.day, st2.day.n || 0, di0.limit || 0) : 0, limit: di0.limit || 0 }; } }
+          else { const di0 = dayInfo(k, st2, progress(k, st2)); st2.day = { d: t0, n: 1, bank: st2.day ? V40.bankNow(st2.day, st2.day.n || 0, di0.limit || 0) : 0, limit: di0.limit || 0 }; }
+          if (wasNew) (st2.day.nk = st2.day.nk || []).push(key); }
         put(k, st2);
         try { V40.betSettle && V40.betSettle('tl' + k, TA.pid, TB.pid, sm); } catch (e) {}
         done++;
@@ -605,7 +627,7 @@
       h += `<div class="v40-l4-match">${V40.teamCard ? V40.teamCard(nxt[0].t, '') : `<div class="v40-l4-team">${nxt[0].t.icon} ${esc(nxt[0].t.name)}</div>`}<span class="v40-l4-draw">×</span>${V40.teamCard ? V40.teamCard(nxt[1].t, '') : `<div class="v40-l4-team">${nxt[1].t.icon} ${esc(nxt[1].t.name)}</div>`}</div>
       `;
       const di = dayInfo(k, st, pr), L = di.left;
-      h += `<div class="v40-tp-day"><b>🗓️ Rodada ${di.round} de ${di.rounds}</b> <span class="v40-muted">· faltam ${di.inRound} jogo(s) nesta rodada</span><br>`
+      h += `<div class="v40-tp-day"><b>🗓️ Rodada ${di.round} de ${di.rounds}</b> <span class="v40-muted">· faltam ${di.inRound} jogo(s) nesta rodada</span><br>${(() => { try { const nt = newToday(k, get(k)); return nt.need ? `<span style="color:#3ecf8e;font-weight:700">🆕 Visto hoje: ${nt.list.map(o => esc(o.x.t.name)).join(', ')} — +${nt.need} jogo(s) liberado(s) fora do limite</span><br>` : ''; } catch (e) { return ''; } })()}`
         + (di.limited ? `<span class="v40-muted">Limite de hoje: <b>${di.limit + (di.bank || 0)}</b> jogos (${di.rpd} rodada${di.rpd > 1 ? 's' : ''}: ${di.rounds} rodadas ÷ ${di.days} dia${di.days > 1 ? 's' : ''} até ${whenTxt(k)}${di.bank ? ` · 🏦 +${di.bank} acumulados dos dias anteriores` : ''}) · jogados hoje ${di.used} · pode jogar mais <b>${L}</b></span>` : `<span class="v40-muted">Sem limite por dia — faltam ${left} jogos.</span>`) + `</div>`;
       if (L <= 0) h += `<div class="v40-daydone">🗓️ <b>O limite de hoje da ${T} acabou.</b><br><span class="v40-muted">Amanhã libera mais (e cada título novo que você terminar aumenta o limite).</span></div>`;
       else {
