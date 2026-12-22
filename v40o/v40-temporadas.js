@@ -325,6 +325,7 @@
           if (st2.day && st2.day.d === t0) st2.day.n = (st2.day.n || 0) + 1;
           else { const di0 = dayInfo(k, st2, progress(k, st2)); st2.day = { d: t0, n: 1, bank: st2.day ? V40.bankNow(st2.day, st2.day.n || 0, di0.limit || 0) : 0, limit: di0.limit || 0 }; } }
         put(k, st2);
+        try { V40.betSettle && V40.betSettle('tl' + k, TA.pid, TB.pid, sm); } catch (e) {}
         done++;
         if (n === 1 && btn && btn.dataset.watch) V40.futWatch(sm, TA, TB);
       }
@@ -344,6 +345,28 @@
   }
   // ---------- copas de cada temporada ----------
   V40._tempCupDef = (k, kind) => cupDef(k, kind);
+  // 🎰 Multiverso Bet (22/12/2026): próximos jogos das temporadas (Liga em andamento + copas em andamento)
+  V40.tempUpcoming = function (max) {
+    const out = [];
+    for (let k = 1; k <= NT; k++) {
+      const st = get(k); if (!st || !(st.teams || []).length || leagueDone(k)) continue;
+      try { const lk = k <= 2 ? false : (closeDate(k) && V40.today() >= closeDate(k)); if (lk) continue; } catch (e) {}
+      try { nextPair(k, st); } catch (e) {}
+      const s2 = get(k), by = {}; members(k, s2).forEach(x => { by[x.i] = x.t; });
+      const keys = ((s2.rr && s2.rr.keys) || []).filter(x => !s2.res[x]);
+      keys.slice(0, max || 12).forEach(key => { const [i, j] = key.split('_').map(Number); const A = by[Math.min(i, j)], B = by[Math.max(i, j)]; if (A && B) out.push({ comp: 'tl' + k, title: `🏅 Liga ${NAMES[k - 1]}`, a: A, b: B, ko: false }); });
+      break;
+    }
+    for (let k = 1; k <= NT; k++) ['inf', 'nex', 'rc', 'cb', 'sb', 'sbp'].forEach(kind => {
+      let def; try { def = cupDef(k, kind); } catch (e) { return; }
+      const ed = def && V40.get(def.key, null); if (!ed || ed.champion || !ed.res) return;
+      let S; try { S = F.solve(ed); } catch (e) { return; }
+      if (S.champion) return;
+      const by = F.liveBy();
+      S.games.filter(g => !g.done && g.a && g.b).slice(0, max || 12).forEach(g => { const A = by[g.a], B = by[g.b]; if (A && B) out.push({ comp: def.pre, title: def.title, a: A, b: B, ko: g.draw ? false : (g.pensOnly ? 'pens' : true), label: g.label || '' }); });
+    });
+    return out;
+  };
   V40._tempStand = k => standings(k);
   const tb = k => standings(k);
   function cupDef(k, kind) {

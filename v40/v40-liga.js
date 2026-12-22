@@ -743,6 +743,19 @@
     }
     return pickFrom(rr.keys);
   }
+  // 🎰 Multiverso Bet: próximos jogos do Ranking Geral (na ordem em que vão sair)
+  V40.ligaUpcoming = function (max) {
+    const teams = V40.ligaTeams(); if (teams.length < 2) return [];
+    try { nextMatch(teams); } catch (e) { return []; }
+    const st = l4(), by = {}; teams.forEach(t => { by[t.pid] = t; });
+    const open = ks => (ks || []).filter(k => !st.res[k]);
+    let keys = [];
+    const rr = st.rr && Array.isArray(st.rr.keys) ? st.rr.keys : null;
+    if (rr && rr.some(k => st.res[k]) && open(rr).length) keys = open(rr);
+    else if (st.eq && open(st.eq.keys).length) keys = open(st.eq.keys);
+    else keys = open(rr);
+    return keys.slice(0, max || 12).map(k => { const [a, b] = k.split('§'); return by[a] && by[b] ? { comp: 'l4', title: '📈 Ranking Geral', a: by[a], b: by[b], ko: false } : null; }).filter(Boolean);
+  };
   function l4Result(aPid, bPid, r, sim, quiet, guarded) {
     if (!quiet && !guarded && !V40.guard()) return;
     const st = l4();
@@ -1798,7 +1811,7 @@
     const heroRows = V40.heroLeague();
     const hist = recordHistory(V40.leagueTable(all), heroRows);
     const hist4 = recordL4History(table, prog.rodada);
-    const tabs = [['titulos', V40.ligaMainList ? '📈 Ranking Geral' : '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Copa do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico'], ['artilharia', '⚽ Artilharia'], ['copas', '🏟 Copas extras'], ['recap', '🎬 Retrospectiva']];
+    const tabs = [['titulos', V40.ligaMainList ? '📈 Ranking Geral' : '📋 Tabela'], ['jogos', '⚽ Jogos'], ['mata', '♾️ Copa do Infinito'], ['eps', '📺 Episódios'], ['mundial', '🌀 Super Mundial'], ['numeros', '📊 Números'], ['herois', '🦸 Heróis'], ['fases', '🗂 Por fase'], ['duelo', '🥊 Duelo'], ['historico', '📈 Histórico'], ['artilharia', '⚽ Artilharia'], ['copas', '🏟 Copas extras'], ['recap', '🎬 Retrospectiva'], ['bet', '🎰 Multiverso Bet']];
     // 18/12/2026: competições do fim da lista (Copa Nexus, Liga dos Piores, Recopa) vêm de v40-fimlista.js
     const extra = (V40.ligaExtraTabs || []);
     extra.forEach(x => tabs.push([x.key, x.label]));
@@ -1817,13 +1830,14 @@
     else if (V40.ligaTab === 'artilharia') body = V40.artHtml ? V40.artHtml() : '';
     else if (V40.ligaTab === 'copas') body = V40.copasHtml ? V40.copasHtml() : '';
     else if (V40.ligaTab === 'recap') body = recapHtml(teams, table, prog);
+    else if (V40.ligaTab === 'bet') body = V40.betHtml ? V40.betHtml() : '';
     else body = historyHtml(heroRows, hist);
     el.innerHTML = `
       <h2 class="v40-page-title">🥇 Liga do Infinito</h2>
       <p class="v40-muted" style="margin-top:-6px;">Rodada <b>${prog.rodada}</b> · ${prog.n} times · ${prog.played}/${prog.total} jogos · vitória 3, empate 1, derrota 0</p>
       ${(() => {
         // v40.8.36: abas compactadas em 5 grupos; o grupo aberto mostra as dele embaixo
-        const GROUPS = [['liga', '🏅 Liga', ['titulos', 'jogos']], ['copas', '🏆 Copas', ['mata'].filter(x => !(V40.ligaHideTabs || []).includes(x)).concat(extra.map(x => x.key), ['mundial', 'copas'])], ['eps', '📺 Episódios', ['eps']], ['nums', '📊 Números', ['artilharia', 'numeros', 'historico']], ['mais', '➕ Mais', ['herois', 'fases', 'duelo']], ['recap', '🎬 Retrospectiva', ['recap']]];
+        const GROUPS = [['liga', '🏅 Liga', ['titulos', 'jogos']], ...(V40.ligaMainList ? [['bet', '🎰 Bet', ['bet']]] : []), ['copas', '🏆 Copas', ['mata'].filter(x => !(V40.ligaHideTabs || []).includes(x)).concat(extra.map(x => x.key), ['mundial', 'copas'])], ['eps', '📺 Episódios', ['eps']], ['nums', '📊 Números', ['artilharia', 'numeros', 'historico']], ['mais', '➕ Mais', ['herois', 'fases', 'duelo']], ['recap', '🎬 Retrospectiva', ['recap']]];
         const lab = Object.fromEntries(tabs);
         const cur = GROUPS.find(g => g[2].includes(V40.ligaTab)) || GROUPS[0];
         V40.set('liga-last-' + cur[0], V40.ligaTab);   // cada grupo lembra a última aba aberta
@@ -1843,6 +1857,7 @@
     if (V40.ligaTab === 'recap') { try { wireRecap(el); } catch (e) {} }
     if (V40.ligaTab === 'artilharia' && V40.wireArt) V40.wireArt(el);
     if (V40.ligaTab === 'copas' && V40.wireCopas) { V40.wireCopas(el); V40.wireArt && V40.wireArt(el); }
+    if (V40.ligaTab === 'bet' && V40.wireBet) V40.wireBet(el);
     ensureTabReloadBtn('tabLiga');
   };
 

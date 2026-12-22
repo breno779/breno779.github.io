@@ -870,3 +870,28 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 .bk-cl { position: absolute; top: 3px; right: 6px; font-style: normal; font-size: 0.65rem; }
 .bk-cup { position: absolute; width: 116px; height: 132px; display: flex; align-items: center; justify-content: center; font-size: 3.4rem; }
 .bk-lab { position: absolute; width: 116px; text-align: center; font-size: 0.56rem; font-weight: 800; letter-spacing: 0.06em; color: var(--gold); text-transform: uppercase; }
+/* 🎰 Multiverso Bet (v40.11) */
+.bt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: linear-gradient(135deg, rgba(124,58,237,.25), rgba(0,229,255,.12)); }
+.bt-bal { font-size: 1.25rem; font-weight: 800; white-space: nowrap; }
+.bt-tabs button, .bt-chips button { font-size: .8rem; }
+.bt-match .bt-teams { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 4px 0 6px; }
+.bt-row3, .bt-sels { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.bt-o { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; border-radius: 10px; background: #23232b; border: 1px solid #34343f; color: inherit; min-height: 48px; }
+.bt-o span { font-size: .66rem; color: var(--muted); text-align: center; line-height: 1.15; }
+.bt-o b { font-size: .95rem; color: #ffd166; font-family: ui-monospace, monospace; }
+.bt-o.on { background: #3b2a6b; border-color: #a78bfa; }
+.bt-o.on span { color: #fff; }
+.bt-o.off { opacity: .4; }
+.bt-more { width: 100%; margin-top: 6px; font-size: .78rem; }
+.bt-grp { margin-top: 6px; border-top: 1px solid #2c2c36; padding-top: 4px; }
+.bt-grp summary { font-weight: 700; cursor: pointer; padding: 4px 0; }
+.bt-mk { margin: 6px 0 8px; }
+.bt-mkt { font-size: .74rem; font-weight: 700; margin-bottom: 4px; }
+.bt-slip { border: 1px solid #a78bfa; }
+.bt-leg { padding: 4px 0; border-bottom: 1px dashed #2c2c36; }
+.bt-x { padding: 0 8px; margin-left: 6px; }
+.bt-bet.won { border-left: 4px solid #3ecf8e; }
+.bt-bet.lost { border-left: 4px solid #e5484d; }
+.bt-bet.void { border-left: 4px solid #888; }
+.bt-bet.open { border-left: 4px solid #ffd166; }
+.bt-cancel { margin-top: 6px; font-size: .75rem; }
