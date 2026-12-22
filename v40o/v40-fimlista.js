@@ -397,7 +397,7 @@
       const A = teamOf(ed, cur.a), B = teamOf(ed, cur.b);
       const card = (t, side) => (V40.teamCard ? V40.teamCard(t, `data-fimpick="${cur.key}" data-side="${side}"`) : `<button class="v40-l4-team" data-fimpick="${cur.key}" data-side="${side}">${t.icon || ''} ${esc(t.name)}</button>`);
       h += `<p class="v40-muted" style="margin:4px 0;">${done} de ${S.games.filter(x => x.a !== null).length} jogos</p>
-        <h4 style="margin:6px 0;">⚔️ ${esc(cur.label)}</h4>${(() => { const f = clsOf(cur.a, cur.b); return f && V40.classicBanner ? V40.classicBanner(f) : ''; })()}
+        <h4 style="margin:6px 0;">⚔️ ${esc(cur.label)}</h4>${(() => { const f = clsOf(cur.a, cur.b); return (f && V40.classicBanner ? V40.classicBanner(f) : '') + (V40.betBanner ? V40.betBanner(def.pre, cur.a, cur.b) : ''); })()}
         <p class="v40-muted" style="margin-top:-4px;">${cur.draw ? 'Simule ou toque no vencedor (= pra empate).' : 'Mata-mata não tem empate: simule (prorrogação e pênaltis se precisar) ou toque no vencedor.'}</p>
         <div class="v40-l4-match">${card(A, 'a')}${cur.draw ? `<button class="v40-l4-draw" data-fimpick="${cur.key}" data-side="d">=</button>` : '<div class="v40-vs">VS</div>'}${card(B, 'b')}</div>
         <div class="v40-fut-btns"><button class="v40-primary" id="v40FimOne" data-watch="1">▶️ Simular jogo</button><button id="v40FimQ">⚡ Direto pro resultado</button><button id="v40FimPhase">⏩ Simular a fase</button><button id="v40FimAll">⏭ Simular tudo</button></div>`;

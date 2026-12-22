@@ -290,6 +290,17 @@
     return r;
   };
 
+  // ---------- faixa "você apostou nesse jogo" (igual a do clássico) ----------
+  V40.betBanner = function (comp, aPid, bPid) {
+    const s = V40.get(K, null); if (!s || !s.bets) return '';
+    const hits = [];
+    s.bets.forEach(bt => { if (bt.st !== 'open') return; bt.legs.forEach(l => { if (l.st === 'open' && l.comp === comp && ((l.a === aPid && l.b === bPid) || (l.a === bPid && l.b === aPid))) hits.push({ bt, l }); }); });
+    if (!hits.length) return '';
+    const n = new Set(hits.map(x => x.bt.id)).size, stake = [...new Map(hits.map(x => [x.bt.id, x.bt.stake])).values()].reduce((a, b) => a + b, 0);
+    const sels = hits.flatMap(x => x.l.sels.map(y => `${y.title.replace(/ \(90 min\)/, '')}: <b>${esc(y.label)}</b>`)).slice(0, 3);
+    return `<div class="v40-classic bt-banner"><span class="v40-classic-emo">🎰</span><div class="v40-classic-txt"><small>🪙 VOCÊ APOSTOU NESSE JOGO 🪙</small><b>${n > 1 ? n + ' apostas' : 'Aposta #' + hits[0].bt.id} · ${VB(stake)}</b><span class="bt-bn-sels">${sels.join(' · ')}</span></div><span class="v40-classic-emo r">🎰</span></div>`;
+  };
+
   // ---------- tela ----------
   let compSel = V40.get('bet-comp', 'all'), openMatch = null, tab = 'jogos';
   function upcoming() {
@@ -325,22 +336,25 @@
       curMatches = upcoming();
       const comps = [...new Map(curMatches.map(m => [m.comp, m.title])).entries()];
       if (!comps.some(([c]) => c === compSel)) compSel = 'all';
-      h += `<div class="dash-actions bt-chips"><button data-bcomp="all" class="${compSel === 'all' ? 'v40-primary' : ''}">Todos</button>${comps.map(([c, t]) => `<button data-bcomp="${esc(c)}" class="${compSel === c ? 'v40-primary' : ''}">${esc(t)}</button>`).join('')}</div>`;
+      h += `<div class="dash-actions bt-chips"><button data-bcomp="all" class="${compSel === 'all' ? 'v40-primary' : ''}">Todos</button>${comps.map(([c, t]) => `<button data-bcomp="${esc(c)}" class="${compSel === c ? 'v40-primary' : ''}">${esc(t)} <small>(${curMatches.filter(x => x.comp === c).length})</small></button>`).join('')}</div>`;
       const list = curMatches.filter(m => compSel === 'all' || m.comp === compSel);
       if (!list.length) h += `<div class="stat-card v40-muted">Nenhum jogo pra apostar agora.</div>`;
+      let lastComp = null;
       list.forEach(m => {
+        if (m.comp !== lastComp) { h += `${lastComp ? '</div>' : ''}<div class="bt-sec"><span>${esc(m.title)}</span><small>${list.filter(x => x.comp === m.comp).length} jogos</small></div><div class="bt-grid">`; lastComp = m.comp; }
         const id = mid(m), M = mc(m), main = M.G[0].list[0];
         const q = mk => { let r = null; M.G.forEach(g => g.list.forEach(x => { if (x.mk === mk) r = x; })); return r; };
         const quick = ['dc', 'btts'].map(q).filter(Boolean);
         if (openMatch === id) full(M);
         const isOpen = openMatch === id;
-        h += `<div class="stat-card bt-match"><button class="bt-skip" data-bskip="${esc(id)}" title="Recusar: mostra o próximo jogo">✕</button><small class="v40-muted">${esc(m.title)}${m.label ? ' · ' + esc(m.label) : ''}${m.ko ? ' · mata-mata' : ''}</small>
+        h += `<div class="stat-card bt-match"><button class="bt-skip" data-bskip="${esc(id)}" title="Recusar: mostra o próximo jogo">✕</button><small class="v40-muted">${m.label ? esc(m.label) : ''}${m.ko ? (m.label ? ' · ' : '') + 'mata-mata' : ''}</small>
           <div class="bt-teams"><span>${m.a.icon || ''} <b>${esc(m.a.name)}</b></span><span class="v40-muted">×</span><span><b>${esc(m.b.name)}</b> ${m.b.icon || ''}</span></div>
           <div class="bt-row3">${main.sels.map(sx => selBtn(m, main, sx)).join('')}</div>
           ${quick.map(x => `<div class="bt-qt">${esc(x.title)}</div><div class="bt-row3">${x.sels.map(sx => selBtn(m, x, sx)).join('')}</div>`).join('')}
           <button class="bt-more" data-bopen="${esc(id)}">${isOpen ? '▲ Fechar mercados' : `▼ Todos os mercados (${M.G.reduce((n, g) => n + g.list.length, 0)})`}</button>
           ${isOpen ? M.G.map(g => `<details class="bt-grp" ${g.g === '⭐ Principais' ? 'open' : ''}><summary>${esc(g.g)}</summary>${g.list.map(x => `<div class="bt-mk"><div class="bt-mkt">${esc(x.title)}</div><div class="bt-sels">${x.sels.map(sx => selBtn(m, x, sx)).join('')}</div></div>`).join('')}</details>`).join('') : ''}</div>`;
       });
+      if (lastComp) h += '</div>';
       h += `<p class="v40-muted" style="font-size:.72rem">Resultado, gols, tempos, escanteios e cartões valem os 90 minutos (sem prorrogação/pênaltis), menos "Quem se classifica". Jogador que não entrar em campo: seleção anulada. Várias seleções do mesmo jogo viram Bet Builder (odd calculada junta); jogos diferentes viram múltipla.</p>`;
     } else if (tab === 'minhas') {
       const open = s.bets.filter(b => b.st === 'open'), done = s.bets.filter(b => b.st !== 'open').slice(0, 40);
@@ -357,7 +371,7 @@
       h += `<div class="stat-card"><div class="v40-row"><span style="flex:1">Saldo</span><b>${VB(s.bal)}</b></div><div class="v40-row"><span style="flex:1">Total apostado</span><b>${VB(H.staked || 0)}</b></div><div class="v40-row"><span style="flex:1">Total ganho</span><b>${VB(H.won || 0)}</b></div><div class="v40-row"><span style="flex:1">Lucro / prejuízo</span><b style="color:${lucro >= 0 ? '#3ecf8e' : '#e5484d'}">${lucro >= 0 ? '+' : ''}${fmtN(lucro)} VB</b></div><div class="v40-row"><span style="flex:1">Apostas</span><b>${won} ✅ · ${lost} ❌ · ${done.length - won - lost} ↩️</b></div><div class="v40-row"><span style="flex:1">Maior odd que bateu</span><b>${H.bestOdd ? fmtO(H.bestOdd) : '—'}</b></div><div class="v40-row"><span style="flex:1">Sequência de greens (atual / recorde)</span><b>${H.streak || 0} / ${H.bestStreak || 0}</b></div></div>
         <div class="stat-card"><h4 style="margin:0 0 4px">🪙 Como ganhar Vibranium</h4><div>• Começa com ${VB(START)}</div><div>• +50 VB por título assistido</div><div>• +25 VB de mesada por dia (ao abrir a Bet)</div><div>• 🆘 Resgate do Nick Fury: +250 VB, 1x por dia, quando o saldo está abaixo de 10 VB</div></div>`;
     }
-    return h;
+    return `<div class="bt-wrap">${h}</div>`;
   };
   V40.wireBet = function (el) {
     const rer = () => V40.renderLiga();
