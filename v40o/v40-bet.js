@@ -215,10 +215,11 @@
   function oddsOf(Rs, legs) {
     let w = 0, n = 0;
     Rs.forEach(R => { let all = 1, v = false; for (const [mk, sel] of legs) { const j = judge(mk, sel, R); if (j === 'v') { v = true; break; } if (!j) { all = 0; break; } } if (v) return; n++; w += all; });
-    if (!n || !w) return null;
-    const p = w / n;
-    if (p < 1 / 80) return null;
-    let o = Math.max(1.01, Math.min(60, Math.round((MARGIN / p) * 100) / 100));
+    if (!n) return null;
+    if (!w && legs.length > 1) return null;   // combinação que nunca aconteceu nas simulações = incompatível
+    // zebra (22/12/2026): mesmo quando quase nunca acontece, mostra uma odd alta (até 100) em vez de "—"
+    const p = Math.max(w, 0.5) / n;
+    let o = Math.max(1.01, Math.min(100, Math.round((MARGIN / p) * 100) / 100));
     while (/(^|[^0-9])13(?![0-9])|\.13$|^13/.test(o.toFixed(2)) || /(^|\D)13(\D|$)/.test(fmtO(o))) o = Math.round((o + 0.01) * 100) / 100;   // nada de 13 na odd
     return o;
   }
