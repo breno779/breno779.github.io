@@ -218,7 +218,9 @@
     if (!n || !w) return null;
     const p = w / n;
     if (p < 1 / 80) return null;
-    return Math.max(1.01, Math.min(60, Math.round((MARGIN / p) * 100) / 100));
+    let o = Math.max(1.01, Math.min(60, Math.round((MARGIN / p) * 100) / 100));
+    while (/(^|[^0-9])13(?![0-9])|\.13$|^13/.test(o.toFixed(2)) || /(^|\D)13(\D|$)/.test(fmtO(o))) o = Math.round((o + 0.01) * 100) / 100;   // nada de 13 na odd
+    return o;
   }
 
   // ---------- cupom ----------
@@ -290,15 +292,19 @@
   let compSel = V40.get('bet-comp', 'all'), openMatch = null, tab = 'jogos';
   function upcoming() {
     let L = [];
-    try { L = L.concat(V40.ligaUpcoming ? V40.ligaUpcoming(10) : []); } catch (e) {}
-    try { L = L.concat(V40.tempUpcoming ? V40.tempUpcoming(10) : []); } catch (e) {}
-    return L;
+    try { L = L.concat(V40.ligaUpcoming ? V40.ligaUpcoming(40) : []); } catch (e) {}
+    try { L = L.concat(V40.tempUpcoming ? V40.tempUpcoming(40) : []); } catch (e) {}
+    // ✕ recusar (22/12/2026): some do dia e entra o próximo jogo daquele campeonato
+    const hid = hidden(), per = {};
+    return L.filter(m => !hid.includes(mid(m))).filter(m => { per[m.comp] = (per[m.comp] || 0) + 1; return per[m.comp] <= 10; });
   }
   function selBtn(m, x, s) {
     const on = slip.some(y => y.mid === mid(m) && y.mk === x.mk && y.sel === s.sel);
     return s.odds ? `<button class="bt-o${on ? ' on' : ''}" data-bmk="${esc(x.mk)}" data-bsel="${esc(s.sel)}" data-bmid="${esc(mid(m))}"><span>${esc(s.label)}</span><b>${fmtO(s.odds)}</b></button>` : `<button class="bt-o off" disabled><span>${esc(s.label)}</span><b>—</b></button>`;
   }
   let curMatches = [];
+  function hidden() { const h = V40.get('bet-hide', null); return h && h.d === V40.today() ? h.ids : []; }
+  function hide(id) { const ids = hidden().concat([id]); V40.set('bet-hide', { d: V40.today(), ids: ids.slice(-300) }); }
   V40.betHtml = function () {
     const msgs = topUps(); if (msgs.length) setTimeout(() => V40.toast('🪙 ' + msgs.join(' · ')), 300);
     const s = S();
@@ -324,7 +330,7 @@
         const id = mid(m), M = mc(m), main = M.G[0].list[0];
         if (openMatch === id) full(M);
         const isOpen = openMatch === id;
-        h += `<div class="stat-card bt-match"><small class="v40-muted">${esc(m.title)}${m.label ? ' · ' + esc(m.label) : ''}${m.ko ? ' · mata-mata' : ''}</small>
+        h += `<div class="stat-card bt-match"><button class="bt-skip" data-bskip="${esc(id)}" title="Recusar: mostra o próximo jogo">✕</button><small class="v40-muted">${esc(m.title)}${m.label ? ' · ' + esc(m.label) : ''}${m.ko ? ' · mata-mata' : ''}</small>
           <div class="bt-teams"><span>${m.a.icon || ''} <b>${esc(m.a.name)}</b></span><span class="v40-muted">×</span><span><b>${esc(m.b.name)}</b> ${m.b.icon || ''}</span></div>
           <div class="bt-row3">${main.sels.map(sx => selBtn(m, main, sx)).join('')}</div>
           <button class="bt-more" data-bopen="${esc(id)}">${isOpen ? '▲ Fechar mercados' : `▼ Todos os mercados (${M.G.reduce((n, g) => n + g.list.length, 0)})`}</button>
@@ -352,6 +358,7 @@
     const rer = () => V40.renderLiga();
     el.querySelectorAll('[data-btab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.btab; rer(); }));
     el.querySelectorAll('[data-bcomp]').forEach(b => b.addEventListener('click', () => { compSel = b.dataset.bcomp; V40.set('bet-comp', compSel); rer(); }));
+    el.querySelectorAll('[data-bskip]').forEach(b => b.addEventListener('click', () => { hide(b.dataset.bskip); slip = slip.filter(y => y.mid !== b.dataset.bskip); if (openMatch === b.dataset.bskip) openMatch = null; rer(); }));
     el.querySelectorAll('[data-bopen]').forEach(b => b.addEventListener('click', () => { openMatch = openMatch === b.dataset.bopen ? null : b.dataset.bopen; rer(); }));
     el.querySelectorAll('[data-bmk]').forEach(b => b.addEventListener('click', () => {
       const m = curMatches.find(x => mid(x) === b.dataset.bmid); if (!m) return;

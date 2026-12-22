@@ -895,3 +895,5 @@ body.v40-compact .item:not(.v40-open) .v40-sbar-track { height: 6px; }
 .bt-bet.void { border-left: 4px solid #888; }
 .bt-bet.open { border-left: 4px solid #ffd166; }
 .bt-cancel { margin-top: 6px; font-size: .75rem; }
+.bt-match { position: relative; }
+.bt-skip { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: .95rem; line-height: 1; opacity: .8; }
