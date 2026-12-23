@@ -387,6 +387,37 @@
   }
   // ---------- copas de cada temporada ----------
   V40._tempCupDef = (k, kind) => cupDef(k, kind);
+  // 📊 ficha do time no campeonato de uma temporada (23/12/2026): Liga da temporada ou copa
+  V40.tempTeamView = function (k, part, pid) {
+    const T = NAMES[k - 1];
+    if (part === 'liga') {
+      const st = get(k); if (!st) return null;
+      const tab = standings(k, st), row = tab.find(r => r.pid === pid); if (!row) return null;
+      const byI = {}; (st.teams || []).forEach((p, i) => { byI[i] = p; });
+      const by = F.liveBy(), games = [];
+      (st.log || []).filter((x, i, a) => a.indexOf(x) === i && st.res[x]).forEach(key => {
+        const [i, j] = key.split('_').map(Number), a = byI[i], b = byI[j]; if (a !== pid && b !== pid) return;
+        const me = a === pid ? 'a' : 'b', g = V40.futGoals(st.sc[key], st.res[key]);
+        games.push({ O: by[me === 'a' ? b : a] || null, gf: me === 'a' ? g[0] : g[1], ga: me === 'a' ? g[1] : g[0], r: st.res[key] === 'd' ? 'E' : st.res[key] === me ? 'V' : 'D' });
+      });
+      return { title: `🏅 Liga ${T}`, row: Object.assign({ pos: tab.indexOf(row) + 1, of: tab.length }, row), games, compKey: null };
+    }
+    const kind = part === 'sbp' ? 'sbp' : part;
+    let ed = null; try { const def = cupDef(k, kind); ed = def && V40.get(def.key, null); } catch (e) {}
+    if (!ed || !ed.res) return null;
+    let S; try { S = F.solve(ed); } catch (e) { return null; }
+    const by = F.liveBy(), games = [];
+    let J = 0, V = 0, E = 0, D = 0, GP = 0, GC = 0, P = 0;
+    S.games.filter(m => m.done && m.a && m.b && (m.a === pid || m.b === pid)).forEach(m => {
+      const me = m.a === pid ? 'a' : 'b', g = V40.futGoals((ed.score || {})[m.key], ed.res[m.key]), gf = me === 'a' ? g[0] : g[1], ga = me === 'a' ? g[1] : g[0];
+      const r = ed.res[m.key] === 'd' ? 'E' : ed.res[m.key] === me ? 'V' : 'D';
+      J++; GP += gf; GC += ga; if (r === 'V') { V++; P += 3; } else if (r === 'E') { E++; P++; } else D++;
+      games.push({ O: by[me === 'a' ? m.b : m.a] || null, gf, ga, r, label: m.label || '' });
+    });
+    const lab = { inf: '♾️ Copa do Infinito', nex: '🌐 Copa Nexus', sb: '⛓️ Liga da Balsa', sbp: '⛓️ Repescagem da Balsa', rc: '🔁 Recopa', cb: '⚡ Copa Quântica' }[kind] || kind;
+    const champ = ed.champion === pid ? '🏆 Campeão' : ed.vice === pid ? '🥈 Vice' : null;
+    return { title: `${lab} ${T}`, row: J ? { J, V, E, D, GP, GC, SG: GP - GC, P, champ } : null, games, compKey: `temp${k}${kind}` };
+  };
   // 🎰 Multiverso Bet (22/12/2026): próximos jogos das temporadas (Liga em andamento + copas em andamento)
   V40.tempUpcoming = function (max) {
     const out = [];

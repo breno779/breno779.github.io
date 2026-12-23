@@ -2582,9 +2582,20 @@
     const el = e.target.closest && e.target.closest('[data-team]');
     if (!el) return;
     e.preventDefault(); e.stopPropagation();
-    V40.openTeam(el.dataset.team);
+    // 23/12/2026: a ficha mostra o campeonato de onde você tocou (Ranking Geral, ou a Liga/copa daquela temporada)
+    let ctx = { type: 'all' };
+    const inModal = el.closest('#modalBox, .modal-overlay, .v40-modal');
+    if (inModal && V40._teamCtx) ctx = V40._teamCtx;
+    else if (el.closest('#tabLiga')) {
+      if (V40.ligaTab === 'temporadas' && V40.tempSel && ['liga', 'inf', 'nex', 'sb', 'sbp', 'rc', 'cb'].includes(V40.tempSel.part)) ctx = { type: 'season', k: V40.tempSel.k, part: V40.tempSel.part };
+      else if (['titulos', 'jogos'].includes(V40.ligaTab)) ctx = { type: 'rank' };
+    }
+    V40._teamCtx = ctx;
+    V40.openTeam(el.dataset.team, ctx);
   }, true);
-  V40.openTeam = function (pid) {
+  V40.openTeam = function (pid, ctx) {
+    ctx = ctx || { type: 'all' };
+    if (ctx.type === 'season' && V40.tempTeamView) { try { if (openSeasonTeam(pid, ctx)) return; } catch (e) { console.error(e); } }
     let teams = [];
     try { teams = V40.ligaTeams(); } catch (e) { return; }
     let all = []; try { all = V40.ligaTeams(true); } catch (e) {}
@@ -2616,7 +2627,7 @@
     const comps = [];
     (V40.artSources || []).forEach(fn => { try { (fn() || []).forEach(c => comps.push(c)); } catch (e) {} });
     comps.sort((a, b) => (a.order || 9) - (b.order || 9));
-    const perComp = comps.filter(c => c.started).map(c => {
+    const perComp = comps.filter(c => c.started && (ctx.type !== 'rank' || c.key === 'liga')).map(c => {
       const gs = (c.games || []).filter(g => g && g.A && g.B && g.r && (g.A.pid === pid || g.B.pid === pid));
       if (!gs.length) return null;
       let V = 0, E = 0, D = 0, GP = 0, GC = 0;
@@ -2645,7 +2656,7 @@
         ${T.poster ? `<img src="${T.poster}" alt="" style="width:62px;border-radius:8px;" onerror="this.remove()">` : `<span style="font-size:2rem">${T.icon}</span>`}
         <div><h3 style="margin:0;">${V40.esc(T.name)}</h3><small class="v40-muted">${kind}</small>${tit.length ? `<div style="margin-top:4px;">${tit.map(x => `<span class="v40-tag">${x}</span>`).join(' ')}</div>` : ''}</div></div>
       ${!inLiga ? `<p class="v40-muted">⏳ Ainda não entrou na Liga — entra quando você concluir ${T.kind === 'serie' ? 'a temporada' : 'o filme'}.</p>` : ''}
-      ${row ? `<h4 style="margin:6px 0 4px;">🏅 Liga do Infinito</h4>
+      ${row ? `<h4 style="margin:6px 0 4px;">📈 Ranking Geral</h4>
       <div style="display:flex;gap:6px;margin-bottom:6px;">${box(row.J ? row.pos + 'º' : '—', 'de ' + nT)}${box(row.P, 'pontos')}${box(row.J, 'jogos')}${box(apr + '%', 'aproveit.')}</div>
       <div style="display:flex;gap:6px;margin-bottom:6px;">${box(row.V, 'vitórias')}${box(row.E, 'empates')}${box(row.D, 'derrotas')}${box(`${row.GP}:${row.GC}`, 'gols (SG ' + (row.SG > 0 ? '+' : '') + row.SG + ')')}</div>
       ${games.length ? `<div class="v40-row"><span style="flex:1">📈 Últimos 5</span><span class="v40-form">${form}</span></div>` : ''}
@@ -2660,6 +2671,43 @@
     try { V40.wireArt(mb); } catch (e) {}
   };
 
+  function openSeasonTeam(pid, ctx) {
+    const v = V40.tempTeamView(ctx.k, ctx.part, pid); if (!v) return false;
+    let T = null; try { T = V40.ligaTeams(true).find(t => t.pid === pid) || (V40.ligaDQ ? V40.ligaDQ()[pid] : null); } catch (e) {}
+    if (!T) return false;
+    const games = v.games, row = v.row;
+    const box = (x, l) => `<div class="stat-card" style="flex:1;text-align:center;margin:0;padding:8px 4px;"><div class="v40-big" style="font-size:1.35rem;">${x}</div><small class="v40-muted">${l}</small></div>`;
+    const res = g => `${g.gf}×${g.ga}`;
+    const form = games.slice(-5).map(g => `<i class="${g.r}">${g.r}</i>`).join('');
+    let big = null, worst = null;
+    games.forEach(g => { const d = g.gf - g.ga; if (d > 0 && (!big || d > big.gf - big.ga || (d === big.gf - big.ga && g.gf > big.gf))) big = g; if (d < 0 && (!worst || d < worst.gf - worst.ga)) worst = g; });
+    let streak = '';
+    if (games.length) { const last = games[games.length - 1].r; let n = 0; for (let i = games.length - 1; i >= 0 && games[i].r === last; i--) n++; if (n >= 2) streak = `${n} ${last === 'V' ? 'vitórias' : last === 'E' ? 'empates' : 'derrotas'} seguidas`; }
+    let scorers = [];
+    if (v.compKey) {
+      try {
+        let comp = null; (V40.artSources || []).forEach(fn => { try { (fn() || []).forEach(c => { if (c.key === v.compKey) comp = c; }); } catch (e) {} });
+        if (comp) scorers = V40.futPlayerStats(comp.games).filter(p => p.t && p.t.pid === pid && (p.g || p.a)).sort((a, b) => (b.g - a.g) || (b.a - a.a)).slice(0, 6);
+      } catch (e) {}
+    }
+    const apr = row && row.J ? Math.round(row.P / (row.J * 3) * 100) : 0;
+    const gameRow = g => `<div class="v40-row"><span class="v40-form" style="flex:0 0 auto;"><i class="${g.r}">${g.r}</i></span><span style="flex:1">× ${g.O ? `${g.O.icon || ''} ${V40.teamLink(g.O)}` : '(saiu)'}<br><small class="v40-muted"><b>${res(g)}</b>${g.label ? ' · ' + V40.esc(g.label) : ''}</small></span></div>`;
+    const html = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
+        ${T.poster ? `<img src="${T.poster}" alt="" style="width:62px;border-radius:8px;" onerror="this.remove()">` : `<span style="font-size:2rem">${T.icon || '🎬'}</span>`}
+        <div><h3 style="margin:0;">${V40.esc(T.name)}</h3><small class="v40-muted">${v.title}</small>${row && row.champ ? `<div style="margin-top:4px;"><span class="v40-tag">${row.champ}</span></div>` : ''}</div></div>
+      ${row ? `<h4 style="margin:6px 0 4px;">${v.title}</h4>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">${row.pos ? box(row.J ? row.pos + 'º' : '—', 'de ' + row.of) : ''}${box(row.P, 'pontos')}${box(row.J, 'jogos')}${box(apr + '%', 'aproveit.')}</div>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">${box(row.V, 'vitórias')}${box(row.E, 'empates')}${box(row.D, 'derrotas')}${box(`${row.GP}:${row.GC}`, 'gols (SG ' + ((row.GP - row.GC) > 0 ? '+' : '') + (row.GP - row.GC) + ')')}</div>
+      ${games.length ? `<div class="v40-row"><span style="flex:1">📈 Últimos 5</span><span class="v40-form">${form}</span></div>` : ''}
+      ${streak ? `<div class="v40-row"><span style="flex:1">🔥 Sequência</span><b>${streak}</b></div>` : ''}
+      ${big ? `<div class="v40-row"><span style="flex:1">💥 Maior vitória</span><b>${res(big)} × ${V40.esc(big.O ? big.O.name : '?')}</b></div>` : ''}
+      ${worst ? `<div class="v40-row"><span style="flex:1">💔 Pior derrota</span><b>${res(worst)} × ${V40.esc(worst.O ? worst.O.name : '?')}</b></div>` : ''}` : `<p class="v40-muted">Ainda não jogou nesse campeonato.</p>`}
+      ${scorers.length ? `<h4 style="margin:10px 0 4px;">⚽ Artilheiros do time</h4>${scorers.map((p, i) => `<div class="v40-row"><span style="flex:1">${i + 1}. ${V40.esc(p.n)}</span><small>${p.g} gol(s) · ${p.a} assist.</small></div>`).join('')}` : ''}
+      ${games.length ? `<details class="v40-help" ${games.length <= 8 ? 'open' : ''}><summary>⚽ Jogos (${games.length})</summary>${games.slice().reverse().map(gameRow).join('')}</details>` : ''}`;
+    const mb = V40.modal(html);
+    try { V40.wireArt(mb); } catch (e) {}
+    return true;
+  }
   // 11/12/2026: jogos da Liga escolhidos na mão antes desta versão ficaram sem placar —
   // gera, uma vez, um jogo com o mesmo resultado (placar + gols) pra cada um deles
   setTimeout(async () => {
