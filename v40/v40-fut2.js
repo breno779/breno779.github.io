@@ -73,6 +73,8 @@
     if (!serie && /Quarteto Fantástico/.test(nm) && !/2015/.test(nm + ' ' + txt)) return 0.05;
     // 24/12/2026 (pedido): Guardiões da Galáxia +5% · X-Men +2% (filmes e séries com "X-Men" no nome)
     if (/Guardiões da Galáxia/.test(nm)) return 0.05;
+    // 24/12/2026 (pedido): filmes solo de Deadpool e Wolverine (inclui X-Men Origens: Wolverine e Logan) +3%
+    if (!serie && /Deadpool|Wolverine|Logan/.test(nm)) return 0.03;
     if (/X-Men/.test(nm)) return 0.02;
     return 0;
   };
