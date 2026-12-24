@@ -64,7 +64,7 @@
       case 'qual': return R.w === sel ? 1 : 0;
       case 'ou': return ou(T, L);
       case 'ex': return sel === '6' ? (T >= 6 ? 1 : 0) : (T === +sel ? 1 : 0);
-      case 'fx': { const [x, y] = sel.split('-').map(Number); return T >= x && (isNaN(y) || T <= y) ? 1 : 0; }
+      case 'fx': { const [xs, ys] = sel.split('-'), x = +xs, y = ys === '' || ys == null ? Infinity : +ys; return T >= x && T <= y ? 1 : 0; }
       case 'btts': return ((R.ga > 0 && R.gb > 0) === (sel === 's')) ? 1 : 0;
       case 'bttsr': { const [r, b] = sel.split('_'); return res3(R.ga, R.gb) === r && ((R.ga > 0 && R.gb > 0) === (b === 's')) ? 1 : 0; }
       case 'btou': { const [b, o] = sel.split('_'); return ((R.ga > 0 && R.gb > 0) === (b === 's')) && (o === 'o' ? T > 2.5 : T < 2.5) ? 1 : 0; }
