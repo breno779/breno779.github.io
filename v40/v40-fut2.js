@@ -70,6 +70,9 @@
     if (!serie && /Hulk|Thor|Homem de Ferro|Capitão América|Viúva Negra/.test(nm)) return 0.10;
     if (serie && /Gavião Arqueiro/.test(nm)) return 0.10;
     if (!serie && /Quarteto Fantástico/.test(nm) && !/2015/.test(nm + ' ' + txt)) return 0.05;
+    // 24/12/2026 (pedido): Guardiões da Galáxia +5% · X-Men +2% (filmes e séries com "X-Men" no nome)
+    if (/Guardiões da Galáxia/.test(nm)) return 0.05;
+    if (/X-Men/.test(nm)) return 0.02;
     return 0;
   };
 
