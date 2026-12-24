@@ -12,7 +12,7 @@
   V40.BUILD = BUILD;
   const MODE = window.V40_MODE || 'beta';
   V40.MODE = MODE;
-  V40.VERSION_LABEL = MODE === 'beta' ? 'v40.11.24 beta' : 'v40.11.24';
+  V40.VERSION_LABEL = MODE === 'beta' ? 'v40.11.25 beta' : 'v40.11.25';
 
   // =================== APARÊNCIA ===================
   let mql = null;
@@ -346,6 +346,8 @@
         <button id="v40QExt"><span>🖼</span>Capas e dados${V40.settings.tmdbKey ? '' : ' <b class="v40-badge">sem chave</b>'}</button>
         <button id="v40QSync"><span>☁️</span>Sincronização</button>
         <button id="v40QSpace"><span>📦</span>Espaço usado</button>
+        <button id="v40QBackup"><span>🛟</span>Backup completo</button>
+        <button id="v40QDiag"><span>🩺</span>Diagnóstico</button>
         <button id="v40QLook"><span>🎨</span>Aparência</button>
         <button id="v40QUni"><span>📚</span>Universo</button>
         <button id="v40QShort"><span>📲</span>Atalhos</button>
@@ -418,6 +420,8 @@
     on('v40QExt', V40.openExtSettings);
     on('v40QSync', V40.openSync);
     on('v40QSpace', V40.openSpace);
+    on('v40QBackup', () => V40.openBackup && V40.openBackup());
+    on('v40QDiag', () => V40.openDiag && V40.openDiag());
     on('v40QLook', V40.openAppearance);
     on('v40QUni', () => V40.openUniverse());
     on('v40QShort', V40.openShortcuts);

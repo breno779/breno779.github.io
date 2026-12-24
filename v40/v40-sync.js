@@ -917,6 +917,7 @@
         const ta = (loc.at || {})[x] || 0, tb = (rem.at || {})[x] || 0;
         const remWins = tb > ta || (tb === ta && JSON.stringify([rem.res[x], b]) > JSON.stringify([loc.res[x], a]));
         if (!remWins) { gsAhead = true; return; }
+        try { const c = V40.get('sync-conflicts', []) || []; c.unshift({ at: new Date().toISOString(), k: x, comp: k, mine: `${loc.res[x]} ${JSON.stringify(a || '')}`, cloud: `${rem.res[x]} ${JSON.stringify(b || '')}` }); V40.set('sync-conflicts', c.slice(0, 30)); } catch (e) {}
         loc.res[x] = rem.res[x]; putSc(x, b); if (tb) (loc.at = loc.at || {})[x] = tb;
         try { if (k === 'liga4' && V40.futForget) V40.futForget('l4|' + x); } catch (e) {}
         add++; return;
