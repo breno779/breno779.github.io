@@ -387,6 +387,41 @@
   }
   // ---------- copas de cada temporada ----------
   V40._tempCupDef = (k, kind) => cupDef(k, kind);
+  // 24/12/2026 (pedido): Motoqueiro Fantasma 0 × 8 Ultimate Homem-Aranha T4 (Liga T3) volta a ser "a jogar",
+  // com o MESMO resultado guardado (sai igual quando simular de novo), e a aposta #23 é cancelada (devolve 10 VB)
+  setTimeout(() => {
+    try {
+      if (V40.get('redo-mf-uha4-1224', false) || window.V40_LIST) return;
+      const k = 3, st = get(k); if (!st || !st.res) return;
+      const by = F.liveBy(), idx = {}; (st.teams || []).forEach((p, i) => { idx[p] = i; });
+      const A = Object.values(by).find(t => t && t.name === 'Motoqueiro Fantasma'), B = Object.values(by).find(t => t && t.name === 'Ultimate Homem-Aranha T4');
+      if (!A || !B || !(A.pid in idx) || !(B.pid in idx)) return;
+      V40.set('redo-mf-uha4-1224', true);
+      const i = idx[A.pid], j = idx[B.pid], key = pk(i, j);
+      if (st.res[key]) {
+        const a = st.teams[Math.min(i, j)], b = st.teams[Math.max(i, j)];
+        let r = st.res[key], c = (st.sc || {})[key];
+        const pkk = a < b ? a + '§' + b : b + '§' + a;
+        if (a > b) { r = r === 'd' ? 'd' : (r === 'a' ? 'b' : 'a'); if (c) c = [c[1], c[0]]; }
+        const G = V40.get('temp-pre', {}) || {}; G[pkk] = [r, c ? c[0] : null, c ? c[1] : null]; V40.set('temp-pre', G);
+        delete st.res[key]; if (st.sc) delete st.sc[key]; st.log = (st.log || []).filter(x => x !== key);
+        if (st.day && st.day.d === V40.today() && st.day.n) st.day.n--;
+        put(k, st);
+      }
+      const bs = V40.get('bet', null);
+      if (bs && bs.bets) {
+        const bt = bs.bets.find(x => x.id === 23 && x.legs.some(l => l.comp === 'tl3' && [l.a, l.b].includes(A.pid) && [l.a, l.b].includes(B.pid)));
+        if (bt && bt.st !== 'void') {
+          if (bt.st === 'won' && bt.ret) bs.bal -= bt.ret;
+          bt.st = 'void'; bt.ret = bt.stake; bt.legs.forEach(l => { l.st = 'void'; delete l.score; }); bs.bal = Math.round((bs.bal + bt.stake) * 100) / 100;
+          if (bs.hist) { bs.hist.staked = Math.max(0, (bs.hist.staked || 0) - bt.stake); }
+          V40.set('bet', bs);
+        }
+      }
+      V40.toast && V40.toast('↩️ Motoqueiro Fantasma × Ultimate Homem-Aranha T4 voltou pra Bet (mesmo resultado guardado) · aposta #23 cancelada, 10 VB devolvidos');
+      V40.renderLiga && V40.renderLiga();
+    } catch (e) { console.error(e); }
+  }, 3000);
   // 📊 ficha do time no campeonato de uma temporada (23/12/2026): Liga da temporada ou copa
   V40.tempTeamView = function (k, part, pid) {
     const T = NAMES[k - 1];
