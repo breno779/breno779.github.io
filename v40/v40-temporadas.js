@@ -244,8 +244,9 @@
     const ids = M.map(x => x.i), J = {}; ids.forEach(i => { J[i] = 0; });
     const dq = V40.ligaDQ ? V40.ligaDQ() : {}, ghost = n => !!dq[(st.teams || [])[n]];
     Object.keys(st.res || {}).forEach(key => { const [i, j] = key.split('_').map(Number); if ((i in J || ghost(i)) && (j in J || ghost(j))) { if (i in J) J[i]++; if (j in J) J[j]++; } });
-    const r = V40.eqPairs ? V40.eqPairs(ids, J, (a, b) => !!st.res[pk(a, b)], pk) : null;
-    if (r) { st.eq = { T: r.T, keys: r.keys, n: M.length }; put(k, st); return st.eq; }
+    const pl = (a, b) => !!st.res[pk(a, b)];
+    const r = V40.eqPairs ? (V40.eqPairs(ids, J, pl, pk) || (V40.eqCatchUp && V40.eqCatchUp(ids, J, pl, pk))) : null;
+    if (r) { st.eq = { T: r.T, keys: r.keys, n: M.length, catchUp: !!r.catchUp }; put(k, st); return st.eq; }
     if (had) { delete st.eq; put(k, st); }
     return null;
   }
@@ -336,13 +337,13 @@
     // 🏦 o que sobrou dos dias anteriores acumula (21/12/2026)
     const bank = st.day && V40.bankNow ? V40.bankNow(st.day, st.day.n || 0, limit) : 0;
     // ⚖️ fim do dia com todo mundo igual (22/12/2026): termina a rodada começada / joga o plano de igualar fora do limite
-    let even = 0, evenTo = 0, inR = 0;
+    let even = 0, evenTo = 0, inR = 0, catchUp = false;
     try {
       const rr = st.rr; inR = rr && Array.isArray(rr.keys) && rr.keys.some(x => st.res[x]) ? rr.keys.filter(x => !st.res[x]).length : 0;
-      if (inR) even = inR; else { const eq = seasonEq(k, st); if (eq) { even = eq.keys.filter(x => !st.res[x]).length; evenTo = eq.T; } }
+      if (inR) even = inR; else { const eq = seasonEq(k, st); if (eq) { even = eq.keys.filter(x => !st.res[x]).length; evenTo = eq.T; catchUp = !!eq.catchUp; } }
     } catch (e) {}
     const left0 = Math.max(0, Math.min(limit + bank - used, remaining));
-    return { limited: true, per, rounds, round, inRound, days, rpd, limit, bank, used, even, evenTo, inR, left: Math.max(left0, Math.min(even, remaining)), remaining };
+    return { limited: true, per, rounds, round, inRound, days, rpd, limit, bank, used, even, evenTo, inR, catchUp, left: Math.max(left0, Math.min(even, remaining)), remaining };
   }
   async function playLeague(k, n, btn) {
     if (V40.guard && !V40.guard()) return;
@@ -714,7 +715,7 @@
       h += `<div class="v40-l4-match">${V40.teamCard ? V40.teamCard(nxt[0].t, '') : `<div class="v40-l4-team">${nxt[0].t.icon} ${esc(nxt[0].t.name)}</div>`}<span class="v40-l4-draw">×</span>${V40.teamCard ? V40.teamCard(nxt[1].t, '') : `<div class="v40-l4-team">${nxt[1].t.icon} ${esc(nxt[1].t.name)}</div>`}</div>
       `;
       const di = dayInfo(k, st, pr), L = di.left;
-      h += `<div class="v40-tp-day"><b>🗓️ Rodada ${di.round} de ${di.rounds}</b> <span class="v40-muted">· faltam ${di.inRound} jogo(s) nesta rodada</span><br>${di.even ? `<span style="color:#3ecf8e;font-weight:700">${di.evenTo ? `⚖️ Igualar: todo mundo chega a ${di.evenTo} jogos (${di.even} jogo(s) fora do limite)` : `🔁 Terminar a rodada: ${di.even} jogo(s) (fora do limite)`}</span><br>` : ''}`
+      h += `<div class="v40-tp-day"><b>🗓️ Rodada ${di.round} de ${di.rounds}</b> <span class="v40-muted">· faltam ${di.inRound} jogo(s) nesta rodada</span><br>${di.even ? `<span style="color:#3ecf8e;font-weight:700">${di.evenTo ? `⚖️ Igualar: todo mundo chega a ${di.evenTo} jogos (${di.even} jogo(s) fora do limite)` : di.catchUp ? `🆕 Jogos do time atrasado (nota mudou / título novo): ${di.even} jogo(s) fora do limite` : `🔁 Terminar a rodada: ${di.even} jogo(s) (fora do limite)`}</span><br>` : ''}`
         + (di.limited ? `<span class="v40-muted">Limite de hoje: <b>${di.limit + (di.bank || 0)}</b> jogos (${di.rpd} rodada${di.rpd > 1 ? 's' : ''}: ${di.rounds} rodadas ÷ ${di.days} dia${di.days > 1 ? 's' : ''} até ${whenTxt(k)}${di.bank ? ` · 🏦 +${di.bank} acumulados dos dias anteriores` : ''}) · jogados hoje ${di.used} · pode jogar mais <b>${L}</b></span>` : `<span class="v40-muted">Sem limite por dia — faltam ${left} jogos.</span>`) + `</div>`;
       if (L <= 0) h += `<div class="v40-daydone">🗓️ <b>O limite de hoje da ${T} acabou.</b><br><span class="v40-muted">Amanhã libera mais (e cada título novo que você terminar aumenta o limite).</span></div>`;
       else {
@@ -723,7 +724,7 @@
         <div class="v40-tp-ctl">
           <div class="v40-tp-line"><span>🎯 Jogos de uma vez:</span><input id="v40TpN" type="number" min="1" max="${L}" value="${Math.min(10, L)}"><button id="v40TpNGo">Simular</button></div>
           ${pres.length ? `<div class="v40-tp-line">${pres.map(x => `<button class="v40-tp-pre" data-n="${x}">${x}</button>`).join('')}</div>` : ''}
-          <div class="v40-tp-line">${di.even ? `<button class="v40-tp-pre" data-n="${Math.min(di.even, L)}">${di.evenTo ? `⚖️ Igualar (${Math.min(di.even, L)})` : `🔁 Terminar a rodada (${Math.min(di.even, L)})`}</button>` : Math.min(di.inRound, L) > 1 ? `<button class="v40-tp-pre" data-n="${Math.min(di.inRound, L)}">⏭ Rodada ${di.round} toda (${Math.min(di.inRound, L)})</button>` : ''}
+          <div class="v40-tp-line">${di.even ? `<button class="v40-tp-pre" data-n="${Math.min(di.even, L)}">${di.evenTo ? `⚖️ Igualar (${Math.min(di.even, L)})` : di.catchUp ? `🆕 Jogos do atrasado (${Math.min(di.even, L)})` : `🔁 Terminar a rodada (${Math.min(di.even, L)})`}</button>` : Math.min(di.inRound, L) > 1 ? `<button class="v40-tp-pre" data-n="${Math.min(di.inRound, L)}">⏭ Rodada ${di.round} toda (${Math.min(di.inRound, L)})</button>` : ''}
             <span>🔁</span><input id="v40TpR" type="number" min="1" value="2" style="width:4em"><button id="v40TpRGo">rodadas</button>
             <button class="v40-tp-pre" id="v40TpAll" data-n="${L}">⏩ ${di.limited ? `Tudo o que dá hoje (${L})` : `Todas as rodadas (${L})`}</button></div>
         </div>`;

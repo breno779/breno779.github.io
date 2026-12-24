@@ -710,11 +710,22 @@
     }
     return null;
   };
+  // quando não dá pra igualar todo mundo (o atrasado já não tem adversários suficientes), libera só os
+  // jogos que faltam de quem está bem atrás (nota mudou e os jogos dele foram refeitos, título novo…)
+  V40.eqCatchUp = function (ids, J, played, key) {
+    const vals = ids.map(p => J[p]); if (!vals.length) return null;
+    const srt = vals.slice().sort((a, b) => a - b), med = srt[Math.floor(srt.length / 2)], behind = ids.filter(p => J[p] <= med - 3);   // só quem está bem atrás da maioria
+    if (!behind.length) return null;
+    const keys = [], seen = new Set(), others = ids.slice().sort((a, b) => J[a] - J[b]);
+    behind.sort((a, b) => J[a] - J[b]).forEach(p => others.forEach(q => { if (q === p || played(p, q)) return; const k = key(p, q); if (!seen.has(k)) { seen.add(k); keys.push(k); } }));
+    return keys.length ? { T: 0, keys, catchUp: true } : null;
+  };
   function eqPlan(teams, st) {
     const ids = teams.map(t => t.pid), J = {}; ids.forEach(p => { J[p] = 0; });
     Object.keys(st.res || {}).forEach(k => { const [a, b] = k.split('§'); { const dq = V40.ligaDQ(); if ((a in J || dq[a]) && (b in J || dq[b])) { if (a in J) J[a]++; if (b in J) J[b]++; } } });
-    const r = V40.eqPairs(ids, J, (a, b) => !!st.res[pairKey(a, b)], pairKey);
-    return r ? { T: r.T, keys: r.keys, n: ids.length } : null;
+    const pl = (a, b) => !!st.res[pairKey(a, b)];
+    const r = V40.eqPairs(ids, J, pl, pairKey) || V40.eqCatchUp(ids, J, pl, pairKey);
+    return r ? { T: r.T, keys: r.keys, n: ids.length, catchUp: !!r.catchUp } : null;
   }
   function eqActive(teams, st) {
     const by = new Set(teams.map(t => t.pid));
@@ -877,7 +888,7 @@
       let need = 0, T = 0, below = 0;
       const rr = st.rr, inRound = rr && Array.isArray(rr.keys) && rr.keys.some(k => st.res[k]) ? rr.keys.filter(k => !st.res[k]).length : 0;
       if (inRound) need = inRound;
-      else { const eq = eqActive(teams, st); if (eq) { need = eq.keys.filter(k => !st.res[k]).length; T = eq.T; const J = {}; Object.keys(st.res).forEach(k => k.split('§').forEach(p => { J[p] = (J[p] || 0) + 1; })); below = teams.filter(t => (J[t.pid] || 0) < T).length; } }
+      else { const eq = eqActive(teams, st); if (eq) { need = eq.keys.filter(k => !st.res[k]).length; T = eq.T; d.catchUp = !!eq.catchUp; const J = {}; Object.keys(st.res).forEach(k => k.split('§').forEach(p => { J[p] = (J[p] || 0) + 1; })); below = teams.filter(t => (J[t.pid] || 0) < T).length; } }
       d.evenNeed = need; d.evenTo = T; d.evenBelow = below;
       if (need > d.left) { d.even = need; d.left = need; d.size = d.done + need; d.flex = true; }
     }
@@ -1348,7 +1359,7 @@
         <div class="v40-fut-btns">
           <button class="v40-primary" id="v40L4Sim" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">▶️ Simular jogo</button>
           <button id="v40L4SimQ" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">⚡ Direto pro resultado</button>
-          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.ahead ? `<button class="v40-l4simday" data-n="${daily.ahead}">🆕 ${V40.esc((daily.aheadNames || []).join(', '))} até igualar os outros — visto hoje (${daily.ahead} jogos)</button>` : ''}${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.evenNeed > 0 ? `<button class="v40-l4simday" data-n="${Math.min(daily.evenNeed, daily.left)}">${daily.evenTo ? `⚖️ Igualar: ${daily.evenBelow} time(s) chegam a ${daily.evenTo} jogos (${Math.min(daily.evenNeed, daily.left)}` : `🔁 Terminar a rodada (${Math.min(daily.evenNeed, daily.left)}`} jogos)</button>` : ''}${daily.left > Math.max(daily.minLeft, daily.evenNeed || 0) ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular até o máximo de hoje (${daily.left} jogos)</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
+          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.ahead ? `<button class="v40-l4simday" data-n="${daily.ahead}">🆕 ${V40.esc((daily.aheadNames || []).join(', '))} até igualar os outros — visto hoje (${daily.ahead} jogos)</button>` : ''}${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.evenNeed > 0 ? `<button class="v40-l4simday" data-n="${Math.min(daily.evenNeed, daily.left)}">${daily.evenTo ? `⚖️ Igualar: ${daily.evenBelow} time(s) chegam a ${daily.evenTo} jogos (${Math.min(daily.evenNeed, daily.left)}` : daily.catchUp ? `🆕 Jogos do time atrasado (${Math.min(daily.evenNeed, daily.left)}` : `🔁 Terminar a rodada (${Math.min(daily.evenNeed, daily.left)}`} jogos)</button>` : ''}${daily.left > Math.max(daily.minLeft, daily.evenNeed || 0) ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular até o máximo de hoje (${daily.left} jogos)</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
         </div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <button id="v40L4Skip" data-k="${V40.esc(pairKey(m[0].pid, m[1].pid))}">⏭ Pular este jogo</button>
