@@ -1975,6 +1975,15 @@ function enforceTrioAnchor() {
       return true;
     }
   }
+  // 24/12/2026: I Am Groot T1 e T2 no mesmo dia (o da T1) — recalcula 1x a partir da T1, mantendo a data dela
+  let groot1224 = false;
+  try { groot1224 = localStorage.getItem('ucm-groot-1224') === '1'; } catch(e) {}
+  if (!groot1224 && reorg && !onPause && !window.V40_LIST) {
+    try { localStorage.setItem('ucm-groot-1224', '1'); } catch(e) {}
+    const g1 = items.find(i => i.key === 'k70' && !i.done);
+    const t = fmtDateISO(new Date());
+    if (g1 && g1.watchStart) { recomputeSchedule(g1.id, g1.watchStart >= t ? g1.watchStart : t); return true; }
+  }
   // 17/12/2026: I Am Groot T1 e T2 viram 1 dia cada (ONE_DAY_KEYS) — recalcula 1x a partir do próximo
   let groot1217 = false;
   try { groot1217 = localStorage.getItem('ucm-groot-1218') === '1'; } catch(e) {}
@@ -4933,6 +4942,7 @@ function fmtDateISO(d) {
 // preservando o ritmo original (filmes 1/dia, séries ~2,2 eps/dia, jogos 11 dias,
 // janeiro/2027 mais devagar, one-shots/what-if avulsos agrupados com o próximo item).
 const ONE_DAY_KEYS = ['k70', 'k71'];
+const SAME_DAY_AS = { k71: 'k70' };   // 24/12/2026: I Am Groot T2 no mesmo dia da T1 (27/12, dia da viagem)
 // não começa antes destes dias (pedido em 17/12/2026: Groot T1 em 29/12, T2 em 30/12)
 const NOT_BEFORE = {};   // 18/12/2026: Groot segue a lista normal (1 dia cada), sem buraco antes
 function scheduleKind(it) {
@@ -5200,6 +5210,14 @@ function recomputeSchedule(anchorItemId, forceStartDate) {
   for (let idx = startIdx; idx < pending.length; idx++) {
     const it = pending[idx];
     if (it._skip) { delete it._skip; continue; }
+    // 24/12/2026: item que fica no MESMO dia de outro (I Am Groot T2 junto com a T1) — não consome dia
+    if (SAME_DAY_AS[it.key] && !window.V40_LIST) {
+      const ref = items.find(x => x.key === SAME_DAY_AS[it.key]);
+      if (ref && !ref.done && ref.watchStart && pending.indexOf(ref) > -1 && pending.indexOf(ref) < idx) {
+        it.watchStart = ref.watchStart; it.watchEnd = ref.watchStart; it.watchKind = scheduleKind(it); delete it.epDates;
+        continue;
+      }
+    }
     if (NOT_BEFORE[it.key] && !it.done && fmtDateISO(current) < NOT_BEFORE[it.key]) current = new Date(NOT_BEFORE[it.key] + 'T12:00:00');
 
     // marco com data fixa no calendário: mantém a data e não consome nem empurra o cronograma
