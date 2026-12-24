@@ -716,9 +716,17 @@
     const vals = ids.map(p => J[p]); if (!vals.length) return null;
     const srt = vals.slice().sort((a, b) => a - b), med = srt[Math.floor(srt.length / 2)], behind = ids.filter(p => J[p] <= med - 3);   // só quem está bem atrás da maioria
     if (!behind.length) return null;
-    const keys = [], seen = new Set(), others = ids.slice().sort((a, b) => J[a] - J[b]);
-    behind.sort((a, b) => J[a] - J[b]).forEach(p => others.forEach(q => { if (q === p || played(p, q)) return; const k = key(p, q); if (!seen.has(k)) { seen.add(k); keys.push(k); } }));
-    return keys.length ? { T: 0, keys, catchUp: true } : null;
+    // 24/12/2026: só ATÉ IGUALAR com a maioria (não todos os jogos do campeonato)
+    const keys = [], seen = new Set(), J2 = Object.assign({}, J);
+    behind.sort((a, b) => J[a] - J[b]).forEach(p => {
+      const opp = ids.filter(q => q !== p && !played(p, q)).sort((a, b) => J2[a] - J2[b]);
+      for (const q of opp) {
+        if (J2[p] >= med) break;
+        const k = key(p, q); if (seen.has(k)) continue;
+        seen.add(k); keys.push(k); J2[p]++; J2[q]++;
+      }
+    });
+    return keys.length ? { T: med, keys, catchUp: true } : null;
   };
   function eqPlan(teams, st) {
     const ids = teams.map(t => t.pid), J = {}; ids.forEach(p => { J[p] = 0; });
@@ -1359,7 +1367,7 @@
         <div class="v40-fut-btns">
           <button class="v40-primary" id="v40L4Sim" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">▶️ Simular jogo</button>
           <button id="v40L4SimQ" data-ta="${V40.esc(m[0].pid)}" data-tb="${V40.esc(m[1].pid)}">⚡ Direto pro resultado</button>
-          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.ahead ? `<button class="v40-l4simday" data-n="${daily.ahead}">🆕 ${V40.esc((daily.aheadNames || []).join(', '))} até igualar os outros — visto hoje (${daily.ahead} jogos)</button>` : ''}${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.evenNeed > 0 ? `<button class="v40-l4simday" data-n="${Math.min(daily.evenNeed, daily.left)}">${daily.evenTo ? `⚖️ Igualar: ${daily.evenBelow} time(s) chegam a ${daily.evenTo} jogos (${Math.min(daily.evenNeed, daily.left)}` : daily.catchUp ? `🆕 Jogos do time atrasado (${Math.min(daily.evenNeed, daily.left)}` : `🔁 Terminar a rodada (${Math.min(daily.evenNeed, daily.left)}`} jogos)</button>` : ''}${daily.left > Math.max(daily.minLeft, daily.evenNeed || 0) ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular até o máximo de hoje (${daily.left} jogos)</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
+          ${daily.unlimited ? (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular todos os ${daily.left} jogos que faltam</button>` : '') : daily.flex ? `${daily.ahead ? `<button class="v40-l4simday" data-n="${daily.ahead}">🆕 ${V40.esc((daily.aheadNames || []).join(', '))} até igualar os outros — visto hoje (${daily.ahead} jogos)</button>` : ''}${daily.minLeft > 1 ? `<button class="v40-l4simday" data-n="${daily.minLeft}">⏩ Simular a rodada obrigatória (${daily.minLeft} jogos)</button>` : ''}${daily.evenNeed > 0 ? `<button class="v40-l4simday" data-n="${Math.min(daily.evenNeed, daily.left)}">${daily.catchUp ? `🆕 Time atrasado chega a ${daily.evenTo} jogos (${Math.min(daily.evenNeed, daily.left)}` : daily.evenTo ? `⚖️ Igualar: ${daily.evenBelow} time(s) chegam a ${daily.evenTo} jogos (${Math.min(daily.evenNeed, daily.left)}` : `🔁 Terminar a rodada (${Math.min(daily.evenNeed, daily.left)}`} jogos)</button>` : ''}${daily.left > Math.max(daily.minLeft, daily.evenNeed || 0) ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular até o máximo de hoje (${daily.left} jogos)</button>` : ''}` : (daily.left > 1 ? `<button class="v40-l4simday" data-n="${daily.left}" data-full="1">⏩ Simular os ${daily.left} jogos de hoje</button>` : '')}
         </div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <button id="v40L4Skip" data-k="${V40.esc(pairKey(m[0].pid, m[1].pid))}">⏭ Pular este jogo</button>
