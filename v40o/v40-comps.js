@@ -1,5 +1,5 @@
 /* =====================================================================
- * UCM Watchlist — v40.12.7 — 🏟️ visual próprio de cada campeonato (25/12/2026, pedido)
+ * UCM Watchlist — v40.12.8 — 🏟️ visual próprio de cada campeonato (25/12/2026, pedido)
  *
  *  Cada competição ganha cores, uma logo (desenhada aqui, em SVG) e uma faixa grande em cima
  *  com o nome e a temporada/edição — estilo tabela de campeonato de TV. Pontos corridos
@@ -63,9 +63,24 @@
   .stat-card.vxc > h4{color:var(--c3)}
   .vxc .v40-l4row.head{background:linear-gradient(90deg,var(--c2),color-mix(in srgb,var(--c2) 55%,var(--c1)));color:#fff;border-radius:9px;font-weight:800;letter-spacing:1px}
   .vxc .v40-l4row.head span{color:#fff !important;opacity:1}
-  .vxc .v40-l4row:not(.head):nth-child(even){background-color:rgba(255,255,255,.035)}
-  .vxc .v40-l4row .lpts{color:var(--c3);font-weight:800}
-  .vxc .v40-l4row .lpos{font-weight:800}
+  /* 🎨 v40.12.8: linhas da tabela com a cor do campeonato (antes eram 2 pretos intercalados) */
+  .vxc .v40-l4row:not(.head){border-top:none !important;margin:4px 0;border-radius:10px;padding:7px 6px;background:linear-gradient(90deg,color-mix(in srgb,var(--c2) 30%,#171821) 0%,color-mix(in srgb,var(--c2) 12%,#171821) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+  .vxc .v40-l4row:not(.head):nth-child(odd){background:linear-gradient(90deg,color-mix(in srgb,var(--c2) 20%,#14151c) 0%,color-mix(in srgb,var(--c2) 7%,#14151c) 100%)}
+  .vxc .v40-l4row:not(.head) > span:not(.lname):not(.lpos):not(.lpts){color:#d9dcea}
+  .vxc .v40-l4row:not(.head) .lname{color:#fff;font-weight:600}
+  .vxc .v40-l4row:not(.head) .lpos{display:inline-flex;align-items:center;justify-content:center;min-width:2.1em;height:1.9em;padding:0 4px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff !important;font-size:.72rem;font-weight:800;text-align:center !important;white-space:nowrap;letter-spacing:-.02em}
+  .vxc .v40-l4row:not(.head) .lpts{justify-self:center;background:color-mix(in srgb,var(--c2) 75%,#000);color:var(--c3) !important;border-radius:8px;padding:2px 7px;font-weight:900;min-width:2.2em}
+  .vxc .v40-l4row.v40-q,.vxc .v40-l4row.top1{box-shadow:inset 4px 0 0 #22c55e !important}
+  .vxc .v40-l4row.v40-q .lpos,.vxc .v40-l4row.top1 .lpos{background:#16a34a}
+  .vxc .v40-l4row.v40-nx,.vxc .v40-l4row.rkq{box-shadow:inset 4px 0 0 #3b82f6 !important}
+  .vxc .v40-l4row.v40-nx .lpos,.vxc .v40-l4row.rkq .lpos{background:#2563eb}
+  .vxc .v40-l4row.v40-z,.vxc .v40-l4row.rebaixa{box-shadow:inset 4px 0 0 #ef4444 !important;opacity:1}
+  .vxc .v40-l4row.v40-z .lpos,.vxc .v40-l4row.rebaixa .lpos{background:#dc2626}
+  .vxc .v40-l4row.v40-po{box-shadow:inset 4px 0 0 #f59e0b !important}
+  .vxc .v40-l4row.v40-po .lpos{background:#d97706}
+  .vxc .v40-l4row.lib .lpos{background:#b8860b}
+  .vxc .v40-l4row.lib::before,.vxc .v40-l4row.top1::before,.vxc .v40-l4row.rkq::before{display:none}
+  .vxc .v40-l4row:not(.head):hover{filter:brightness(1.15)}
   .vxc .v40-ko-rname,.vxc .bk-ph{background:linear-gradient(90deg,var(--c2),var(--c1));color:#fff !important;border-radius:8px;padding:3px 10px;letter-spacing:1px}
   .vxc .v40-ko-m{border-color:color-mix(in srgb,var(--c2) 55%,transparent)}
   .vxc .v40-primary{background:var(--c2);border-color:var(--c2)}
