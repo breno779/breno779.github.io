@@ -307,6 +307,7 @@
     let L = [];
     try { L = L.concat(V40.ligaUpcoming ? V40.ligaUpcoming(40) : []); } catch (e) {}
     try { L = L.concat(V40.tempUpcoming ? V40.tempUpcoming(40) : []); } catch (e) {}
+    try { L = L.concat(V40.fimUpcoming ? V40.fimUpcoming(40) : []); } catch (e) {}
     // ✕ recusar (22/12/2026): some do dia e entra o próximo jogo daquele campeonato
     const hid = hidden(), per = {};
     return L.filter(m => !hid.includes(mid(m))).filter(m => { per[m.comp] = (per[m.comp] || 0) + 1; return per[m.comp] <= 10; });

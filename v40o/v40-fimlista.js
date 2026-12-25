@@ -639,6 +639,18 @@
     if (fixed) setTimeout(() => { V40.toast && V40.toast(`🥅 ${fixed} confronto(s) empatados no agregado agora decididos nos pênaltis da volta`); V40.renderLiga && V40.renderLiga(); }, 2500);
   }
   setTimeout(migVoltaPens, 1500);
+  // 🎰 Multiverso Bet (25/12/2026, pedido): as competições do fim da lista também entram nas apostas
+  V40.fimUpcoming = function (max) {
+    const out = [];
+    [NEXUS, PIORES, RECOPA, MUNDIAL].forEach(def => {
+      try {
+        const ed = V40.get(def.key, null); if (!ed || ed.champion || !ed.res) return;
+        const S = solve(ed); if (S.champion) return;
+        S.games.filter(g => !g.done && g.a && g.b).slice(0, max || 12).forEach(g => { const A = teamOf(ed, g.a), B = teamOf(ed, g.b); if (A && B) out.push({ comp: def.pre, title: def.title, a: A, b: B, ko: g.draw ? false : (g.pensOnly ? 'pens' : true), label: g.label || '' }); });
+      } catch (e) {}
+    });
+    return out;
+  };
   V40._fim = { replayGame, solve, compHtml, wireComp, teamOf, snap, liveBy, nm, esc, simGame, champHist, unChamp, nextN, tableHtml, GN, MUNDIAL, RECOPA };
   // ⚽ artilharia e Retrospectiva leem os jogos daqui
   V40.artSources = V40.artSources || [];
