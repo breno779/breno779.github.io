@@ -9,9 +9,8 @@
   if (!window.V40 || window.V40_LIST) return;
   const K = 'comemo';
   // cada comemorativo: aparece logo depois de "after" (texto do item) e copia "of" (key do original)
-  const DEFS = [
-    { id: 'gotg-natal-2026', of: 'k149', after: /Guardiões da Galáxia Vol\. 2/, title: '🎬 Guardiões da Galáxia: Especial de Festas 🎄', note: '🎄 Comemorativo de Natal' }
-  ];
+  // 25/12/2026 (pedido): o comemorativo do Especial de Festas foi retirado — o original segue no lugar dele (out/2027)
+  const DEFS = [];
   const all = () => V40.get(K, {}) || {};
   const put = o => V40.set(K, o);
   const orig = d => (typeof items !== 'undefined' ? items : []).find(i => i.key === d.of);
