@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.1 beta' : 'v40.12.1';
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.2 beta' : 'v40.12.2';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -143,6 +143,7 @@
     return v;
   }
 
+  const PREFIX = { k54: { match: /origin/i, name: 'As Origens', ov: 'Peter usa a ciência para diagnosticar sua picada de aranha.', rt: 23 } };
   // episódios do item, alinhados com a contagem da lista (só usa os dados se a conta bater)
   async function episodesOf(it) {
     const c = catOf(it), info = infoOf(it), eps = extractEpsCount(it.text) || 1;
@@ -155,6 +156,9 @@
     if (!c || c.type !== 'tv' || c.x.s == null || !info.tmdbId || !key()) return base;
     const seasons = Array.isArray(c.x.s) ? c.x.s : [c.x.s];
     let seq = [];
+    // ordem do Disney+ diferente do TMDB: episódio extra no começo (ex.: Homem-Aranha 2017 abre com "As Origens", que no TMDB fica nos especiais)
+    const pre = PREFIX[it.key];
+    if (pre) { const sp = await seasonEps(info.tmdbId, 0); const hit = sp && sp.find(e => pre.match.test(e.name) || pre.match.test(e.ovEn || '')); seq.push(Object.assign({ s: 0, n: 0, name: pre.name, ov: pre.ov, still: null, rt: pre.rt }, hit ? { still: hit.still } : {}, { name: pre.name, ov: pre.ov })); }
     for (const s of seasons) { const l = await seasonEps(info.tmdbId, s); if (!l) return base; seq = seq.concat(l); }
     if (!Array.isArray(c.x.s) && (c.x.from || c.x.to)) seq = seq.filter(e => e.n >= (c.x.from || 1) && e.n <= (c.x.to || 999));
     if (seq.length !== eps) return base;
@@ -225,7 +229,8 @@
     const date = V40.releaseDate ? V40.releaseDate(it) : null;
     const yr = date ? String(date).slice(0, 4) : (c ? c.year : '');
     const eps = extractEpsCount(it.text) || 0;
-    const meta = [yr, kind === 'movie' ? fmtMin(info.runtime) : (info.seasonName || (c && typeof c.x.s === 'number' ? `Temporada ${c.x.s}` : '')) + (kind === 'series' && eps ? ` · ${eps} episódios` : ''),
+    const sn = kind === 'movie' ? fmtMin(info.runtime) : [info.seasonName || (c && typeof c.x.s === 'number' ? `Temporada ${c.x.s}` : (c && Array.isArray(c.x.s) ? `Temporadas ${c.x.s[0]}–${c.x.s[c.x.s.length - 1]}` : '')), eps ? `${eps} episódios` : ''].filter(Boolean).join(' · ');
+    const meta = [yr, sn,
       (info.genres || []).slice(0, 2).join(', ')].filter(Boolean);
     const ov = info.overview || '';
     const short = ov.length > 260 ? ov.slice(0, 250).replace(/\s+\S*$/, '') + '…' : ov;
@@ -337,7 +342,7 @@
     const c = catOf(it);
     const kind = simpleKind(it) === 'serie' && !(c && c.type === 'ep') ? 'series' : 'movie';
     if (kind === 'series' && isTrio(it)) { try { showInterleavedModal(it); } catch (e) {} return; }
-    const ov = document.createElement('div'); ov.className = 'vx-ov';
+    const ov = document.createElement('div'); ov.className = 'vx-ov'; ov.setAttribute('data-allow13', '');
     const r = fromEl && fromEl.getBoundingClientRect ? fromEl.getBoundingClientRect() : null;
     const ox = r ? r.left + r.width / 2 : innerWidth / 2, oy = r ? r.top + r.height / 2 : innerHeight / 2;
     ov.innerHTML = `<div class="vx-page" style="transform-origin:${ox}px ${oy}px">
