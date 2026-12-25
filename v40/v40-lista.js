@@ -355,6 +355,26 @@
   window.save = function () { const r = save1.apply(this, arguments); try { syncOut(); } catch (e) {} return r; };
   // 25/12/2026 (pedido): VisionQuest foi visto na lista Doomsday → marca aqui como visto com a mesma nota;
   // e a nota do WandaVision volta pra que estava antes (a de um backup anterior a 24/12), se tiver mudado
+  // 25/12/2026: a nota de Olhos de Wakanda mudou sozinha pra 8 às 15:32 (espaço cheio bagunçou a ponte entre as listas)
+  // e depois você pôs 6 na mão — procura nos backups a nota de ANTES das 15:30 e volta pra ela
+  if (STORAGE_KEY === MAIN && !window.V40_LIST) setTimeout(async () => {
+    try {
+      if (V40.get('fix-olhos-1225', false)) return;
+      const ow = items.find(i => i.key === 'k2' || /^🎨 Olhos de Wakanda/.test(i.text || ''));
+      if (!ow) { V40.set('fix-olhos-1225', true); return; }
+      const cands = [];
+      const look = (obj, at) => { try { const d = typeof obj === 'string' ? JSON.parse(obj) : obj; const arr = d && (Array.isArray(d.items) ? d.items : Array.isArray(d) ? d : null); if (!arr) return; const x = arr.find(y => y && y.key === ow.key); if (x && !empty(x.rating)) cands.push({ r: x.rating, at: at || d.savedAt || d.exportedAt || d.at || '' }); } catch (e) {} };
+      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/backup|snap-before|pre-autosync/i.test(k) && k.indexOf('v40b:') !== 0 && k.indexOf('amigo:') !== 0) look(localStorage.getItem(k), ''); } } catch (e) {}
+      try { const A = V40._idbAll ? await V40._idbAll() : {}; Object.keys(A).forEach(k => { if (/backup|snap-before|pre-autosync/i.test(k) && !/^v40b:|^amigo:/.test(k)) { const v = A[k]; look(v && v.v !== undefined ? v.v : v, v && v.at ? new Date(v.at).toISOString() : ''); } }); } catch (e) {}
+      V40.set('fix-olhos-1225', true);
+      const dated = cands.filter(c => c.at && String(c.at) < '2026-12-25T18:30').sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      const old = dated[0] || null;
+      if (!old) { V40.toast(`🔧 Olhos de Wakanda: não achei a nota de antes nos backups — ficou ${ow.rating || 0}. Se lembrar a certa, me diga.`); return; }
+      if (String(old.r) === String(ow.rating)) { V40.toast(`🔧 Olhos de Wakanda: a nota de antes era ${old.r} mesmo — está certa`); return; }
+      const was = ow.rating; ow.rating = old.r; save(); render();
+      V40.toast(`🔧 Olhos de Wakanda: nota ${was || 0} → ${old.r} (a que estava antes de mudar sozinha)`);
+    } catch (e) { console.error(e); }
+  }, 4500);
   // 25/12/2026 (pedido): T2 do Seu Amigão da Vizinhança já confirmada — tira o "(ainda sem data…) — eps a confirmar"
   if (STORAGE_KEY === MAIN && !window.V40_LIST) setTimeout(() => {
     try {

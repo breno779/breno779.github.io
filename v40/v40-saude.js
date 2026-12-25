@@ -94,6 +94,30 @@
     } catch (e) {}
   }, 8000);
 
+  // 🚨 25/12/2026: espaço lotado (5,27 MB de ~5) → a temporada e as notas não salvavam direito.
+  // Sempre que passar de ~4,4 MB: 1) a cópia da beta (v40b:*) vai pro arquivo do aparelho (IndexedDB) —
+  // a beta copia de novo do app quando for aberta; 2) replays de jogo: ficam só os 150 mais novos de cada lista
+  // (o placar continua salvo na competição; só o "📺 rever" dos jogos velhos some).
+  function usedBytes() { let u = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); u += k.length + (localStorage.getItem(k) || '').length; } } catch (e) {} return u * 2; }
+  V40.emergencyFree = function (min) {
+    const before = usedBytes();
+    if (before < (min != null ? min : 4.4 * 1024 * 1024)) return 0;
+    try {
+      if (window.V40_MODE !== 'beta' && window.__v40real === undefined) {
+        const mv = {}; Object.keys(localStorage).filter(k => k.indexOf('v40b:') === 0).forEach(k => { mv[k] = localStorage.getItem(k); });
+        if (Object.keys(mv).length && V40.archivePut) { V40.archivePut(mv); Object.keys(mv).forEach(k => localStorage.removeItem(k)); }
+      }
+    } catch (e) {}
+    if (usedBytes() > (min != null ? min : 4.0 * 1024 * 1024)) {
+      ['v40fut-sims-oficial', 'v40fut-sims-essenciais', 'v40fut-sims-doomsday'].forEach(sk => {
+        try { const raw = localStorage.getItem(sk); if (!raw) return; const all = JSON.parse(raw) || {}; const ids = Object.keys(all); if (ids.length <= 150) return; ids.sort((x, y) => (all[y].at || 0) - (all[x].at || 0)).slice(150).forEach(id => delete all[id]); localStorage.setItem(sk, JSON.stringify(all)); } catch (e) {}
+      });
+    }
+    const freed = before - usedBytes();
+    if (freed > 50000) setTimeout(() => V40.toast(`🧹 O espaço do aparelho estava cheio — liberei ${(freed / 1048576).toFixed(1)} MB (cópia da beta e replays antigos)`), 1500);
+    return freed;
+  };
+  try { V40.emergencyFree(); } catch (e) {}
   // ---------- 🧹 menos botões + ❓ na Liga ----------
   function tidy() {
     const body = document.getElementById('v40LigaBody') || document.getElementById('tabLiga');
