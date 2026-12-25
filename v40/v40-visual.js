@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.2 beta' : 'v40.12.2';
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.3 beta' : 'v40.12.3';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -46,7 +46,7 @@
   .vx-page{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#0e0f14;color:#f2f2f2;transform:scale(.12);opacity:0;border-radius:28px;transition:transform .45s cubic-bezier(.2,.85,.25,1),opacity .3s,border-radius .45s}
   .vx-ov.open .vx-page{transform:none;opacity:1;border-radius:0}
   .vx-x{position:fixed;top:max(14px,env(safe-area-inset-top));right:16px;z-index:3;width:44px;height:44px;border-radius:50%;border:none;background:rgba(20,20,26,.75);color:#fff;font-size:22px;cursor:pointer}
-  .vx-hero{position:relative;min-height:min(62vh,560px);background:#14161d center/cover no-repeat;display:flex;align-items:flex-end}
+  .vx-hero{position:relative;min-height:min(56.25vw,86vh);background:#14161d center 20%/cover no-repeat;display:flex;align-items:flex-end;margin-top:0}
   .vx-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(14,15,20,.95) 0%,rgba(14,15,20,.6) 45%,rgba(14,15,20,0) 75%),linear-gradient(0deg,#0e0f14 0%,rgba(14,15,20,0) 40%)}
   .vx-hd{position:relative;z-index:1;padding:28px max(24px,5vw) 18px;max-width:640px}
   .vx-logo{max-width:min(380px,70vw);max-height:150px;object-fit:contain;object-position:left bottom;display:block;margin-bottom:14px;filter:drop-shadow(0 2px 8px rgba(0,0,0,.6))}
@@ -122,13 +122,14 @@
     return v;
   }
   async function logoOf(kind, id) {
-    const k = `logo:${kind}:${id}`;
+    const k = `logo2:${kind}:${id}`;
     if (fresh(k)) return cache[k].v;
     if (!key()) return null;
     let d = null; try { d = await tmdb(`/${kind}/${id}/images`, { include_image_language: 'pt,en,null' }); } catch (e) {}
     const L = d && Array.isArray(d.logos) ? d.logos : [];
     L.sort((a, b) => ((a.iso_639_1 === 'pt' ? 0 : a.iso_639_1 === 'en' ? 1 : 2) - (b.iso_639_1 === 'pt' ? 0 : b.iso_639_1 === 'en' ? 1 : 2)) || ((b.vote_average || 0) - (a.vote_average || 0)));
-    const bd = d && Array.isArray(d.backdrops) ? (d.backdrops.find(b => !b.iso_639_1) || d.backdrops[0]) : null;
+    const bds = d && Array.isArray(d.backdrops) ? d.backdrops.filter(b => !b.iso_639_1 && (b.aspect_ratio || 1.78) > 1.7).sort((x, y) => (y.vote_count || 0) - (x.vote_count || 0) || (y.vote_average || 0) - (x.vote_average || 0)) : [];
+    const bd = bds[0] || null;
     const v = { logo: L[0] ? L[0].file_path : null, bd: bd ? bd.file_path : null };
     cache[k] = { at: Date.now(), v }; keep();
     return v;
@@ -289,7 +290,8 @@
     if (!info.tmdbId) return;
     const art = await logoOf(info.tmdbKind || (kind === 'movie' ? 'movie' : 'tv'), info.tmdbId);
     if (!cur || cur.it.id !== it.id || !art) return;
-    if (!info.backdrop && !info.still && art.bd) hero.style.backgroundImage = `url(${IMG}w1280${art.bd})`;
+    // imagem sem texto mais votada do TMDB (a principal às vezes vem com faixa preta/letreiro)
+    if (art.bd && !(c && c.type === 'ep')) hero.style.backgroundImage = `url(${IMG}w1280${art.bd})`;
     if (art.logo && !(c && c.type === 'ep')) {
       const w = hero.querySelector('.vx-logo-wrap');
       if (w) { const img = new Image(); img.className = 'vx-logo'; img.alt = info.titlePt || ''; img.onload = () => { w.innerHTML = ''; w.appendChild(img); }; img.src = IMG + 'w500' + art.logo; }
