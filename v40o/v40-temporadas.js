@@ -335,9 +335,15 @@
   if (oldRedo) V40.ligaRedoKeys = function (keys, why) { const r = oldRedo.apply(this, arguments); try { V40.tempRedoKeys(keys); } catch (e) {} return r; };
   // 🗓️ limite por dia das temporadas quinzenais (19/12/2026, pedido): total de rodadas de HOJE ÷ dias que faltam
   // pro fechamento. Cada título novo aumenta as rodadas, então o limite sobe junto.
+  function ghostN(k, st) {
+    if (k < 3 || !V40.ligaDQ) return 0;
+    const dq = V40.ligaDQ(); return (st.teams || []).filter(p => dq[p]).length;
+  }
   function dayInfo(k, st, pr) {
-    const n = pr.n, per = Math.max(1, Math.floor(n / 2)), rounds = n % 2 ? n : Math.max(1, n - 1);
-    const round = Math.floor(pr.played / per) + 1, inRound = per - (pr.played % per);
+    // 25/12/2026 (pedido): os jogos contra o X-Men Animada (de verdade ou W.O.) contam como rodadas também
+    const gh = ghostN(k, st);
+    const n = pr.n, per = Math.max(1, Math.floor(n / 2)), rounds = (n % 2 ? n : Math.max(1, n - 1)) + gh;
+    const round = Math.floor(pr.played / per) + 1 + gh, inRound = per - (pr.played % per);
     const remaining = pr.total - pr.played;
     const cd = closeDate(k), t0 = V40.today();
     if (!cd || t0 >= cd) return { limited: false, per, rounds, round, inRound, left: remaining, remaining };
@@ -716,7 +722,7 @@
     const nxt = !done && !locked && nextPair(k, st);
     const relPrev = k > 1 ? sittingOut(k - 1) : [];
     let h = `<div class="stat-card"><h4>🏅 Liga ${T}</h4>
-      <p class="v40-muted" style="margin-top:-4px;">${pr.n} times · ${pr.played}/${pr.total} jogos · ${cutTxt}${relPrev.length ? ` · ${relPrev.length} rebaixados da ${NAMES[k - 2]} de fora${promoted(k - 1).length ? ` (${promoted(k - 1).length} subiram pela ⛓️ Liga da Balsa)` : ' (jogando a ⛓️ Liga da Balsa)'}` : ''}</p>`;
+      <p class="v40-muted" style="margin-top:-4px;">${pr.n} times · ${pr.played + pr.n * ghostN(k, st)}/${pr.total + pr.n * ghostN(k, st)} jogos · ${cutTxt}${relPrev.length ? ` · ${relPrev.length} rebaixados da ${NAMES[k - 2]} de fora${promoted(k - 1).length ? ` (${promoted(k - 1).length} subiram pela ⛓️ Liga da Balsa)` : ' (jogando a ⛓️ Liga da Balsa)'}` : ''}</p>`;
     if (locked) h += `<div class="v40-daydone">🔒 <b>Os jogos da ${T} liberam quando chegar ${whenTxt(k)}.</b><br><span class="v40-muted">Até lá a tabela vai juntando os títulos que você terminar (${pr.n} até agora).</span></div>`;
     else if (done) h += `<div class="v40-daydone">🏆 <b>Campeão da Liga ${T}: ${tab[0] ? `${tab[0].icon} ${esc(tab[0].name)}` : '—'}</b><br><span class="v40-muted">Agora tem ♾️ Copa do Infinito, 🌐 Copa Nexus e ⛓️ Liga da Balsa da ${T} (nos botões acima).</span></div>`;
     else if (nxt) {
