@@ -353,6 +353,32 @@
   });
   const save1 = window.save;
   window.save = function () { const r = save1.apply(this, arguments); try { syncOut(); } catch (e) {} return r; };
+  // 25/12/2026 (pedido): VisionQuest foi visto na lista Doomsday → marca aqui como visto com a mesma nota;
+  // e a nota do WandaVision volta pra que estava antes (a de um backup anterior a 24/12), se tiver mudado
+  if (STORAGE_KEY === MAIN && !window.V40_LIST) setTimeout(async () => {
+    try {
+      if (V40.get('fix-vq-wv-1225', false)) return;
+      V40.set('fix-vq-wv-1225', true);
+      const R = readOther(), msgs = [];
+      const vq = items.find(i => /VisionQuest/.test(i.text || '')), ovq = R && R.o.items.find(x => /VisionQuest/.test(x.text || ''));
+      if (vq && ovq && ovq.done) {
+        if (!vq.done) { vq.done = true; vq.completedAt = ovq.completedAt || new Date().toISOString(); }
+        if (!empty(ovq.rating)) copyF(ovq, vq);
+        msgs.push(`VisionQuest visto${vq.rating ? ' · nota ' + vq.rating : ''}`);
+      }
+      const wv = items.find(i => /WandaVision/.test(i.text || ''));
+      if (wv) {
+        const cands = [];
+        const look = (obj, at) => { try { const d = typeof obj === 'string' ? JSON.parse(obj) : obj; const arr = d && (Array.isArray(d.items) ? d.items : Array.isArray(d) ? d : null); if (!arr) return; const x = arr.find(y => y && y.key === wv.key); if (x && !empty(x.rating)) cands.push({ r: x.rating, at: d.savedAt || at || '' }); } catch (e) {} };
+        try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/backup|snap-before|pre-autosync/i.test(k) && k.indexOf('v40b:') !== 0 && k.indexOf('amigo:') !== 0) look(localStorage.getItem(k), ''); } } catch (e) {}
+        try { const A = V40._idbAll ? await V40._idbAll() : {}; Object.keys(A).forEach(k => { if (/backup|snap-before|pre-autosync/i.test(k) && !/^v40b:|^amigo:/.test(k)) { const v = A[k]; look(v && v.v !== undefined ? v.v : v, v && v.at ? new Date(v.at).toISOString() : ''); } }); } catch (e) {}
+        const old = cands.filter(c => String(c.r) !== String(wv.rating) && (!c.at || c.at < '2026-12-24')).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+        if (old) { msgs.push(`WandaVision: nota ${wv.rating || 0} → ${old.r} (como estava antes)`); wv.rating = old.r; }
+        else msgs.push(`WandaVision: não achei nota antiga diferente da atual (${wv.rating || 0}) — se não for essa, me diga qual era`);
+      }
+      if (msgs.length) { save(); render(); V40.toast('🔧 ' + msgs.join(' · ')); }
+    } catch (e) { console.error(e); }
+  }, 3500);
   setTimeout(() => {
     try {
       { const k = fillFromOther(); if (k) { syncBusy = true; try { save(); render(); } finally { syncBusy = false; } V40.toast(`🔄 ${k} nota(s) trazida(s) da outra lista`); } }

@@ -35,6 +35,7 @@
       } catch (e) { res({}); }
     });
   }
+  V40._idbAll = idbAll;
   V40.fullBackup = async function (filename) {
     const ls = {};
     try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); ls[k] = localStorage.getItem(k); } } catch (e) {}
