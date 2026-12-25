@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta') return;
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = 'v40.12.1 beta';
+  V40.VERSION_LABEL = 'v40.12.2 beta';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -67,7 +67,11 @@
   .vx-tabs button{background:none;border:none;color:#ccc;letter-spacing:2.5px;font-size:.95rem;padding:10px 0;cursor:pointer;border-bottom:3px solid transparent}
   .vx-tabs button.on{color:#fff;border-bottom-color:#fff;font-weight:700}
   .vx-season{display:inline-block;background:rgba(255,255,255,.1);border-radius:24px;padding:8px 16px;margin-bottom:14px;font-size:.95rem}
-  .vx-eps .vx-eprow{display:flex;gap:16px;align-items:flex-start;padding:10px 0;border:none;background:none;margin:0;cursor:default}
+  .vx-eps.interleaved-list{max-height:none;overflow:visible}
+  .vx-eps .vx-eprow{display:flex;gap:16px;align-items:flex-start;padding:10px;border:none;background:none;margin:0 -10px;cursor:default;border-radius:14px}
+  .vx-eps .vx-eprow.iv-today{background:rgba(255,209,0,.13);box-shadow:inset 4px 0 0 #ffd100}
+  .vx-eps .vx-eprow.iv-overdue{background:rgba(182,51,44,.16);box-shadow:inset 4px 0 0 #b6332c}
+  .vx-eps .vx-eprow.iv-today .iv-date{background:#ffd100;color:#1a1400;font-weight:700;padding:2px 8px;border-radius:8px;opacity:1}
   .vx-eps .vx-eprow.vx-done .vx-st{opacity:.55}
   .vx-st{position:relative;flex:0 0 auto;width:min(36vw,300px);aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#1b1e29 center/cover no-repeat}
   .vx-st .bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#1fb5e8}
@@ -265,26 +269,31 @@
       const fallImg = info.backdrop ? IMG + 'w400' + info.backdrop : (V40.posterUrl ? V40.posterUrl(it2, 'w342') : null);
       box.innerHTML = `<div class="vx-season">${esc(info.seasonName || (c && typeof c.x.s === 'number' ? 'Temporada ' + c.x.s : V40.cleanName(it2)))}</div>
         <div class="interleaved-list vx-eps">${list.map((e, i) => {
-          const d = episodeDateFor(it2, i, eps), ds = d ? d.split('-').reverse().slice(0, 2).join('/') : '';
+          const d = episodeDateFor(it2, i, eps), ds = d ? d.split('-').reverse().slice(0, 2).join('/') : '', stc = epRowStatusClass(d, !!done[i]);
           const img = e.img || fallImg;
           const ov = e.ov || (e.ovEn ? e.ovEn : '');
-          return `<div class="interleaved-row vx-eprow ${done[i] ? 'vx-done' : ''}">
+          return `<div class="interleaved-row vx-eprow ${done[i] ? 'vx-done' : ''}${stc}">
             <div class="vx-st" ${img ? `style="background-image:url('${img}')"` : ''}>${done[i] ? '<div class="ck">✓</div><div class="bar"></div>' : ''}</div>
             <div class="vx-et"><h5>${i + 1}. ${esc(e.name || (e.code || 'Episódio ' + (i + 1)))}</h5>
               ${ov ? `<p>${esc(ov)}${!e.ov && e.ovEn ? ' <span class="vx-note">(em inglês)</span>' : ''}</p>` : ''}
-              <div class="ln">${e.rt ? `<span>${fmtMin(e.rt)}</span>` : ''}${e.code ? `<span class="dt">${esc(e.code)}</span>` : ''}${ds && !done[i] ? `<span class="dt">📅 ${ds}</span>` : ''}
+              <div class="ln">${e.rt ? `<span>${fmtMin(e.rt)}</span>` : ''}${e.code ? `<span class="dt">${esc(e.code)}</span>` : ''}${ds && !done[i] ? `<span class="dt iv-date">${stc.includes('today') ? 'HOJE' : '📅 ' + ds}</span>` : ''}
                 <label><input type="checkbox" data-ep="${i}" ${done[i] ? 'checked' : ''} ${it2.done ? 'disabled' : ''}> Visto</label>
                 ${epRateInputHtml(it2, i) ? `<span>⭐ ${epRateInputHtml(it2, i)}</span>` : ''}</div>
             </div></div>`;
         }).join('')}</div>
-        ${!key() ? '<p class="vx-note">Com a chave do TMDB (Config ▸ 🌐 Dados de fora) aparecem a capa oficial, o nome e o resumo de cada episódio.</p>' : ''}`;
+        ${!key() && !list.some(e => e.name) ? '<p class="vx-note">Com a chave do TMDB (Config ▸ 🌐 Dados de fora) aparecem a capa oficial, o nome e o resumo de cada episódio.</p>' : ''}`;
       box.querySelectorAll('input[type=checkbox][data-ep]').forEach(cb => cb.addEventListener('change', () => {
         const it3 = items.find(i => i.id === it.id) || it;
         setEp(it3, +cb.dataset.ep, cb.checked, eps);
         const row = cb.closest('.vx-eprow'); row.classList.toggle('vx-done', cb.checked);
         const stx = row.querySelector('.vx-st'); stx.innerHTML = cb.checked ? '<div class="ck">✓</div><div class="bar"></div>' : '';
+        if (cb.checked) row.classList.remove('iv-today', 'iv-overdue');
       }));
       try { wireEpRateInputs(() => items.find(i => i.id === it.id) || it, () => eps); } catch (e) {}
+      if (!box.dataset.scrolled) {
+        const tg = box.querySelector('.vx-eprow.iv-today') || box.querySelector('.vx-eprow.iv-overdue');
+        if (tg) { box.dataset.scrolled = '1'; setTimeout(() => { try { tg.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 500); }
+      }
     };
     const base = Array.from({ length: eps }, (_, e) => ({ name: '', ov: '', img: null, code: V40.epCodeFor ? V40.epCodeFor(it, e) : null }));
     draw(base);
