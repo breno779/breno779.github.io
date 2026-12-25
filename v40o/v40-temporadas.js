@@ -298,6 +298,8 @@
     let teams = []; try { teams = V40.ligaTeams(); } catch (e) { return 0; }
     teams.filter(t => (t.units || []).some(u => u.it && ks.has(u.it.key))).forEach(t => { for (let k = 1; k <= NT; k++) { const g = redoTeam(k, t.pid); if (g) { n += g; names.add(t.name); } } });
     if (n) V40.toast(`📅 Temporadas: ${n} jogo(s) de ${[...names].slice(0, 3).join(', ')} voltaram pra simular`);
+    // 25/12/2026: registra no 🩺 Diagnóstico quem teve os jogos refeitos e por quê (nota de qual item mudou)
+    if (n) { try { const its = (typeof items !== 'undefined' ? items : []).filter(i => ks.has(i.key)).map(i => `${(i.text || '').replace(/^\S+\s/, '').slice(0, 30)}=${i.rating || 0}`); const a = V40.get('diag-redo', []) || []; a.unshift({ at: new Date().toISOString(), who: [...names].join(', '), n, why: its.join('; ') }); V40.set('diag-redo', a.slice(0, 20)); } catch (e) {} }
     return n;
   };
   // 18/12/2026: a nota que mudou ANTES desta versão — descobre o time pelo backup que a tabela geral

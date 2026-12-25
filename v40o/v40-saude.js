@@ -157,6 +157,7 @@
       `Espaço: ${(used * 2 / 1048576).toFixed(2)} MB de ~5 MB · maiores: ${big.slice(0, 4).map(([k, n]) => `${k} ${(n * 2 / 1024).toFixed(0)}KB`).join(', ')}`,
       `Nuvem: ${ss.auto ? 'envio automático ligado' : 'envio automático DESLIGADO'}${ss.lastPushAt ? ' · último envio ' + new Date(ss.lastPushAt).toLocaleString('pt-BR') : ''}`,
       `Erros recentes: ${errs.length}${errs.length ? '\n  ' + errs.slice(0, 5).map(e => `${e.at.slice(5, 16)} ${e.msg}`).join('\n  ') : ''}`,
+      `Jogos refeitos por nota: ${(V40.get('diag-redo', []) || []).length}${(V40.get('diag-redo', []) || []).length ? '\n  ' + (V40.get('diag-redo', []) || []).slice(0, 5).map(r => `${r.at.slice(5, 16)} ${r.who} (${r.n} jogos) ← ${r.why}`).join('\n  ') : ''}`,
       `Conflitos de sincronização: ${conf.length}${conf.length ? '\n  ' + conf.slice(0, 5).map(c => `${c.at.slice(5, 16)} ${c.name || c.k}: daqui ${c.mine} → nuvem ${c.cloud}`).join('\n  ') : ''}`,
     ];
     const txt = lines.join('\n');
