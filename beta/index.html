@@ -33,17 +33,18 @@ window.V40_APK_VERSION = '40.6';
     return kind === 'live' ? (cur.live || 2) : (cur.anim || 3);
   };
   // 🐢 semana lenta escolhida por você (v40.8.24): 1 ep/dia nesses períodos
+  // ⚡ v40.12.9: as listas ficam guardadas na memória por 1,5 s (eram lidas do aparelho milhares de vezes por desenho)
+  var __xc = {};
+  function xlist(k) { var c = __xc[k], t = Date.now(); if (c && t - c.t < 1500) return c.v; var v = []; try { v = JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) {} __xc[k] = { t: t, v: v }; return v; }
   window.v40IsExtraSlow = function (d) {
     var iso = isoOf(d);
-    var list = [];
-    try { list = JSON.parse(localStorage.getItem('v40-extra-slow') || '[]'); } catch (e) {}
+    var list = xlist('v40-extra-slow');
     for (var i = 0; i < list.length; i++) if (iso >= list[i][0] && iso <= list[i][1]) return true;
     return false;
   };
   window.v40IsExtraPause = function (d) {
     var iso = isoOf(d);
-    var list = [];
-    try { list = JSON.parse(localStorage.getItem('v40-extra-pauses') || '[]'); } catch (e) {}
+    var list = xlist('v40-extra-pauses');
     for (var i = 0; i < list.length; i++) if (iso >= list[i][0] && iso <= list[i][1]) return true;
     return false;
   };
@@ -932,7 +933,7 @@ window.V40_APK_VERSION = '40.6';
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="../v40/v40.css?b=202612251451">
+<link rel="stylesheet" href="../v40/v40.css?b=202612251533">
 </head>
 <body>
 <div class="v40-beta-ribbon" id="v40BetaRibbon">🧪 BETA — área de testes: o seu app de verdade não é afetado</div>
@@ -4498,7 +4499,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.12.8 beta';
+const APP_VERSION = 'v40.12.9 beta';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -5520,38 +5521,39 @@ if (shortcutAction === 'watchnow') {
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="../v40/v40-catalog.js?b=202612251451"></script>
-<script src="../v40/v40-core.js?b=202612251451"></script>
-<script src="../v40/v40-futcast.js?b=202612251451"></script>
-<script src="../v40/v40-futebol.js?b=202612251451"></script>
-<script src="../v40/v40-fut2.js?b=202612251451"></script>
-<script src="../v40/v40-liga.js?b=202612251451"></script>
-<script src="../v40/v40-stats.js?b=202612251451"></script>
-<script src="../v40/v40-fun.js?b=202612251451"></script>
-<script src="../v40/v40-data.js?b=202612251451"></script>
-<script src="../v40/v40-content.js?b=202612251451"></script>
-<script src="../v40/v40-sync.js?b=202612251451"></script>
-<script src="../v40/v40-pedidos.js?b=202612251451"></script>
-<script src="../v40/v40-eps.js?b=202612251451"></script>
-<script src="../v40/v40-mundial.js?b=202612251451"></script>
-<script src="../v40/v40-fimlista.js?b=202612251451"></script>
-<script src="../v40/v40-temporadas.js?b=202612251451"></script>
-<script src="../v40/v40-artilharia.js?b=202612251451"></script>
-<script src="../v40/v40-numeros.js?b=202612251451"></script>
-<script src="../v40/v40-copas.js?b=202612251451"></script>
-<script src="../v40/v40-diversao.js?b=202612251451"></script>
-<script src="../v40/v40-bet.js?b=202612251451"></script>
-<script src="../v40/v40-cron.js?b=202612251451"></script>
-<script src="../v40/v40-lista.js?b=202612251451"></script>
-<script src="../v40/v40-comemo.js?b=202612251451"></script>
-<script src="../v40/v40-telas.js?b=202612251451"></script>
-<script src="../v40/v40-guard.js?b=202612251451"></script>
-<script src="../v40/v40-extra.js?b=202612251451"></script>
-<script src="../v40/v40-system.js?b=202612251451"></script>
-<script src="../v40/v40-faxina.js?b=202612251451"></script>
-<script src="../v40/v40-ponte.js?b=202612251451"></script>
-<script src="../v40/v40-saude.js?b=202612251451"></script>
-<script src="../v40/v40-visual.js?b=202612251451"></script>
-<script src="../v40/v40-comps.js?b=202612251451"></script>
+<script src="../v40/v40-catalog.js?b=202612251533"></script>
+<script src="../v40/v40-core.js?b=202612251533"></script>
+<script src="../v40/v40-futcast.js?b=202612251533"></script>
+<script src="../v40/v40-futebol.js?b=202612251533"></script>
+<script src="../v40/v40-fut2.js?b=202612251533"></script>
+<script src="../v40/v40-liga.js?b=202612251533"></script>
+<script src="../v40/v40-stats.js?b=202612251533"></script>
+<script src="../v40/v40-fun.js?b=202612251533"></script>
+<script src="../v40/v40-data.js?b=202612251533"></script>
+<script src="../v40/v40-content.js?b=202612251533"></script>
+<script src="../v40/v40-sync.js?b=202612251533"></script>
+<script src="../v40/v40-pedidos.js?b=202612251533"></script>
+<script src="../v40/v40-eps.js?b=202612251533"></script>
+<script src="../v40/v40-mundial.js?b=202612251533"></script>
+<script src="../v40/v40-fimlista.js?b=202612251533"></script>
+<script src="../v40/v40-temporadas.js?b=202612251533"></script>
+<script src="../v40/v40-artilharia.js?b=202612251533"></script>
+<script src="../v40/v40-numeros.js?b=202612251533"></script>
+<script src="../v40/v40-copas.js?b=202612251533"></script>
+<script src="../v40/v40-diversao.js?b=202612251533"></script>
+<script src="../v40/v40-bet.js?b=202612251533"></script>
+<script src="../v40/v40-cron.js?b=202612251533"></script>
+<script src="../v40/v40-lista.js?b=202612251533"></script>
+<script src="../v40/v40-comemo.js?b=202612251533"></script>
+<script src="../v40/v40-telas.js?b=202612251533"></script>
+<script src="../v40/v40-guard.js?b=202612251533"></script>
+<script src="../v40/v40-extra.js?b=202612251533"></script>
+<script src="../v40/v40-system.js?b=202612251533"></script>
+<script src="../v40/v40-faxina.js?b=202612251533"></script>
+<script src="../v40/v40-ponte.js?b=202612251533"></script>
+<script src="../v40/v40-saude.js?b=202612251533"></script>
+<script src="../v40/v40-visual.js?b=202612251533"></script>
+<script src="../v40/v40-comps.js?b=202612251533"></script>
+<script src="../v40/v40-syncui.js?b=202612251533"></script>
 </body>
 </html>

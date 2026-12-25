@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.8 beta' : 'v40.12.8';
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.9 beta' : 'v40.12.9';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -38,6 +38,17 @@
   /* 🎨 fundo novo (v40.12.1): azul-escuro com brilho em cima, estilo Disney+, sem os pontinhos */
   body.v40vx:not(.light){background:radial-gradient(ellipse 110% 55% at 50% -8%,#2b3657 0%,rgba(26,29,41,0) 62%),linear-gradient(180deg,#1a1d29 0%,#11131b 55%,#0c0d12 100%) !important;background-attachment:fixed !important}
   body.v40vx:not(.light) .halftone{display:none}
+  /* 🎨 v40.12.9: o resto do app no mesmo visual (cartões de vidro, destaque azul em vez do dourado, títulos brancos) */
+  body.v40vx:not(.light){--gold:#5aa9ff;--ink2:rgba(255,255,255,.045);--line:rgba(255,255,255,.09);--muted:#9aa3b8}
+  body.v40vx:not(.light) .stat-card:not(.vxc){background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.08);border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  body.v40vx:not(.light) .stat-card:not(.vxc) > h4{color:#fff;letter-spacing:.6px}
+  body.v40vx:not(.light) .v40-primary{background:linear-gradient(90deg,#0063e5,#3d8bff) !important;color:#fff !important;border:none !important;border-radius:10px}
+  body.v40vx:not(.light) .v40-quick button,body.v40vx:not(.light) .v40-goal-card,body.v40vx:not(.light) .v40-liga-home{border:1px solid rgba(255,255,255,.1) !important;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.025)) !important;border-radius:14px !important;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+  body.v40vx:not(.light) .v40-quick button:active{transform:scale(.97)}
+  body.v40vx:not(.light) .item.today{border-color:#ffd100 !important}
+  body.v40vx:not(.light) h1,body.v40vx:not(.light) .tab-page > h2,body.v40vx:not(.light) .tab-page > h3{color:#fff}
+  body.v40vx:not(.light) .tabbar{background:rgba(14,15,20,.92) !important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid rgba(255,255,255,.08) !important}
+  body.v40vx:not(.light) .v40-l4-team{border-radius:14px;border:1px solid rgba(255,255,255,.1)}
   body.v40vx:not(.light) .item{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);border-radius:14px;margin:8px 0;transition:background .2s}
   body.v40vx:not(.light) .item:hover{background:rgba(255,255,255,.06)}
   body.v40vx:not(.light) .sticky-progress{background:rgba(17,19,27,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -145,6 +156,30 @@
   }
 
   const PREFIX = { k54: { match: /origin/i, name: 'As Origens', ov: 'Peter usa a ciência para diagnosticar sua picada de aranha.', rt: 23 } };
+  // 🔎 v40.12.9: séries em que a conta de episódios do TMDB não bate com a da lista (aparecem no 🩺 Diagnóstico)
+  const MMK = 'v40vx-mismatch';
+  function noteMismatch(it, got, want) {
+    try { const m = JSON.parse(localStorage.getItem(MMK) || '{}'); if (got === want) delete m[it.key]; else m[it.key] = { n: V40.cleanName(it).slice(0, 40), tmdb: got, lista: want }; localStorage.setItem(MMK, JSON.stringify(m)); } catch (e) {}
+  }
+  V40.vxMismatchTxt = function () {
+    let m = {}; try { m = JSON.parse(localStorage.getItem(MMK) || '{}'); } catch (e) {}
+    const L = Object.keys(m).map(k => `${m[k].n} (TMDB ${m[k].tmdb} × lista ${m[k].lista})`);
+    const at = localStorage.getItem(MMK + '-at');
+    return `Séries com episódios diferentes do TMDB: ${L.length}${at ? ' (conferido ' + at.slice(0, 10) + ')' : ' (ainda não conferido)'}${L.length ? '\n  ' + L.join('\n  ') : ''}`;
+  };
+  // confere todas as séries 1x por semana, devagar, sem atrapalhar (só com a chave do TMDB)
+  setTimeout(async () => {
+    try {
+      if (!key() || window.V40_LIST) return;
+      const at = localStorage.getItem(MMK + '-at'); if (at && Date.now() - new Date(at).getTime() < 7 * 864e5) return;
+      for (const it of items.filter(i => { const c = catOf(i); return c && c.type === 'tv' && c.x.s != null && !isTrio(i); })) {
+        if (!infoOf(it).tmdbId) continue;
+        try { await episodesOf(it); } catch (e) {}
+        await new Promise(r => setTimeout(r, 400));
+      }
+      localStorage.setItem(MMK + '-at', new Date().toISOString());
+    } catch (e) {}
+  }, 25000);
   // episódios do item, alinhados com a contagem da lista (só usa os dados se a conta bater)
   async function episodesOf(it) {
     const c = catOf(it), info = infoOf(it), eps = extractEpsCount(it.text) || 1;
@@ -162,6 +197,7 @@
     if (pre) { const sp = await seasonEps(info.tmdbId, 0); const hit = sp && sp.find(e => pre.match.test(e.name) || pre.match.test(e.ovEn || '')); seq.push(Object.assign({ s: 0, n: 0, name: pre.name, ov: pre.ov, still: null, rt: pre.rt }, hit ? { still: hit.still } : {}, { name: pre.name, ov: pre.ov })); }
     for (const s of seasons) { const l = await seasonEps(info.tmdbId, s); if (!l) return base; seq = seq.concat(l); }
     if (!Array.isArray(c.x.s) && (c.x.from || c.x.to)) seq = seq.filter(e => e.n >= (c.x.from || 1) && e.n <= (c.x.to || 999));
+    noteMismatch(it, seq.length, eps);
     if (seq.length !== eps) return base;
     return seq.map((e, i) => ({
       name: e.name || base[i].name, ov: e.ov || base[i].ov, ovEn: e.ov ? '' : (e.ovEn || base[i].ovEn),

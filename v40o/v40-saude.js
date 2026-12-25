@@ -159,9 +159,10 @@
       `Nuvem: ${ss.auto ? 'envio automático ligado' : 'envio automático DESLIGADO'}${ss.lastPushAt ? ' · último envio ' + new Date(ss.lastPushAt).toLocaleString('pt-BR') : ''}`,
       `Erros recentes: ${errs.length}${errs.length ? '\n  ' + errs.slice(0, 5).map(e => `${e.at.slice(5, 16)} ${e.msg}`).join('\n  ') : ''}`,
       `Jogos refeitos por nota: ${(V40.get('diag-redo', []) || []).length}${(V40.get('diag-redo', []) || []).length ? '\n  ' + (V40.get('diag-redo', []) || []).slice(0, 5).map(r => `${r.at.slice(5, 16)} ${r.who} (${r.n} jogos) ← ${r.why}`).join('\n  ') : ''}`,
+      V40.vxMismatchTxt ? V40.vxMismatchTxt() : '',
       `Conflitos de sincronização: ${conf.length}${conf.length ? '\n  ' + conf.slice(0, 5).map(c => `${c.at.slice(5, 16)} ${c.name || c.k}: daqui ${c.mine} → nuvem ${c.cloud}`).join('\n  ') : ''}`,
     ];
-    const txt = lines.join('\n');
+    const txt = lines.filter(Boolean).join('\n');
     const mb = V40.modal(`<h3>🩺 Diagnóstico</h3><p class="v40-muted">Se algo der errado, toque em copiar e cole pro Claude.</p><pre style="white-space:pre-wrap;font-size:.75rem;background:#16161c;padding:10px;border-radius:10px">${esc(txt)}</pre>
       <div class="dash-actions"><button class="v40-primary" id="v40DiagCopy">📋 Copiar</button><button id="v40DiagClr">🧽 Limpar erros e conflitos</button></div>`);
     mb.querySelector('#v40DiagCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(txt); V40.toast('📋 Copiado'); } catch (e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); V40.toast('📋 Copiado'); } catch (e2) {} ta.remove(); } });
