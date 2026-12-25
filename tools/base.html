@@ -2409,6 +2409,7 @@ function getNext7Items() {
 function buildItemRow(it) {
       const row = document.createElement('div');
       row.className = 'item' + (it.done ? ' done' : '') + (isToday(it) ? ' today' : '');
+      row.dataset.iid = it.id;
 
       if (multiSelectMode) {
         const sel = document.createElement('input');
@@ -4337,6 +4338,18 @@ document.getElementById('btnCalendar').addEventListener('click', () => {
 // acha a linha do item de hoje (ou, se não tiver nada marcado pra hoje, o próximo pendente)
 // e rola até ela — usado ao abrir a lista, ao trocar de aba pra ela e pelo botão 🎯.
 function scrollToTodayItem(smooth) {
+  // 25/12/2026: item do dia já marcado → vai pro próximo pendente (antes procurava pelo texto e se perdia)
+  try {
+    const nx = sortItems(items.filter(i => isToday(i)))[0] || sortItems(items.filter(i => !i.done))[0];
+    if (nx && nx.phase && collapsedPhases.has(nx.phase)) { collapsedPhases.delete(nx.phase); render(); }
+    if (nx) return setTimeout(() => {
+      const target = document.querySelector(`.item[data-iid="${nx.id}"]`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+      target.style.outline = '2px solid var(--gold)';
+      setTimeout(() => target.style.outline = '', 1500);
+    }, 150);
+  } catch (e) { console.error(e); }
   setTimeout(() => {
     let target = document.querySelector('.item.today');
     if (!target) {
