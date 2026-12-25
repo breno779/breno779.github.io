@@ -334,10 +334,11 @@
     const cd = closeDate(k), t0 = V40.today();
     if (!cd || t0 >= cd) return { limited: false, per, rounds, round, inRound, left: remaining, remaining };
     const days = Math.max(1, Math.round((new Date(cd + 'T12:00:00') - new Date(t0 + 'T12:00:00')) / 864e5));
-    const rpd = Math.ceil(rounds / days), limit = rpd * per;
+    // 🐢 25/12/2026: ritmo pelas rodadas que FALTAM ÷ dias que faltam (antes era o total ÷ dias, e acelerava até acabar dias antes)
+    const remR = Math.ceil(remaining / per), rpd = Math.max(1, Math.ceil(remR / days)), limit = rpd * per;
     const used = st.day && st.day.d === t0 ? (st.day.n || 0) : 0;
     // 🏦 o que sobrou dos dias anteriores acumula (21/12/2026)
-    const bank = st.day && V40.bankNow ? V40.bankNow(st.day, st.day.n || 0, limit) : 0;
+    const bank = 0;   // o que sobrou já volta sozinho (faltam mais rodadas pros dias que restam)
     // ⚖️ fim do dia com todo mundo igual (22/12/2026): termina a rodada começada / joga o plano de igualar fora do limite
     let even = 0, evenTo = 0, inR = 0, catchUp = false;
     try {
@@ -718,7 +719,7 @@
       `;
       const di = dayInfo(k, st, pr), L = di.left;
       h += `<div class="v40-tp-day"><b>🗓️ Rodada ${di.round} de ${di.rounds}</b> <span class="v40-muted">· faltam ${di.inRound} jogo(s) nesta rodada</span><br>${di.even ? `<span style="color:#3ecf8e;font-weight:700">${di.catchUp ? `🆕 Time atrasado (nota mudou / título novo) joga até chegar a ${di.evenTo} jogos: ${di.even} jogo(s) fora do limite` : di.evenTo ? `⚖️ Igualar: todo mundo chega a ${di.evenTo} jogos (${di.even} jogo(s) fora do limite)` : `🔁 Terminar a rodada: ${di.even} jogo(s) (fora do limite)`}</span><br>` : ''}`
-        + (di.limited ? `<span class="v40-muted">Limite de hoje: <b>${di.limit + (di.bank || 0)}</b> jogos (${di.rpd} rodada${di.rpd > 1 ? 's' : ''}: ${di.rounds} rodadas ÷ ${di.days} dia${di.days > 1 ? 's' : ''} até ${whenTxt(k)}${di.bank ? ` · 🏦 +${di.bank} acumulados dos dias anteriores` : ''}) · jogados hoje ${di.used} · pode jogar mais <b>${L}</b></span>` : `<span class="v40-muted">Sem limite por dia — faltam ${left} jogos.</span>`) + `</div>`;
+        + (di.limited ? `<span class="v40-muted">Limite de hoje: <b>${di.limit + (di.bank || 0)}</b> jogos (${di.rpd} rodada${di.rpd > 1 ? 's' : ''}: ${Math.ceil(di.remaining / di.per)} rodadas que faltam ÷ ${di.days} dia${di.days > 1 ? 's' : ''} até ${whenTxt(k)}${di.bank ? ` · 🏦 +${di.bank} acumulados dos dias anteriores` : ''}) · jogados hoje ${di.used} · pode jogar mais <b>${L}</b></span>` : `<span class="v40-muted">Sem limite por dia — faltam ${left} jogos.</span>`) + `</div>`;
       if (L <= 0) h += `<div class="v40-daydone">🗓️ <b>O limite de hoje da ${T} acabou.</b><br><span class="v40-muted">Amanhã libera mais (e cada título novo que você terminar aumenta o limite).</span></div>`;
       else {
         const pres = [5, 10, 20, 30, 40, 50, 75, 100, 150, 200].filter(x => x < L);
