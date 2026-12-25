@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta') return;
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = 'v40.12.2 beta';
+  V40.VERSION_LABEL = 'v40.12.3 beta';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -66,6 +66,8 @@
   .vx-tabs{display:flex;gap:28px;border-bottom:1px solid rgba(255,255,255,.15);margin:8px 0 18px}
   .vx-tabs button{background:none;border:none;color:#ccc;letter-spacing:2.5px;font-size:.95rem;padding:10px 0;cursor:pointer;border-bottom:3px solid transparent}
   .vx-tabs button.on{color:#fff;border-bottom-color:#fff;font-weight:700}
+  .vx-sel{appearance:none;-webkit-appearance:none;border:none;color:#fff;font:inherit;font-size:.95rem;cursor:pointer;background:rgba(255,255,255,.1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;border-radius:24px;padding:9px 40px 9px 16px;margin-bottom:14px}
+  .vx-sel option{color:#111}
   .vx-season{display:inline-block;background:rgba(255,255,255,.1);border-radius:24px;padding:8px 16px;margin-bottom:14px;font-size:.95rem}
   .vx-eps.interleaved-list{max-height:none;overflow:visible}
   .vx-eps .vx-eprow{display:flex;gap:16px;align-items:flex-start;padding:10px;border:none;background:none;margin:0 -10px;cursor:default;border-radius:14px}
@@ -178,6 +180,21 @@
     try { render(); } catch (e) {}
   }
 
+  // ---------- outras temporadas da mesma série (cada temporada é um item da lista) ----------
+  function siblings(it) {
+    const c = catOf(it); if (!c || c.type !== 'tv') return [it];
+    const first = x => { const cc = catOf(x); const s = cc && cc.x.s; return (Array.isArray(s) ? s[0] : (s || 0)) * 1000 + ((cc && cc.x.from) || 0); };
+    const out = items.filter(i => { const cc = catOf(i); return cc && cc.type === 'tv' && cc.en === c.en && !isTrio(i); });
+    if (!out.some(i => i.id === it.id)) out.push(it);
+    return out.sort((a, b) => first(a) - first(b));
+  }
+  function seasonLabel(it) {
+    const c = catOf(it); if (!c) return V40.cleanName(it);
+    const s = c.x.s;
+    if (Array.isArray(s)) return `Temporadas ${s[0]}–${s[s.length - 1]}`;
+    if (s == null) return V40.cleanName(it);
+    return `Temporada ${s}` + (c.x.from || c.x.to ? ` · ep. ${c.x.from || 1}–${c.x.to || '…'}` : '');
+  }
   // ---------- página estilo Disney+ ----------
   let cur = null;
   function close() {
@@ -267,7 +284,8 @@
       const it2 = items.find(i => i.id === it.id) || it;
       const done = it2.done ? new Array(eps).fill(true) : (it2.epDone || []);
       const fallImg = info.backdrop ? IMG + 'w400' + info.backdrop : (V40.posterUrl ? V40.posterUrl(it2, 'w342') : null);
-      box.innerHTML = `<div class="vx-season">${esc(info.seasonName || (c && typeof c.x.s === 'number' ? 'Temporada ' + c.x.s : V40.cleanName(it2)))}</div>
+      const sib = siblings(it2);
+      box.innerHTML = `${sib.length > 1 ? `<select class="vx-sel">${sib.map(o => `<option value="${o.id}" ${o.id === it2.id ? 'selected' : ''}>${esc(seasonLabel(o))}${o.done ? ' ✓' : ''}</option>`).join('')}</select>` : `<div class="vx-season">${esc(info.seasonName || (c && typeof c.x.s === 'number' ? 'Temporada ' + c.x.s : V40.cleanName(it2)))}</div>`}
         <div class="interleaved-list vx-eps">${list.map((e, i) => {
           const d = episodeDateFor(it2, i, eps), ds = d ? d.split('-').reverse().slice(0, 2).join('/') : '', stc = epRowStatusClass(d, !!done[i]);
           const img = e.img || fallImg;
@@ -290,6 +308,8 @@
         if (cb.checked) row.classList.remove('iv-today', 'iv-overdue');
       }));
       try { wireEpRateInputs(() => items.find(i => i.id === it.id) || it, () => eps); } catch (e) {}
+      const sel = box.querySelector('.vx-sel');
+      if (sel) sel.addEventListener('change', () => { const o = items.find(i => String(i.id) === sel.value); if (o) open(o, null, true); });
       if (!box.dataset.scrolled) {
         const tg = box.querySelector('.vx-eprow.iv-today') || box.querySelector('.vx-eprow.iv-overdue');
         if (tg) { box.dataset.scrolled = '1'; setTimeout(() => { try { tg.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 500); }
@@ -299,8 +319,8 @@
     draw(base);
     try { const list = await episodesOf(it); if (cur && cur.it.id === it.id) draw(list); } catch (e) { console.error(e); }
   }
-  function open(it, fromEl) {
-    if (cur) close();
+  function open(it, fromEl, instant) {
+    if (cur) { if (instant) { const o = cur.ov; cur = null; o.remove(); } else close(); }
     const c = catOf(it);
     const kind = simpleKind(it) === 'serie' && !(c && c.type === 'ep') ? 'series' : 'movie';
     if (kind === 'series' && isTrio(it)) { try { showInterleavedModal(it); } catch (e) {} return; }
@@ -318,7 +338,8 @@
     document.body.appendChild(ov);
     cur = { ov, it };
     document.documentElement.style.overflow = 'hidden';
-    requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('open')));
+    if (instant) { ov.classList.add('open'); const pg = ov.querySelector('.vx-page'); pg.style.transition = 'none'; requestAnimationFrame(() => { pg.style.transition = ''; }); }
+    else requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('open')));
     ov.querySelector('.vx-x').addEventListener('click', close);
     ov.addEventListener('click', ev => { if (ev.target === ov) close(); });
     wireHead(it, kind, ov.querySelector('.vx-hd'));
