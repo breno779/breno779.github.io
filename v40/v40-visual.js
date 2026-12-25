@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta') return;
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = 'v40.12 beta';
+  V40.VERSION_LABEL = 'v40.12.1 beta';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -35,6 +35,12 @@
   body.v40vx .vx-epname{font-weight:800;margin:2px 0}
   body.v40vx .vx-sum{font-size:.82rem;color:var(--paper,#ddd);opacity:.85;margin:3px 0;line-height:1.35}
   body.v40vx .vx-dur{font-size:.78rem;color:var(--muted,#999)}
+  /* 🎨 fundo novo (v40.12.1): azul-escuro com brilho em cima, estilo Disney+, sem os pontinhos */
+  body.v40vx:not(.light){background:radial-gradient(ellipse 110% 55% at 50% -8%,#2b3657 0%,rgba(26,29,41,0) 62%),linear-gradient(180deg,#1a1d29 0%,#11131b 55%,#0c0d12 100%) !important;background-attachment:fixed !important}
+  body.v40vx:not(.light) .halftone{display:none}
+  body.v40vx:not(.light) .item{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);border-radius:14px;margin:8px 0;transition:background .2s}
+  body.v40vx:not(.light) .item:hover{background:rgba(255,255,255,.06)}
+  body.v40vx:not(.light) .sticky-progress{background:rgba(17,19,27,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
   .vx-ov{position:fixed;inset:0;z-index:48;background:rgba(0,0,0,0);transition:background .35s}
   .vx-ov.open{background:rgba(0,0,0,.72)}
   .vx-page{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#0e0f14;color:#f2f2f2;transform:scale(.12);opacity:0;border-radius:28px;transition:transform .45s cubic-bezier(.2,.85,.25,1),opacity .3s,border-radius .45s}
