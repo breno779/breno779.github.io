@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.3 beta' : 'v40.12.3';
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.4 beta' : 'v40.12.4';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -165,7 +165,8 @@
     if (seq.length !== eps) return base;
     return seq.map((e, i) => ({
       name: e.name || base[i].name, ov: e.ov || base[i].ov, ovEn: e.ov ? '' : (e.ovEn || base[i].ovEn),
-      img: e.still ? IMG + 'w400' + e.still : base[i].img, rt: e.rt, code: base[i].code || `T${e.s}E${e.n}`
+      img: e.still ? IMG + 'w400' + e.still : base[i].img, rt: e.rt, code: base[i].code || `T${e.s}E${e.n}`,
+      s: e.s === 0 ? seasons[0] : e.s
     }));
   }
 
@@ -300,21 +301,36 @@
   async function renderEps(it, box) {
     const eps = extractEpsCount(it.text) || 1;
     const info = infoOf(it), c = catOf(it);
+    let last = null;
     const draw = list => {
+      last = list;
       const it2 = items.find(i => i.id === it.id) || it;
       const done = it2.done ? new Array(eps).fill(true) : (it2.epDone || []);
+      // 📂 item com várias temporadas (ex.: Homem-Aranha T1 a T3): uma temporada por vez, como no Disney+
+      const ss = [...new Set(list.map(e => e.s).filter(x => x != null))];
+      const multi = ss.length > 1;
+      if (multi && !ss.includes(+box.dataset.season)) {
+        const t = todayIso(); let k = list.findIndex((e, i) => !done[i] && episodeDateFor(it2, i, eps) === t);
+        if (k < 0) k = list.findIndex((e, i) => !done[i]);
+        box.dataset.season = String(list[k < 0 ? 0 : k].s);
+      }
+      const curS = multi ? +box.dataset.season : null;
+      const pos = []; { const cnt = {}; list.forEach((e, i) => { cnt[e.s] = (cnt[e.s] || 0) + 1; pos[i] = cnt[e.s]; }); }
       const fallImg = info.backdrop ? IMG + 'w400' + info.backdrop : (V40.posterUrl ? V40.posterUrl(it2, 'w342') : null);
       const sib = siblings(it2);
-      box.innerHTML = `${sib.length > 1 ? `<select class="vx-sel">${sib.map(o => `<option value="${o.id}" ${o.id === it2.id ? 'selected' : ''}>${esc(seasonLabel(o))}${o.done ? ' ✓' : ''}</option>`).join('')}</select>` : `<div class="vx-season">${esc(info.seasonName || (c && typeof c.x.s === 'number' ? 'Temporada ' + c.x.s : V40.cleanName(it2)))}</div>`}
+      const opts = [].concat(...sib.map(o => o.id === it2.id && multi ? ss.map(x => ({ v: 's:' + x, t: `Temporada ${x}`, sel: x === curS, ok: list.every((e, i) => e.s !== x || done[i]) })) : [{ v: String(o.id), t: seasonLabel(o), sel: o.id === it2.id, ok: o.done }]));
+      box.innerHTML = `${opts.length > 1 ? `<select class="vx-sel">${opts.map(o => `<option value="${o.v}" ${o.sel ? 'selected' : ''}>${esc(o.t)}${o.ok ? ' ✓' : ''}</option>`).join('')}</select>` : `<div class="vx-season">${esc(info.seasonName || (c && typeof c.x.s === 'number' ? 'Temporada ' + c.x.s : V40.cleanName(it2)))}</div>`}
         <div class="interleaved-list vx-eps">${list.map((e, i) => {
+          if (multi && e.s !== curS) return '';
+          const no = multi ? pos[i] : i + 1, code = multi ? `T${e.s}E${pos[i]}` : e.code;
           const d = episodeDateFor(it2, i, eps), ds = d ? d.split('-').reverse().slice(0, 2).join('/') : '', stc = epRowStatusClass(d, !!done[i]);
           const img = e.img || fallImg;
           const ov = e.ov || (e.ovEn ? e.ovEn : '');
           return `<div class="interleaved-row vx-eprow ${done[i] ? 'vx-done' : ''}${stc}">
             <div class="vx-st" ${img ? `style="background-image:url('${img}')"` : ''}>${done[i] ? '<div class="ck">✓</div><div class="bar"></div>' : ''}</div>
-            <div class="vx-et"><h5>${i + 1}. ${esc(e.name || (e.code || 'Episódio ' + (i + 1)))}</h5>
+            <div class="vx-et"><h5>${no}. ${esc(e.name || (code || 'Episódio ' + no))}</h5>
               ${ov ? `<p>${esc(ov)}${!e.ov && e.ovEn ? ' <span class="vx-note">(em inglês)</span>' : ''}</p>` : ''}
-              <div class="ln">${e.rt ? `<span>${fmtMin(e.rt)}</span>` : ''}${e.code ? `<span class="dt">${esc(e.code)}</span>` : ''}${ds && !done[i] ? `<span class="dt iv-date">${stc.includes('today') ? 'HOJE' : '📅 ' + ds}</span>` : ''}
+              <div class="ln">${e.rt ? `<span>${fmtMin(e.rt)}</span>` : ''}${code ? `<span class="dt">${esc(code)}</span>` : ''}${ds && !done[i] ? `<span class="dt iv-date">${stc.includes('today') ? 'HOJE' : '📅 ' + ds}</span>` : ''}
                 <label><input type="checkbox" data-ep="${i}" ${done[i] ? 'checked' : ''} ${it2.done ? 'disabled' : ''}> Visto</label>
                 ${epRateInputHtml(it2, i) ? `<span>⭐ ${epRateInputHtml(it2, i)}</span>` : ''}</div>
             </div></div>`;
@@ -329,7 +345,10 @@
       }));
       try { wireEpRateInputs(() => items.find(i => i.id === it.id) || it, () => eps); } catch (e) {}
       const sel = box.querySelector('.vx-sel');
-      if (sel) sel.addEventListener('change', () => { const o = items.find(i => String(i.id) === sel.value); if (o) open(o, null, true); });
+      if (sel) sel.addEventListener('change', () => {
+        if (sel.value.startsWith('s:')) { box.dataset.season = sel.value.slice(2); draw(last); try { box.scrollIntoView({ block: 'start' }); } catch (e) {} return; }
+        const o = items.find(i => String(i.id) === sel.value); if (o) open(o, null, true);
+      });
       if (!box.dataset.scrolled) {
         const tg = box.querySelector('.vx-eprow.iv-today') || box.querySelector('.vx-eprow.iv-overdue');
         if (tg) { box.dataset.scrolled = '1'; setTimeout(() => { try { tg.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 500); }
