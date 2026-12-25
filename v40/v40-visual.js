@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12 beta' : 'v40.12';
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.1 beta' : 'v40.12.1';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -61,6 +61,10 @@
   .vx-rate .rating-num,.vx-rate input{font-weight:800;font-size:1.15rem;min-width:2.2em;text-align:center;cursor:pointer}
   .vx-rate input{width:4em;background:#222;color:#fff;border:1px solid #555;border-radius:6px}
   .vx-ic{background:rgba(255,255,255,.12);border:none;color:#fff;border-radius:10px;padding:10px 14px;font-size:.85rem;cursor:pointer;text-decoration:none}
+  .vx-prov{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-4px 0 14px;font-size:.85rem}
+  .vx-prov .pv{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:20px;padding:4px 12px 4px 4px}
+  .vx-prov .pv img{width:26px;height:26px;border-radius:50%}
+  .vx-prov small{opacity:.7}
   .vx-ov-p{font-size:1rem;line-height:1.45;opacity:.92;margin:0}
   .vx-body{padding:0 max(24px,5vw) 60px;max-width:1150px}
   .vx-tabs{display:flex;gap:28px;border-bottom:1px solid rgba(255,255,255,.15);margin:8px 0 18px}
@@ -232,8 +236,17 @@
       <div class="vx-logo-wrap"><h1 class="vx-title">${esc(title)}</h1></div>
       <div class="vx-meta">${meta.map(m => `<span>${esc(m)}</span>`).join('<span>•</span>')}${info.vote ? `<span class="bd">TMDB ${info.vote.toFixed(1)}</span>` : ''}</div>
       <div class="vx-acts">${watchBtn}${rateHtml(it)}${info.trailer ? `<a class="vx-ic" href="https://www.youtube.com/watch?v=${encodeURIComponent(info.trailer.key)}" target="_blank" rel="noopener">🎞️ TRAILER</a>` : ''}</div>
+      ${provHtml(it)}
       ${short ? `<p class="vx-ov-p">${esc(short)}</p>` : ''}
     </div>`;
+  }
+  // 📺 onde assistir (TMDB, Brasil) — saiu da linha da lista e veio pra cá (v40.12.1)
+  function provHtml(it) {
+    const p = infoOf(it).providers;
+    const L = p && p.stream && p.stream.length ? p.stream : null;
+    if (!L) { const w = (typeof whereToWatch === 'function') ? whereToWatch(it) : ''; return w ? `<div class="vx-prov"><small>Onde assistir:</small><span class="pv" style="padding-left:12px">📺 ${esc(w)}</span></div>` : ''; }
+    const seen = new Set();
+    return `<div class="vx-prov"><small>Onde assistir:</small>${L.filter(x => { const n = x.n.replace(/ Standard with Ads| Amazon Channel| with Ads/i, ''); if (seen.has(n)) return false; seen.add(n); return true; }).slice(0, 4).map(x => `<span class="pv">${x.logo ? `<img src="${IMG}w92${x.logo}" alt="">` : ''}${esc(x.n.replace(/ Standard with Ads| with Ads/i, ''))}</span>`).join('')}</div>`;
   }
   function wireHead(it, kind, root) {
     root.querySelectorAll('.vx-rate [data-r]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); adjustRating(it.id, +b.dataset.r); setTimeout(() => refreshHead(it, kind), 80); }));
@@ -371,6 +384,8 @@
       const c = catOf(it), info = infoOf(it);
       if (simpleKind(it) === 'jogo') return;
       let th = row.querySelector('.v40-thumb');
+      // v40.12.1: sem estimativa de duração e sem o "📺 Disney Plus" na linha — os dois ficam na página da capa
+      mainCol.querySelectorAll(':scope > .media-info, :scope > .v40-prov').forEach(x => x.remove());
       if (c && c.type === 'ep') {
         // What If…? avulso: linha no formato de episódio do Disney+
         row.classList.add('vx-eprow-item');
