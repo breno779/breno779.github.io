@@ -25,9 +25,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'tools' / 'base.html'
 BUILD = time.strftime('%Y%m%d%H%M')
 VERSION = 'v40.11.33'
+BETA_VERSION = 'v40.12'   # 25/12/2026: visual novo estilo Disney+ só na beta
 
 V40_SCRIPTS = ['v40-catalog.js', 'v40-core.js', 'v40-futcast.js', 'v40-futebol.js', 'v40-fut2.js', 'v40-liga.js', 'v40-stats.js', 'v40-fun.js', 'v40-data.js',
-               'v40-content.js', 'v40-sync.js', 'v40-pedidos.js', 'v40-eps.js', 'v40-mundial.js', 'v40-fimlista.js', 'v40-temporadas.js', 'v40-artilharia.js', 'v40-numeros.js', 'v40-copas.js', 'v40-diversao.js', 'v40-bet.js', 'v40-cron.js', 'v40-lista.js', 'v40-comemo.js', 'v40-telas.js', 'v40-guard.js', 'v40-extra.js', 'v40-system.js', 'v40-faxina.js', 'v40-ponte.js', 'v40-saude.js']
+               'v40-content.js', 'v40-sync.js', 'v40-pedidos.js', 'v40-eps.js', 'v40-mundial.js', 'v40-fimlista.js', 'v40-temporadas.js', 'v40-artilharia.js', 'v40-numeros.js', 'v40-copas.js', 'v40-diversao.js', 'v40-bet.js', 'v40-cron.js', 'v40-lista.js', 'v40-comemo.js', 'v40-telas.js', 'v40-guard.js', 'v40-extra.js', 'v40-system.js', 'v40-faxina.js', 'v40-ponte.js', 'v40-saude.js', 'v40-visual.js']
 
 
 def sub_once(text, old, new, label):
@@ -295,7 +296,7 @@ def build_beta(base):
     s = sub_once(s, 'function pullFromCloudNow() {\n', 'function pullFromCloudNow() {\n  return; // beta: nunca puxa nada da nuvem do app\n', 'pull')
     s = sub_once(s, 'initCloudSync();\n\n</script>', '\n</script>', 'init sync')
     s = sub_once(s, 'setTimeout(maybeAutoBackup, 1500);\n', '', 'auto backup')
-    s = re.sub(r"const APP_VERSION = '[^']+';", f"const APP_VERSION = '{VERSION} beta';", s, count=1)
+    s = re.sub(r"const APP_VERSION = '[^']+';", f"const APP_VERSION = '{BETA_VERSION} beta';", s, count=1)
     return s
 
 
