@@ -1,7 +1,7 @@
 /* =====================================================================
  * UCM Watchlist — v40.12 BETA — 🎞️ visual novo estilo Disney+ (25/12/2026, pedido)
  *
- *  Só liga na BETA (window.V40_MODE === 'beta'). O app oficial não muda.
+ *  v40.12: liga na beta e no oficial (a lista do amigo não muda).
  *  · Filmes e séries: capa maior na lista, marcar/nota direto na linha (sem abrir nada).
  *    Tocar na capa abre, com animação, uma página no estilo do Disney+:
  *      - filme: imagem grande, logo, ano/duração/gênero, sinopse, marcar e nota
@@ -14,10 +14,10 @@
  * ===================================================================== */
 (function () {
   'use strict';
-  if (window.V40_MODE !== 'beta') return;
+  if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = 'v40.12.3 beta';
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12 beta' : 'v40.12';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();

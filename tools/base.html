@@ -2923,7 +2923,7 @@ function showSingleSeriesModal(it) {
       save();
       if (syncSeriesRatings()) { save(); render(); }
       // ⏩ 25/12/2026: adiantou episódios → o resto (e a lista depois) anda pra frente sozinho
-      try { if (!it.done && !it.epDates && !window.V40_LIST) {
+      try { if (!it.done && !it.epDates) {
         const nx = it.epDone.findIndex((v, e) => e < eps && !v);
         if (nx >= 0) {
           const tmr = new Date(); tmr.setDate(tmr.getDate() + 1); const tIso = fmtDateISO(tmr);

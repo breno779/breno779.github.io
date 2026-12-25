@@ -1,0 +1,417 @@
+/* =====================================================================
+ * UCM Watchlist — v40.12 BETA — 🎞️ visual novo estilo Disney+ (25/12/2026, pedido)
+ *
+ *  v40.12: liga na beta e no oficial (a lista do amigo não muda).
+ *  · Filmes e séries: capa maior na lista, marcar/nota direto na linha (sem abrir nada).
+ *    Tocar na capa abre, com animação, uma página no estilo do Disney+:
+ *      - filme: imagem grande, logo, ano/duração/gênero, sinopse, marcar e nota
+ *        (aba VISÃO GERAL) + aba DETALHES (a ficha de sempre: elenco, onde assistir…)
+ *      - série: o mesmo topo + aba EPISÓDIOS (todos um embaixo do outro, com a capa
+ *        oficial de cada episódio, nome, resuminho, duração, marcar e nota) + DETALHES
+ *  · What If…? T1/T2 (episódios avulsos): a linha da lista vira um episódio do Disney+
+ *    (capa do episódio na horizontal, nome, resuminho e duração).
+ *  Dados: TMDB (chave do aparelho, Config ▸ Dados de fora) e TVmaze, guardados no aparelho.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
+  const V40 = window.V40;
+  if (!V40) return;
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12 beta' : 'v40.12';
+  const IMG = 'https://image.tmdb.org/t/p/';
+  const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
+  const catOf = it => (V40.catOf ? V40.catOf(it) : null);
+  const infoOf = it => (V40.extInfo ? V40.extInfo(it) : null) || {};
+  const isTrio = it => !!it.epDates;
+  const fmtMin = m => !m ? '' : m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? (m % 60) + 'min' : ''}` : `${m}min`;
+
+  // ---------- estilo ----------
+  const css = `
+  body.v40vx .item .v40-thumb.vx-big{width:74px;height:111px;object-fit:cover;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.45);cursor:pointer;flex:0 0 auto;margin-right:12px;transition:transform .15s}
+  body.v40vx .item .v40-thumb.vx-big:active{transform:scale(.95)}
+  body.v40vx .item .vx-ph{width:74px;height:111px;border-radius:8px;background:linear-gradient(135deg,#232838,#151821);display:flex;align-items:center;justify-content:center;font-size:30px;cursor:pointer;flex:0 0 auto;margin-right:12px}
+  body.v40vx .item.vx-eprow-item .v40-thumb,body.v40vx .item.vx-eprow-item .vx-wide{width:min(38%,230px);aspect-ratio:16/9;height:auto;object-fit:cover;border-radius:8px;cursor:pointer;flex:0 0 auto;margin-right:12px;background:#1b1e29}
+  body.v40vx .vx-epname{font-weight:800;margin:2px 0}
+  body.v40vx .vx-sum{font-size:.82rem;color:var(--paper,#ddd);opacity:.85;margin:3px 0;line-height:1.35}
+  body.v40vx .vx-dur{font-size:.78rem;color:var(--muted,#999)}
+  /* 🎨 fundo novo (v40.12.1): azul-escuro com brilho em cima, estilo Disney+, sem os pontinhos */
+  body.v40vx:not(.light){background:radial-gradient(ellipse 110% 55% at 50% -8%,#2b3657 0%,rgba(26,29,41,0) 62%),linear-gradient(180deg,#1a1d29 0%,#11131b 55%,#0c0d12 100%) !important;background-attachment:fixed !important}
+  body.v40vx:not(.light) .halftone{display:none}
+  body.v40vx:not(.light) .item{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);border-radius:14px;margin:8px 0;transition:background .2s}
+  body.v40vx:not(.light) .item:hover{background:rgba(255,255,255,.06)}
+  body.v40vx:not(.light) .sticky-progress{background:rgba(17,19,27,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .vx-ov{position:fixed;inset:0;z-index:48;background:rgba(0,0,0,0);transition:background .35s}
+  .vx-ov.open{background:rgba(0,0,0,.72)}
+  .vx-page{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#0e0f14;color:#f2f2f2;transform:scale(.12);opacity:0;border-radius:28px;transition:transform .45s cubic-bezier(.2,.85,.25,1),opacity .3s,border-radius .45s}
+  .vx-ov.open .vx-page{transform:none;opacity:1;border-radius:0}
+  .vx-x{position:fixed;top:max(14px,env(safe-area-inset-top));right:16px;z-index:3;width:44px;height:44px;border-radius:50%;border:none;background:rgba(20,20,26,.75);color:#fff;font-size:22px;cursor:pointer}
+  .vx-hero{position:relative;min-height:min(62vh,560px);background:#14161d center/cover no-repeat;display:flex;align-items:flex-end}
+  .vx-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(14,15,20,.95) 0%,rgba(14,15,20,.6) 45%,rgba(14,15,20,0) 75%),linear-gradient(0deg,#0e0f14 0%,rgba(14,15,20,0) 40%)}
+  .vx-hd{position:relative;z-index:1;padding:28px max(24px,5vw) 18px;max-width:640px}
+  .vx-logo{max-width:min(380px,70vw);max-height:150px;object-fit:contain;object-position:left bottom;display:block;margin-bottom:14px;filter:drop-shadow(0 2px 8px rgba(0,0,0,.6))}
+  .vx-title{font-family:'Bangers',cursive;font-size:2.4rem;letter-spacing:1px;margin:0 0 10px;line-height:1}
+  .vx-meta{font-size:.9rem;opacity:.85;margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .vx-meta .bd{border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:0 6px;font-size:.78rem}
+  .vx-acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .vx-main{border:none;border-radius:10px;padding:12px 26px;font-weight:800;letter-spacing:1.5px;font-size:.95rem;background:#f2f2f2;color:#111;cursor:pointer;min-width:220px}
+  .vx-main.on{background:#2fbf71;color:#fff}
+  .vx-rate{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border-radius:10px;padding:6px 10px}
+  .vx-rate button{background:none;border:none;color:#fff;font-size:1rem;cursor:pointer;padding:4px 6px}
+  .vx-rate .rating-num,.vx-rate input{font-weight:800;font-size:1.15rem;min-width:2.2em;text-align:center;cursor:pointer}
+  .vx-rate input{width:4em;background:#222;color:#fff;border:1px solid #555;border-radius:6px}
+  .vx-ic{background:rgba(255,255,255,.12);border:none;color:#fff;border-radius:10px;padding:10px 14px;font-size:.85rem;cursor:pointer;text-decoration:none}
+  .vx-ov-p{font-size:1rem;line-height:1.45;opacity:.92;margin:0}
+  .vx-body{padding:0 max(24px,5vw) 60px;max-width:1150px}
+  .vx-tabs{display:flex;gap:28px;border-bottom:1px solid rgba(255,255,255,.15);margin:8px 0 18px}
+  .vx-tabs button{background:none;border:none;color:#ccc;letter-spacing:2.5px;font-size:.95rem;padding:10px 0;cursor:pointer;border-bottom:3px solid transparent}
+  .vx-tabs button.on{color:#fff;border-bottom-color:#fff;font-weight:700}
+  .vx-sel{appearance:none;-webkit-appearance:none;border:none;color:#fff;font:inherit;font-size:.95rem;cursor:pointer;background:rgba(255,255,255,.1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;border-radius:24px;padding:9px 40px 9px 16px;margin-bottom:14px}
+  .vx-sel option{color:#111}
+  .vx-season{display:inline-block;background:rgba(255,255,255,.1);border-radius:24px;padding:8px 16px;margin-bottom:14px;font-size:.95rem}
+  .vx-eps.interleaved-list{max-height:none;overflow:visible}
+  .vx-eps .vx-eprow{display:flex;gap:16px;align-items:flex-start;padding:10px;border:none;background:none;margin:0 -10px;cursor:default;border-radius:14px}
+  .vx-eps .vx-eprow.iv-today{background:rgba(255,209,0,.13);box-shadow:inset 4px 0 0 #ffd100}
+  .vx-eps .vx-eprow.iv-overdue{background:rgba(182,51,44,.16);box-shadow:inset 4px 0 0 #b6332c}
+  .vx-eps .vx-eprow.iv-today .iv-date{background:#ffd100;color:#1a1400;font-weight:700;padding:2px 8px;border-radius:8px;opacity:1}
+  .vx-eps .vx-eprow.vx-done .vx-st{opacity:.55}
+  .vx-st{position:relative;flex:0 0 auto;width:min(36vw,300px);aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#1b1e29 center/cover no-repeat}
+  .vx-st .bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#1fb5e8}
+  .vx-st .ck{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.2rem;color:#fff;text-shadow:0 2px 8px #000}
+  .vx-et{flex:1;min-width:0}
+  .vx-et h5{margin:2px 0 6px;font-size:1.02rem;font-weight:800}
+  .vx-et p{margin:0 0 8px;font-size:.92rem;opacity:.88;line-height:1.4}
+  .vx-et .ln{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:.88rem;opacity:.95}
+  .vx-et label{display:flex;gap:6px;align-items:center;cursor:pointer;background:rgba(255,255,255,.1);border-radius:8px;padding:5px 10px}
+  .vx-et input[type=checkbox]{width:18px;height:18px}
+  .vx-et .ep-rate{width:4.2em;background:#1c1f2a;color:#fff;border:1px solid #444;border-radius:6px;padding:4px}
+  .vx-et .dt{opacity:.6}
+  .vx-det .v40-info{color:#eee}
+  .vx-note{opacity:.6;font-size:.85rem}
+  @media (max-width:600px){.vx-st{width:42vw}.vx-title{font-size:1.9rem}.vx-main{min-width:0;flex:1}}
+  `;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  document.body.classList.add('v40vx');
+
+  // ---------- TMDB: temporada (capa oficial de cada episódio, nome, resumo, duração) e logo ----------
+  const LS = 'v40vx-cache';
+  let cache = {}; try { cache = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { cache = {}; }
+  const keep = () => { try { const ks = Object.keys(cache); if (ks.length > 160) ks.sort((a, b) => cache[a].at - cache[b].at).slice(0, ks.length - 160).forEach(k => delete cache[k]); localStorage.setItem(LS, JSON.stringify(cache)); } catch (e) {} };
+  const fresh = k => cache[k] && (Date.now() - cache[k].at) < 30 * 864e5;
+  async function tmdb(path, params) {
+    const p = new URLSearchParams(Object.assign({ api_key: key() }, params || {}));
+    const r = await fetch(`https://api.themoviedb.org/3${path}?${p}`);
+    if (!r.ok) return null;
+    return r.json();
+  }
+  async function seasonEps(id, s) {
+    const k = `se:${id}:${s}`;
+    if (fresh(k)) return cache[k].v;
+    if (!key()) return null;
+    let d = null; try { d = await tmdb(`/tv/${id}/season/${s}`, { language: 'pt-BR' }); } catch (e) {}
+    if (!d || !Array.isArray(d.episodes)) return null;
+    let en = null;
+    if (d.episodes.some(e => !e.overview)) { try { en = await tmdb(`/tv/${id}/season/${s}`, { language: 'en-US' }); } catch (e) {} }
+    const byEn = {}; if (en && Array.isArray(en.episodes)) en.episodes.forEach(e => { byEn[e.episode_number] = e; });
+    const v = d.episodes.map(e => ({ s, n: e.episode_number, name: e.name || (byEn[e.episode_number] || {}).name || '', ov: e.overview || '', ovEn: e.overview ? '' : ((byEn[e.episode_number] || {}).overview || ''), still: e.still_path || null, rt: e.runtime || null }));
+    cache[k] = { at: Date.now(), v }; keep();
+    return v;
+  }
+  async function logoOf(kind, id) {
+    const k = `logo:${kind}:${id}`;
+    if (fresh(k)) return cache[k].v;
+    if (!key()) return null;
+    let d = null; try { d = await tmdb(`/${kind}/${id}/images`, { include_image_language: 'pt,en,null' }); } catch (e) {}
+    const L = d && Array.isArray(d.logos) ? d.logos : [];
+    L.sort((a, b) => ((a.iso_639_1 === 'pt' ? 0 : a.iso_639_1 === 'en' ? 1 : 2) - (b.iso_639_1 === 'pt' ? 0 : b.iso_639_1 === 'en' ? 1 : 2)) || ((b.vote_average || 0) - (a.vote_average || 0)));
+    const bd = d && Array.isArray(d.backdrops) ? (d.backdrops.find(b => !b.iso_639_1) || d.backdrops[0]) : null;
+    const v = { logo: L[0] ? L[0].file_path : null, bd: bd ? bd.file_path : null };
+    cache[k] = { at: Date.now(), v }; keep();
+    return v;
+  }
+  async function epRuntime(id, s, e) {
+    const k = `ep:${id}:${s}:${e}`;
+    if (fresh(k)) return cache[k].v;
+    if (!key()) return null;
+    let d = null; try { d = await tmdb(`/tv/${id}/season/${s}/episode/${e}`, { language: 'pt-BR' }); } catch (x) {}
+    const v = d ? { rt: d.runtime || null, still: d.still_path || null, name: d.name || null, ov: d.overview || null } : null;
+    cache[k] = { at: Date.now(), v }; keep();
+    return v;
+  }
+
+  // episódios do item, alinhados com a contagem da lista (só usa os dados se a conta bater)
+  async function episodesOf(it) {
+    const c = catOf(it), info = infoOf(it), eps = extractEpsCount(it.text) || 1;
+    const base = Array.from({ length: eps }, (_, e) => ({
+      name: (info.epNamesPtSel && info.epNamesPtSel[e]) || (info.epNames && info.epNames[e]) || '',
+      ov: (info.epSumsPt && info.epSumsPt[e]) || '', ovEn: (info.epSums && info.epSums[e]) || '',
+      img: (info.epImgs && info.epImgs[e]) || null, rt: null,
+      code: V40.epCodeFor ? V40.epCodeFor(it, e) : null
+    }));
+    if (!c || c.type !== 'tv' || c.x.s == null || !info.tmdbId || !key()) return base;
+    const seasons = Array.isArray(c.x.s) ? c.x.s : [c.x.s];
+    let seq = [];
+    for (const s of seasons) { const l = await seasonEps(info.tmdbId, s); if (!l) return base; seq = seq.concat(l); }
+    if (!Array.isArray(c.x.s) && (c.x.from || c.x.to)) seq = seq.filter(e => e.n >= (c.x.from || 1) && e.n <= (c.x.to || 999));
+    if (seq.length !== eps) return base;
+    return seq.map((e, i) => ({
+      name: e.name || base[i].name, ov: e.ov || base[i].ov, ovEn: e.ov ? '' : (e.ovEn || base[i].ovEn),
+      img: e.still ? IMG + 'w400' + e.still : base[i].img, rt: e.rt, code: base[i].code || `T${e.s}E${e.n}`
+    }));
+  }
+
+  // ---------- marcar episódio (mesma regra da janela de episódios) ----------
+  function setEp(it, idx, val, eps) {
+    if (!Array.isArray(it.epDone)) it.epDone = new Array(eps).fill(false);
+    it.epDone[idx] = val;
+    save();
+    if (syncSeriesRatings()) save();
+    try { updateDelayCounter(); updateEndBadge(); } catch (e) {}
+    try {
+      if (!it.done && !it.epDates) {
+        const nx = it.epDone.findIndex((v, e) => e < eps && !v);
+        if (nx >= 0) {
+          const tmr = new Date(); tmr.setDate(tmr.getDate() + 1); const tIso = fmtDateISO(tmr);
+          const due = episodeDateFor(it, nx, eps);
+          if (due && due > tIso) { it.epFrom = tIso; recomputeSchedule(it.id); showToast('⏩ Você adiantou: os próximos episódios e o resto da lista vieram pra frente'); }
+        }
+      }
+    } catch (e) { console.error(e); }
+    try { render(); } catch (e) {}
+  }
+
+  // ---------- outras temporadas da mesma série (cada temporada é um item da lista) ----------
+  function siblings(it) {
+    const c = catOf(it); if (!c || c.type !== 'tv') return [it];
+    const first = x => { const cc = catOf(x); const s = cc && cc.x.s; return (Array.isArray(s) ? s[0] : (s || 0)) * 1000 + ((cc && cc.x.from) || 0); };
+    const out = items.filter(i => { const cc = catOf(i); return cc && cc.type === 'tv' && cc.en === c.en && !isTrio(i); });
+    if (!out.some(i => i.id === it.id)) out.push(it);
+    return out.sort((a, b) => first(a) - first(b));
+  }
+  function seasonLabel(it) {
+    const c = catOf(it); if (!c) return V40.cleanName(it);
+    const s = c.x.s;
+    if (Array.isArray(s)) return `Temporadas ${s[0]}–${s[s.length - 1]}`;
+    if (s == null) return V40.cleanName(it);
+    return `Temporada ${s}` + (c.x.from || c.x.to ? ` · ep. ${c.x.from || 1}–${c.x.to || '…'}` : '');
+  }
+  // ---------- página estilo Disney+ ----------
+  let cur = null;
+  function close() {
+    if (!cur) return;
+    const ov = cur.ov; cur = null;
+    ov.classList.remove('open');
+    document.documentElement.style.overflow = '';
+    setTimeout(() => ov.remove(), 420);
+  }
+  function detailsHtml(it) {
+    let h = '';
+    const orig = V40.modal;
+    try { V40.modal = x => { h = x; return document.createElement('div'); }; V40.openInfo(it); } catch (e) { h = ''; } finally { V40.modal = orig; }
+    return h;
+  }
+  function rateHtml(it) {
+    const auto = simpleKind(it) === 'serie' && seriesHasEpRatings(it) && seriesFullyWatched(it);
+    if (auto) return `<div class="vx-rate"><span>⭐</span><span class="rating-num" title="Média dos episódios">${it.rating || 0}</span><small>média</small></div>`;
+    return `<div class="vx-rate"><span>⭐</span><button data-r="-1">▼</button><span class="rating-num" data-edit="1">${it.rating || 0}</span><button data-r="1">▲</button></div>`;
+  }
+  function headHtml(it, kind) {
+    const c = catOf(it), info = infoOf(it);
+    const title = info.titlePt || V40.cleanName(it);
+    const date = V40.releaseDate ? V40.releaseDate(it) : null;
+    const yr = date ? String(date).slice(0, 4) : (c ? c.year : '');
+    const eps = extractEpsCount(it.text) || 0;
+    const meta = [yr, kind === 'movie' ? fmtMin(info.runtime) : (info.seasonName || (c && typeof c.x.s === 'number' ? `Temporada ${c.x.s}` : '')) + (kind === 'series' && eps ? ` · ${eps} episódios` : ''),
+      (info.genres || []).slice(0, 2).join(', ')].filter(Boolean);
+    const ov = info.overview || '';
+    const short = ov.length > 260 ? ov.slice(0, 250).replace(/\s+\S*$/, '') + '…' : ov;
+    const watchBtn = kind === 'movie'
+      ? `<button class="vx-main ${it.done ? 'on' : ''}" data-act="done">${it.done ? '✓ ASSISTIDO' : '＋ MARCAR COMO VISTO'}</button>`
+      : `<button class="vx-main ${it.done ? 'on' : ''}" data-act="eps">${it.done ? '✓ SÉRIE VISTA' : '▶ EPISÓDIOS'}</button>`;
+    return `<div class="vx-hd">
+      <div class="vx-logo-wrap"><h1 class="vx-title">${esc(title)}</h1></div>
+      <div class="vx-meta">${meta.map(m => `<span>${esc(m)}</span>`).join('<span>•</span>')}${info.vote ? `<span class="bd">TMDB ${info.vote.toFixed(1)}</span>` : ''}</div>
+      <div class="vx-acts">${watchBtn}${rateHtml(it)}${info.trailer ? `<a class="vx-ic" href="https://www.youtube.com/watch?v=${encodeURIComponent(info.trailer.key)}" target="_blank" rel="noopener">🎞️ TRAILER</a>` : ''}</div>
+      ${short ? `<p class="vx-ov-p">${esc(short)}</p>` : ''}
+    </div>`;
+  }
+  function wireHead(it, kind, root) {
+    root.querySelectorAll('.vx-rate [data-r]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); adjustRating(it.id, +b.dataset.r); setTimeout(() => refreshHead(it, kind), 80); }));
+    const n = root.querySelector('.vx-rate [data-edit]');
+    if (n) n.addEventListener('click', ev => {
+      ev.stopPropagation(); startRatingEdit(it.id, n);
+      const inp = root.querySelector('.vx-rate input');
+      if (inp) { const done = () => setTimeout(() => refreshHead(it, kind), 120); inp.addEventListener('blur', done); inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(); }); }
+    });
+    const m = root.querySelector('.vx-main');
+    if (m) m.addEventListener('click', () => {
+      if (m.dataset.act === 'eps') { const t = cur && cur.ov.querySelector('.vx-tabs [data-t="eps"]'); if (t) t.click(); const e = cur && cur.ov.querySelector('.vx-eps'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (!confirm(`${it.done ? 'Desmarcar' : 'Marcar como visto'}: "${V40.cleanName(it).slice(0, 50)}"?`)) return;
+      toggleDone(it.id, null);
+      setTimeout(() => refreshHead(it, kind), 150);
+    });
+  }
+  function refreshHead(it0, kind) {
+    if (!cur) return;
+    const it = items.find(i => i.id === it0.id) || it0;
+    const hero = cur.ov.querySelector('.vx-hero');
+    const old = hero && hero.querySelector('.vx-hd'); if (!old) return;
+    const logo = old.querySelector('.vx-logo');
+    const tmp = document.createElement('div'); tmp.innerHTML = headHtml(it, kind);
+    const nh = tmp.firstElementChild;
+    if (logo) { const w = nh.querySelector('.vx-logo-wrap'); w.innerHTML = ''; w.appendChild(logo); }
+    old.replaceWith(nh); wireHead(it, kind, nh);
+  }
+  async function loadArt(it, kind) {
+    const info = infoOf(it), c = catOf(it);
+    if (!cur) return;
+    const hero = cur.ov.querySelector('.vx-hero');
+    if (info.backdrop) hero.style.backgroundImage = `url(${IMG}w1280${info.backdrop})`;
+    else if (info.still) hero.style.backgroundImage = `url(${IMG}w1280${info.still})`;
+    if (!info.tmdbId) return;
+    const art = await logoOf(info.tmdbKind || (kind === 'movie' ? 'movie' : 'tv'), info.tmdbId);
+    if (!cur || cur.it.id !== it.id || !art) return;
+    if (!info.backdrop && !info.still && art.bd) hero.style.backgroundImage = `url(${IMG}w1280${art.bd})`;
+    if (art.logo && !(c && c.type === 'ep')) {
+      const w = hero.querySelector('.vx-logo-wrap');
+      if (w) { const img = new Image(); img.className = 'vx-logo'; img.alt = info.titlePt || ''; img.onload = () => { w.innerHTML = ''; w.appendChild(img); }; img.src = IMG + 'w500' + art.logo; }
+    }
+  }
+  async function renderEps(it, box) {
+    const eps = extractEpsCount(it.text) || 1;
+    const info = infoOf(it), c = catOf(it);
+    const draw = list => {
+      const it2 = items.find(i => i.id === it.id) || it;
+      const done = it2.done ? new Array(eps).fill(true) : (it2.epDone || []);
+      const fallImg = info.backdrop ? IMG + 'w400' + info.backdrop : (V40.posterUrl ? V40.posterUrl(it2, 'w342') : null);
+      const sib = siblings(it2);
+      box.innerHTML = `${sib.length > 1 ? `<select class="vx-sel">${sib.map(o => `<option value="${o.id}" ${o.id === it2.id ? 'selected' : ''}>${esc(seasonLabel(o))}${o.done ? ' ✓' : ''}</option>`).join('')}</select>` : `<div class="vx-season">${esc(info.seasonName || (c && typeof c.x.s === 'number' ? 'Temporada ' + c.x.s : V40.cleanName(it2)))}</div>`}
+        <div class="interleaved-list vx-eps">${list.map((e, i) => {
+          const d = episodeDateFor(it2, i, eps), ds = d ? d.split('-').reverse().slice(0, 2).join('/') : '', stc = epRowStatusClass(d, !!done[i]);
+          const img = e.img || fallImg;
+          const ov = e.ov || (e.ovEn ? e.ovEn : '');
+          return `<div class="interleaved-row vx-eprow ${done[i] ? 'vx-done' : ''}${stc}">
+            <div class="vx-st" ${img ? `style="background-image:url('${img}')"` : ''}>${done[i] ? '<div class="ck">✓</div><div class="bar"></div>' : ''}</div>
+            <div class="vx-et"><h5>${i + 1}. ${esc(e.name || (e.code || 'Episódio ' + (i + 1)))}</h5>
+              ${ov ? `<p>${esc(ov)}${!e.ov && e.ovEn ? ' <span class="vx-note">(em inglês)</span>' : ''}</p>` : ''}
+              <div class="ln">${e.rt ? `<span>${fmtMin(e.rt)}</span>` : ''}${e.code ? `<span class="dt">${esc(e.code)}</span>` : ''}${ds && !done[i] ? `<span class="dt iv-date">${stc.includes('today') ? 'HOJE' : '📅 ' + ds}</span>` : ''}
+                <label><input type="checkbox" data-ep="${i}" ${done[i] ? 'checked' : ''} ${it2.done ? 'disabled' : ''}> Visto</label>
+                ${epRateInputHtml(it2, i) ? `<span>⭐ ${epRateInputHtml(it2, i)}</span>` : ''}</div>
+            </div></div>`;
+        }).join('')}</div>
+        ${!key() && !list.some(e => e.name) ? '<p class="vx-note">Com a chave do TMDB (Config ▸ 🌐 Dados de fora) aparecem a capa oficial, o nome e o resumo de cada episódio.</p>' : ''}`;
+      box.querySelectorAll('input[type=checkbox][data-ep]').forEach(cb => cb.addEventListener('change', () => {
+        const it3 = items.find(i => i.id === it.id) || it;
+        setEp(it3, +cb.dataset.ep, cb.checked, eps);
+        const row = cb.closest('.vx-eprow'); row.classList.toggle('vx-done', cb.checked);
+        const stx = row.querySelector('.vx-st'); stx.innerHTML = cb.checked ? '<div class="ck">✓</div><div class="bar"></div>' : '';
+        if (cb.checked) row.classList.remove('iv-today', 'iv-overdue');
+      }));
+      try { wireEpRateInputs(() => items.find(i => i.id === it.id) || it, () => eps); } catch (e) {}
+      const sel = box.querySelector('.vx-sel');
+      if (sel) sel.addEventListener('change', () => { const o = items.find(i => String(i.id) === sel.value); if (o) open(o, null, true); });
+      if (!box.dataset.scrolled) {
+        const tg = box.querySelector('.vx-eprow.iv-today') || box.querySelector('.vx-eprow.iv-overdue');
+        if (tg) { box.dataset.scrolled = '1'; setTimeout(() => { try { tg.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 500); }
+      }
+    };
+    const base = Array.from({ length: eps }, (_, e) => ({ name: '', ov: '', img: null, code: V40.epCodeFor ? V40.epCodeFor(it, e) : null }));
+    draw(base);
+    try { const list = await episodesOf(it); if (cur && cur.it.id === it.id) draw(list); } catch (e) { console.error(e); }
+  }
+  function open(it, fromEl, instant) {
+    if (cur) { if (instant) { const o = cur.ov; cur = null; o.remove(); } else close(); }
+    const c = catOf(it);
+    const kind = simpleKind(it) === 'serie' && !(c && c.type === 'ep') ? 'series' : 'movie';
+    if (kind === 'series' && isTrio(it)) { try { showInterleavedModal(it); } catch (e) {} return; }
+    const ov = document.createElement('div'); ov.className = 'vx-ov';
+    const r = fromEl && fromEl.getBoundingClientRect ? fromEl.getBoundingClientRect() : null;
+    const ox = r ? r.left + r.width / 2 : innerWidth / 2, oy = r ? r.top + r.height / 2 : innerHeight / 2;
+    ov.innerHTML = `<div class="vx-page" style="transform-origin:${ox}px ${oy}px">
+      <button class="vx-x" aria-label="Fechar">✕</button>
+      <div class="vx-hero">${headHtml(it, kind)}</div>
+      <div class="vx-body">
+        <div class="vx-tabs">${kind === 'series' ? '<button data-t="eps" class="on">EPISÓDIOS</button>' : '<button data-t="main" class="on">VISÃO GERAL</button>'}<button data-t="det">DETALHES</button></div>
+        <div class="vx-pane" data-p="${kind === 'series' ? 'eps' : 'main'}"></div>
+        <div class="vx-pane vx-det" data-p="det" hidden></div>
+      </div></div>`;
+    document.body.appendChild(ov);
+    cur = { ov, it };
+    document.documentElement.style.overflow = 'hidden';
+    if (instant) { ov.classList.add('open'); const pg = ov.querySelector('.vx-page'); pg.style.transition = 'none'; requestAnimationFrame(() => { pg.style.transition = ''; }); }
+    else requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('open')));
+    ov.querySelector('.vx-x').addEventListener('click', close);
+    ov.addEventListener('click', ev => { if (ev.target === ov) close(); });
+    wireHead(it, kind, ov.querySelector('.vx-hd'));
+    const first = ov.querySelector(`.vx-pane[data-p="${kind === 'series' ? 'eps' : 'main'}"]`);
+    if (kind === 'series') renderEps(it, first);
+    else {
+      const info = infoOf(it);
+      const ep = c && c.type === 'ep';
+      first.innerHTML = `${ep && (info.epTitlePt || info.epTitleEn) ? `<h3 style="margin:0 0 6px">${esc(info.epTitlePt || info.epTitleEn)}</h3>` : ''}
+        ${info.overview ? `<p class="vx-ov-p">${esc(info.overview)}</p>` : `<p class="vx-note">Sem sinopse ainda (os dados de fora chegam pelo Config ▸ 🌐 Dados de fora).</p>`}
+        ${it.note ? `<p class="vx-note" style="margin-top:12px">📝 ${esc(it.note)}</p>` : ''}`;
+    }
+    let detDone = false;
+    ov.querySelectorAll('.vx-tabs button').forEach(b => b.addEventListener('click', () => {
+      ov.querySelectorAll('.vx-tabs button').forEach(x => x.classList.toggle('on', x === b));
+      ov.querySelectorAll('.vx-pane').forEach(p => { p.hidden = p.dataset.p !== b.dataset.t; });
+      if (b.dataset.t === 'det' && !detDone) { detDone = true; ov.querySelector('.vx-pane[data-p="det"]').innerHTML = detailsHtml(it) || '<p class="vx-note">Sem ficha.</p>'; }
+    }));
+    loadArt(it, kind);
+  }
+  V40.openVisual = open;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+  // ---------- linha da lista ----------
+  const origDecorate = window.v40DecorateRow;
+  window.v40DecorateRow = function (row, it, mainCol, actions) {
+    if (origDecorate) origDecorate(row, it, mainCol, actions);
+    try {
+      const c = catOf(it), info = infoOf(it);
+      if (simpleKind(it) === 'jogo') return;
+      let th = row.querySelector('.v40-thumb');
+      if (c && c.type === 'ep') {
+        // What If…? avulso: linha no formato de episódio do Disney+
+        row.classList.add('vx-eprow-item');
+        const still = info.still ? IMG + 'w400' + info.still : (info.epImg || null);
+        if (still) {
+          if (!th) { th = document.createElement('img'); th.className = 'v40-thumb'; th.alt = ''; th.loading = 'lazy'; row.insertBefore(th, mainCol); }
+          th.src = still;
+        }
+        if (th) { th.classList.add('vx-wide'); const n = th.cloneNode(true); th.replaceWith(n); th = n; th.addEventListener('click', ev => { ev.stopPropagation(); open(it, th); }); th.addEventListener('error', () => th.remove()); }
+        const txt = mainCol.querySelector('.item-text');
+        const nm = info.epTitlePt || info.epTitleEn;
+        if (txt && nm) { const d = document.createElement('div'); d.className = 'vx-epname'; d.textContent = `${c.x.e}. ${nm}`; txt.after(d); }
+        if (info.overview || info.epSumEn) {
+          const s = document.createElement('div'); s.className = 'vx-sum';
+          s.textContent = info.overview || info.epSumEn;
+          const after = mainCol.querySelector('.vx-epname') || txt;
+          if (after) after.after(s); else mainCol.prepend(s);
+          if (info.runtime) { const d = document.createElement('div'); d.className = 'vx-dur'; d.textContent = '⏱ ' + fmtMin(info.runtime); s.after(d); }
+        }
+        return;
+      }
+      // filme / série: capa maior e clicável (marcar e nota continuam na linha)
+      if (th) {
+        const big = V40.posterUrl ? V40.posterUrl(it, 'w185') : null;
+        const n = th.cloneNode(true); if (big) n.src = big; n.classList.add('vx-big');
+        th.replaceWith(n); th = n;
+        th.addEventListener('click', ev => { ev.stopPropagation(); open(it, th); });
+        th.addEventListener('error', () => th.remove());
+      } else if (c) {
+        const ph = document.createElement('div'); ph.className = 'vx-ph'; ph.textContent = V40.kindIcon ? V40.kindIcon(it) : '🎬';
+        ph.addEventListener('click', ev => { ev.stopPropagation(); open(it, ph); });
+        row.insertBefore(ph, mainCol);
+      }
+      // "Ver episódios" também abre a página nova (menos o trio intercalado)
+      const tb = mainCol.querySelector('.episode-toggle');
+      if (tb && !isTrio(it)) {
+        const nb = tb.cloneNode(true); nb.textContent = '▶ Episódios';
+        nb.addEventListener('click', ev => { ev.stopPropagation(); open(it, row.querySelector('.vx-big,.vx-ph') || nb); });
+        tb.replaceWith(nb);
+      }
+    } catch (e) { console.error(e); }
+  };
+  try { render(); } catch (e) {}
+})();
