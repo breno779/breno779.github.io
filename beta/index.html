@@ -932,7 +932,7 @@ window.V40_APK_VERSION = '40.6';
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="../v40/v40.css?b=202612251205">
+<link rel="stylesheet" href="../v40/v40.css?b=202612251214">
 </head>
 <body>
 <div class="v40-beta-ribbon" id="v40BetaRibbon">🧪 BETA — área de testes: o seu app de verdade não é afetado</div>
@@ -2066,6 +2066,14 @@ function enforceTrioAnchor() {
     const t = fmtDateISO(new Date());
     if (g1 && g1.watchStart) { recomputeSchedule(g1.id, g1.watchStart >= t ? g1.watchStart : t); return true; }
   }
+  // 25/12/2026 (pedido): I Am Groot T1+T2 amanhã (26/12, metade da viagem); Agents of S.H.I.E.L.D. começa 27/12
+  let groot1225 = false;
+  try { groot1225 = localStorage.getItem('ucm-groot-1225') === '1'; } catch(e) {}
+  if (!groot1225 && !window.V40_LIST) {
+    try { localStorage.setItem('ucm-groot-1225', '1'); } catch(e) {}
+    const g1 = items.find(i => i.key === 'k70' && !i.done);
+    if (g1 && fmtDateISO(new Date()) <= '2026-12-26') { recomputeSchedule(g1.id, '2026-12-26'); return true; }
+  }
   // 17/12/2026: I Am Groot T1 e T2 viram 1 dia cada (ONE_DAY_KEYS) — recalcula 1x a partir do próximo
   let groot1217 = false;
   try { groot1217 = localStorage.getItem('ucm-groot-1218') === '1'; } catch(e) {}
@@ -2989,6 +2997,15 @@ function showSingleSeriesModal(it) {
       it.epDone[idx] = cb.checked;
       save();
       if (syncSeriesRatings()) { save(); render(); }
+      // ⏩ 25/12/2026: adiantou episódios → o resto (e a lista depois) anda pra frente sozinho
+      try { if (!it.done && !it.epDates && !window.V40_LIST) {
+        const nx = it.epDone.findIndex((v, e) => e < eps && !v);
+        if (nx >= 0) {
+          const tmr = new Date(); tmr.setDate(tmr.getDate() + 1); const tIso = fmtDateISO(tmr);
+          const due = episodeDateFor(it, nx, eps);
+          if (due && due > tIso) { it.epFrom = tIso; recomputeSchedule(it.id); render(); showToast('⏩ Você adiantou: os próximos episódios e o resto da lista vieram pra frente'); }
+        }
+      } } catch (e) { console.error(e); }
       updateDelayCounter();
       updateEndBadge();
       cb.closest('.interleaved-row').classList.remove('iv-today', 'iv-overdue');
@@ -4468,7 +4485,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.11.32 beta';
+const APP_VERSION = 'v40.11.33 beta';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4897,6 +4914,13 @@ function whereToWatch(it) {
 }
 function episodeDateFor(it, episodeIdx, totalEps) {
   if (it.epDates && it.epDates[episodeIdx]) return it.epDates[episodeIdx];
+  // ⏩ 25/12/2026 (pedido): viu episódios adiantado → os que faltam andam pra frente (a partir de epFrom, 1 vaga por episódio)
+  if (it.epFrom && !it.done && Array.isArray(it.epDone) && !it.epDone[episodeIdx]) {
+    let j = 0; for (let e = 0; e < episodeIdx; e++) if (!it.epDone[e]) j++;
+    const kindF = it.watchKind || scheduleKind(it), rateF = kindF === 'anim' ? 3 : 2;
+    const dd = new Date(it.epFrom + 'T12:00:00'); let cnt = 0, g = 0;
+    while (g++ < 3660) { if (!isPauseDay(dd)) { const r = isSlowDay(dd) ? 1 : rateF; if (j < cnt + r) return fmtDateISO(dd); cnt += r; } dd.setDate(dd.getDate() + 1); }
+  }
   if (!it.watchStart || !it.watchEnd) return null;
   const start = new Date(it.watchStart + 'T12:00:00');
   const end = new Date(it.watchEnd + 'T12:00:00');
@@ -5382,6 +5406,17 @@ function recomputeSchedule(anchorItemId, forceStartDate) {
       const total = extractEpsCount(it.text) || 1;
       let rem = total;
       let d = new Date(current);
+      // ⏩ série em andamento com episódios adiantados: só os que faltam, a partir de epFrom
+      if (it.epFrom && Array.isArray(it.epDone) && it.epDone.some(Boolean)) {
+        rem = Math.max(1, total - it.epDone.slice(0, total).filter(Boolean).length);
+        d = new Date(it.epFrom + 'T12:00:00');
+        const ws = it.watchStart;
+        let dd = new Date(d), lg = null, g = 0;
+        while (rem > 0 && g++ < 3650) { if (!isPauseDay(dd)) { rem -= isSlowDay(dd) ? 1 : normalRate; lg = new Date(dd); } dd.setDate(dd.getDate() + 1); }
+        it.watchStart = ws && ws <= it.epFrom ? ws : it.epFrom; it.watchEnd = fmtDateISO(lg); it.watchKind = kind;
+        current = new Date(lg); current.setDate(current.getDate() + 1);
+        continue;
+      }
       let startD = null, lastGood = null;
       let guard = 0;
       while (rem > 0 && guard < 3650) {
@@ -5472,36 +5507,36 @@ if (shortcutAction === 'watchnow') {
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="../v40/v40-catalog.js?b=202612251205"></script>
-<script src="../v40/v40-core.js?b=202612251205"></script>
-<script src="../v40/v40-futcast.js?b=202612251205"></script>
-<script src="../v40/v40-futebol.js?b=202612251205"></script>
-<script src="../v40/v40-fut2.js?b=202612251205"></script>
-<script src="../v40/v40-liga.js?b=202612251205"></script>
-<script src="../v40/v40-stats.js?b=202612251205"></script>
-<script src="../v40/v40-fun.js?b=202612251205"></script>
-<script src="../v40/v40-data.js?b=202612251205"></script>
-<script src="../v40/v40-content.js?b=202612251205"></script>
-<script src="../v40/v40-sync.js?b=202612251205"></script>
-<script src="../v40/v40-pedidos.js?b=202612251205"></script>
-<script src="../v40/v40-eps.js?b=202612251205"></script>
-<script src="../v40/v40-mundial.js?b=202612251205"></script>
-<script src="../v40/v40-fimlista.js?b=202612251205"></script>
-<script src="../v40/v40-temporadas.js?b=202612251205"></script>
-<script src="../v40/v40-artilharia.js?b=202612251205"></script>
-<script src="../v40/v40-numeros.js?b=202612251205"></script>
-<script src="../v40/v40-copas.js?b=202612251205"></script>
-<script src="../v40/v40-diversao.js?b=202612251205"></script>
-<script src="../v40/v40-bet.js?b=202612251205"></script>
-<script src="../v40/v40-cron.js?b=202612251205"></script>
-<script src="../v40/v40-lista.js?b=202612251205"></script>
-<script src="../v40/v40-comemo.js?b=202612251205"></script>
-<script src="../v40/v40-telas.js?b=202612251205"></script>
-<script src="../v40/v40-guard.js?b=202612251205"></script>
-<script src="../v40/v40-extra.js?b=202612251205"></script>
-<script src="../v40/v40-system.js?b=202612251205"></script>
-<script src="../v40/v40-faxina.js?b=202612251205"></script>
-<script src="../v40/v40-ponte.js?b=202612251205"></script>
-<script src="../v40/v40-saude.js?b=202612251205"></script>
+<script src="../v40/v40-catalog.js?b=202612251214"></script>
+<script src="../v40/v40-core.js?b=202612251214"></script>
+<script src="../v40/v40-futcast.js?b=202612251214"></script>
+<script src="../v40/v40-futebol.js?b=202612251214"></script>
+<script src="../v40/v40-fut2.js?b=202612251214"></script>
+<script src="../v40/v40-liga.js?b=202612251214"></script>
+<script src="../v40/v40-stats.js?b=202612251214"></script>
+<script src="../v40/v40-fun.js?b=202612251214"></script>
+<script src="../v40/v40-data.js?b=202612251214"></script>
+<script src="../v40/v40-content.js?b=202612251214"></script>
+<script src="../v40/v40-sync.js?b=202612251214"></script>
+<script src="../v40/v40-pedidos.js?b=202612251214"></script>
+<script src="../v40/v40-eps.js?b=202612251214"></script>
+<script src="../v40/v40-mundial.js?b=202612251214"></script>
+<script src="../v40/v40-fimlista.js?b=202612251214"></script>
+<script src="../v40/v40-temporadas.js?b=202612251214"></script>
+<script src="../v40/v40-artilharia.js?b=202612251214"></script>
+<script src="../v40/v40-numeros.js?b=202612251214"></script>
+<script src="../v40/v40-copas.js?b=202612251214"></script>
+<script src="../v40/v40-diversao.js?b=202612251214"></script>
+<script src="../v40/v40-bet.js?b=202612251214"></script>
+<script src="../v40/v40-cron.js?b=202612251214"></script>
+<script src="../v40/v40-lista.js?b=202612251214"></script>
+<script src="../v40/v40-comemo.js?b=202612251214"></script>
+<script src="../v40/v40-telas.js?b=202612251214"></script>
+<script src="../v40/v40-guard.js?b=202612251214"></script>
+<script src="../v40/v40-extra.js?b=202612251214"></script>
+<script src="../v40/v40-system.js?b=202612251214"></script>
+<script src="../v40/v40-faxina.js?b=202612251214"></script>
+<script src="../v40/v40-ponte.js?b=202612251214"></script>
+<script src="../v40/v40-saude.js?b=202612251214"></script>
 </body>
 </html>
