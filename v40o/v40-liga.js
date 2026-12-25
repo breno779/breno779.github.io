@@ -2676,7 +2676,7 @@
         <div><h3 style="margin:0;">${V40.esc(T.name)}</h3><small class="v40-muted">${kind}</small>${tit.length ? `<div style="margin-top:4px;">${tit.map(x => `<span class="v40-tag">${x}</span>`).join(' ')}</div>` : ''}</div></div>
       ${!inLiga ? `<p class="v40-muted">⏳ Ainda não entrou na Liga — entra quando você concluir ${T.kind === 'serie' ? 'a temporada' : 'o filme'}.</p>` : ''}
       ${row ? `<h4 style="margin:6px 0 4px;">📈 Ranking Geral</h4>
-      <div style="display:flex;gap:6px;margin-bottom:6px;">${box(row.J ? row.pos + 'º' : '—', 'de ' + nT)}${box(row.P, 'pontos')}${box(row.J, 'jogos')}${box(apr + '%', 'aproveit.')}</div>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">${box(row.J ? row.pos : '—', 'º lugar de ' + nT)}${box(row.P, 'pontos')}${box(row.J, 'jogos')}${box(apr + '%', 'aproveit.')}</div>
       <div style="display:flex;gap:6px;margin-bottom:6px;">${box(row.V, 'vitórias')}${box(row.E, 'empates')}${box(row.D, 'derrotas')}${box(`${row.GP}:${row.GC}`, 'gols (SG ' + (row.SG > 0 ? '+' : '') + row.SG + ')')}</div>
       ${games.length ? `<div class="v40-row"><span style="flex:1">📈 Últimos 5</span><span class="v40-form">${form}</span></div>` : ''}
       ${streak ? `<div class="v40-row"><span style="flex:1">🔥 Sequência</span><b>${streak}</b></div>` : ''}
@@ -2715,7 +2715,7 @@
         ${T.poster ? `<img src="${T.poster}" alt="" style="width:62px;border-radius:8px;" onerror="this.remove()">` : `<span style="font-size:2rem">${T.icon || '🎬'}</span>`}
         <div><h3 style="margin:0;">${V40.esc(T.name)}</h3><small class="v40-muted">${v.title}</small>${row && row.champ ? `<div style="margin-top:4px;"><span class="v40-tag">${row.champ}</span></div>` : ''}</div></div>
       ${row ? `<h4 style="margin:6px 0 4px;">${v.title}</h4>
-      <div style="display:flex;gap:6px;margin-bottom:6px;">${row.pos ? box(row.J ? row.pos + 'º' : '—', 'de ' + row.of) : ''}${box(row.P, 'pontos')}${box(row.J, 'jogos')}${box(apr + '%', 'aproveit.')}</div>
+      <div style="display:flex;gap:6px;margin-bottom:6px;">${row.pos ? box(row.J ? row.pos : '—', 'º lugar de ' + row.of) : ''}${box(row.P, 'pontos')}${box(row.J, 'jogos')}${box(apr + '%', 'aproveit.')}</div>
       <div style="display:flex;gap:6px;margin-bottom:6px;">${box(row.V, 'vitórias')}${box(row.E, 'empates')}${box(row.D, 'derrotas')}${box(`${row.GP}:${row.GC}`, 'gols (SG ' + ((row.GP - row.GC) > 0 ? '+' : '') + (row.GP - row.GC) + ')')}</div>
       ${games.length ? `<div class="v40-row"><span style="flex:1">📈 Últimos 5</span><span class="v40-form">${form}</span></div>` : ''}
       ${streak ? `<div class="v40-row"><span style="flex:1">🔥 Sequência</span><b>${streak}</b></div>` : ''}
