@@ -115,6 +115,12 @@
       A.J++; B.J++; A.GP += g[0]; A.GC += g[1]; B.GP += g[1]; B.GC += g[0];
       if (r === 'd') { A.E++; B.E++; A.P++; B.P++; } else if (r === 'a') { A.V++; B.D++; A.P += 3; } else { B.V++; A.D++; B.P += 3; }
     });
+    // 🏳️ W.O. (25/12/2026, pedido): time desclassificado que estava na temporada (X-Men Animada) — quem
+    // nunca jogou contra ele ganha 3 pts (3×0), pra todo mundo ficar com o mesmo número de jogos
+    if (k >= 3 && V40.ligaDQ) {
+      const dq = V40.ligaDQ();
+      (st.teams || []).forEach((p, g) => { if (!dq[p]) return; Object.values(R).forEach(A => { if (A.i === g || st.res[pk(A.i, g)]) return; A.J++; A.V++; A.P += 3; A.GP += 3; A.wo = (A.wo || 0) + 1; }); });
+    }
     const out = Object.values(R).map(x => Object.assign(x, { SG: x.GP - x.GC })).sort((p, q) => (q.P - p.P) || (q.V - p.V) || (q.SG - p.SG) || (q.GP - p.GP) || p.name.localeCompare(q.name, 'pt-BR'));
     // troca de posição decidida à mão (ex.: Elektra rebaixada no lugar do 1º da zona, 18/12/2026)
     // ⚠️ punição (18/12/2026, Elektra na T2): escalou jogador irregular — perde os pontos que precisar
@@ -244,6 +250,7 @@
     const ids = M.map(x => x.i), J = {}; ids.forEach(i => { J[i] = 0; });
     const dq = V40.ligaDQ ? V40.ligaDQ() : {}, ghost = n => !!dq[(st.teams || [])[n]];
     Object.keys(st.res || {}).forEach(key => { const [i, j] = key.split('_').map(Number); if ((i in J || ghost(i)) && (j in J || ghost(j))) { if (i in J) J[i]++; if (j in J) J[j]++; } });
+    if (k >= 3) (st.teams || []).forEach((p, g) => { if (dq[p]) ids.forEach(i => { if (!st.res[pk(i, g)]) J[i]++; }); });   // W.O. conta como jogo
     const pl = (a, b) => !!st.res[pk(a, b)];
     const r = V40.eqPairs ? (V40.eqPairs(ids, J, pl, pk) || (V40.eqCatchUp && V40.eqCatchUp(ids, J, pl, pk))) : null;
     if (r) { st.eq = { T: r.T, keys: r.keys, n: M.length, catchUp: !!r.catchUp }; put(k, st); return st.eq; }
@@ -439,6 +446,7 @@
         const me = a === pid ? 'a' : 'b', g = V40.futGoals(st.sc[key], st.res[key]);
         games.push({ O: by[me === 'a' ? b : a] || null, gf: me === 'a' ? g[0] : g[1], ga: me === 'a' ? g[1] : g[0], r: st.res[key] === 'd' ? 'E' : st.res[key] === me ? 'V' : 'D' });
       });
+      if (k >= 3 && V40.ligaDQ) { const dq = V40.ligaDQ(), me = st.teams.indexOf(pid); (st.teams || []).forEach((p, g) => { if (dq[p] && me >= 0 && !st.res[pk(me, g)]) games.push({ O: dq[p], gf: 3, ga: 0, r: 'V', label: 'W.O.' }); }); }
       return { title: `🏅 Liga ${T}`, row: Object.assign({ pos: tab.indexOf(row) + 1, of: tab.length }, row), games, compKey: null };
     }
     const kind = part === 'sbp' ? 'sbp' : part;
