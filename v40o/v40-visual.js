@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.9 beta' : 'v40.12.9';
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.10 beta' : 'v40.12.10';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -109,9 +109,14 @@
   document.body.classList.add('v40vx');
 
   // ---------- TMDB: temporada (capa oficial de cada episódio, nome, resumo, duração) e logo ----------
-  const LS = 'v40vx-cache';
-  let cache = {}; try { cache = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { cache = {}; }
-  const keep = () => { try { const ks = Object.keys(cache); if (ks.length > 160) ks.sort((a, b) => cache[a].at - cache[b].at).slice(0, ks.length - 160).forEach(k => delete cache[k]); localStorage.setItem(LS, JSON.stringify(cache)); } catch (e) {} };
+  // ⚠️ v40.12.10: o cache das temporadas ia pro localStorage e enchia o espaço do aparelho (aí a temporada
+  // não salvava). Agora fica no IndexedDB (espaço grande, separado) e o antigo é apagado.
+  try { localStorage.removeItem('v40vx-cache'); } catch (e) {}
+  let cache = {};
+  let dbp = null;
+  const idb = () => dbp || (dbp = new Promise((res, rej) => { try { const r = indexedDB.open('v40vx', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+  const ready = (async () => { try { const d = await idb(); await new Promise(res => { const q = d.transaction('kv').objectStore('kv').openCursor(); q.onsuccess = () => { const c = q.result; if (c) { cache[c.key] = c.value; c.continue(); } else res(); }; q.onerror = () => res(); }); } catch (e) {} })();
+  const keep = k => { (async () => { try { const d = await idb(); d.transaction('kv', 'readwrite').objectStore('kv').put(cache[k], k); } catch (e) {} })(); };
   const fresh = k => cache[k] && (Date.now() - cache[k].at) < 30 * 864e5;
   async function tmdb(path, params) {
     const p = new URLSearchParams(Object.assign({ api_key: key() }, params || {}));
@@ -120,6 +125,7 @@
     return r.json();
   }
   async function seasonEps(id, s) {
+    await ready;
     const k = `se:${id}:${s}`;
     if (fresh(k)) return cache[k].v;
     if (!key()) return null;
@@ -129,10 +135,11 @@
     if (d.episodes.some(e => !e.overview)) { try { en = await tmdb(`/tv/${id}/season/${s}`, { language: 'en-US' }); } catch (e) {} }
     const byEn = {}; if (en && Array.isArray(en.episodes)) en.episodes.forEach(e => { byEn[e.episode_number] = e; });
     const v = d.episodes.map(e => ({ s, n: e.episode_number, name: e.name || (byEn[e.episode_number] || {}).name || '', ov: e.overview || '', ovEn: e.overview ? '' : ((byEn[e.episode_number] || {}).overview || ''), still: e.still_path || null, rt: e.runtime || null }));
-    cache[k] = { at: Date.now(), v }; keep();
+    cache[k] = { at: Date.now(), v }; keep(k);
     return v;
   }
   async function logoOf(kind, id) {
+    await ready;
     const k = `logo2:${kind}:${id}`;
     if (fresh(k)) return cache[k].v;
     if (!key()) return null;
@@ -142,16 +149,17 @@
     const bds = d && Array.isArray(d.backdrops) ? d.backdrops.filter(b => !b.iso_639_1 && (b.aspect_ratio || 1.78) > 1.7).sort((x, y) => (y.vote_count || 0) - (x.vote_count || 0) || (y.vote_average || 0) - (x.vote_average || 0)) : [];
     const bd = bds[0] || null;
     const v = { logo: L[0] ? L[0].file_path : null, bd: bd ? bd.file_path : null };
-    cache[k] = { at: Date.now(), v }; keep();
+    cache[k] = { at: Date.now(), v }; keep(k);
     return v;
   }
   async function epRuntime(id, s, e) {
+    await ready;
     const k = `ep:${id}:${s}:${e}`;
     if (fresh(k)) return cache[k].v;
     if (!key()) return null;
     let d = null; try { d = await tmdb(`/tv/${id}/season/${s}/episode/${e}`, { language: 'pt-BR' }); } catch (x) {}
     const v = d ? { rt: d.runtime || null, still: d.still_path || null, name: d.name || null, ov: d.overview || null } : null;
-    cache[k] = { at: Date.now(), v }; keep();
+    cache[k] = { at: Date.now(), v }; keep(k);
     return v;
   }
 

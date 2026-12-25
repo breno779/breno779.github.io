@@ -70,7 +70,8 @@
   // ---------- estado de cada temporada (compacto) ----------
   const KEY = k => 'temp' + k;
   const get = k => V40.get(KEY(k), null);
-  const put = (k, st) => { if (!V40.set(KEY(k), st)) V40.toast('⚠️ Não deu pra salvar a temporada'); };
+  let putWarn = 0;
+  const put = (k, st) => { if (!V40.set(KEY(k), st) && Date.now() - putWarn > 60000) { putWarn = Date.now(); V40.toast('⚠️ Não deu pra salvar a temporada — espaço do aparelho cheio (Config ▸ 📦 Espaço usado)'); } };
   const pk = (i, j) => (i < j ? i + '_' + j : j + '_' + i);
 
   // quem joga a temporada k: tudo pronto até o corte, menos os rebaixados da anterior
