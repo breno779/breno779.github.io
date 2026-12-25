@@ -1197,7 +1197,7 @@
   (function no13() {
     const RE = /(^|[^0-9])13(?![0-9])/g, SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, NOSCRIPT: 1 };
     const fix = node => {
-      if (node.nodeType === 3) { const v = node.nodeValue; if (v && v.indexOf('13') >= 0) { const n = v.replace(RE, '$112+1'); if (n !== v) node.nodeValue = n; } return; }
+      if (node.nodeType === 3) { const v = node.nodeValue; if (v && v.indexOf('13') >= 0) { const n = v.replace(RE, '$112+1'); if (n !== v) { node.nodeValue = n; const P = node.parentNode; if (P && (P.nodeName === 'TD' || P.nodeName === 'TH') && /^\s*12\+1\s*$/.test(n)) { P.style.whiteSpace = 'nowrap'; P.style.fontSize = '.72em'; P.style.letterSpacing = '-.04em'; } } } return; }
       if (node.nodeType !== 1 || SKIP[node.nodeName] || node.isContentEditable) return;
       const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, { acceptNode: t => (t.parentNode && SKIP[t.parentNode.nodeName]) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
       let t; while ((t = w.nextNode())) fix(t);
