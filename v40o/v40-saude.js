@@ -183,6 +183,7 @@
       `Nuvem: ${ss.auto ? 'envio automático ligado' : 'envio automático DESLIGADO'}${ss.lastPushAt ? ' · último envio ' + new Date(ss.lastPushAt).toLocaleString('pt-BR') : ''}`,
       `Erros recentes: ${errs.length}${errs.length ? '\n  ' + errs.slice(0, 5).map(e => `${e.at.slice(5, 16)} ${e.msg}`).join('\n  ') : ''}`,
       `Jogos refeitos por nota: ${(V40.get('diag-redo', []) || []).length}${(V40.get('diag-redo', []) || []).length ? '\n  ' + (V40.get('diag-redo', []) || []).slice(0, 5).map(r => `${r.at.slice(5, 16)} ${r.who} (${r.n} jogos) ← ${r.why}`).join('\n  ') : ''}`,
+      (() => { const R = V40.get('diag-rate', []) || []; return `Notas que mudaram (com a origem): ${R.length}${R.length ? '\n  ' + R.slice(0, 8).map(x => `${x.at.slice(5, 16)} ${x.n}: ${x.de} → ${x.para} · ${x.src}`).join('\n  ') : ''}`; })(),
       V40.vxMismatchTxt ? V40.vxMismatchTxt() : '',
       `Conflitos de sincronização: ${conf.length}${conf.length ? '\n  ' + conf.slice(0, 5).map(c => `${c.at.slice(5, 16)} ${c.name || c.k}: daqui ${c.mine} → nuvem ${c.cloud}`).join('\n  ') : ''}`,
     ];

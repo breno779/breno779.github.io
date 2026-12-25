@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.16 beta' : 'v40.12.16';
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.18 beta' : 'v40.12.18';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -165,6 +165,9 @@
   }
 
   const PREFIX = { k54: { match: /origin/i, name: 'As Origens', ov: 'Peter usa a ciência para diagnosticar sua picada de aranha.', rt: 23 } };
+  // ⏳ série que ainda não estreou (ex.: Seu Amigão da Vizinhança T2, 13/01/2027): sem episódios
+  const unreleased = it => { const c = catOf(it); const rel = c && c.x && c.x.rel; return !!(it.noSchedule || (rel && rel > V40.today())); };
+  const relOf = it => { const c = catOf(it); return c && c.x && c.x.rel ? c.x.rel.split('-').reverse().join('/') : null; };
   // 🔎 v40.12.9: séries em que a conta de episódios do TMDB não bate com a da lista (aparecem no 🩺 Diagnóstico)
   const MMK = 'v40vx-mismatch';
   function noteMismatch(it, got, want) {
@@ -206,7 +209,7 @@
     if (pre) { const sp = await seasonEps(info.tmdbId, 0); const hit = sp && sp.find(e => pre.match.test(e.name) || pre.match.test(e.ovEn || '')); seq.push(Object.assign({ s: 0, n: 0, name: pre.name, ov: pre.ov, still: null, rt: pre.rt }, hit ? { still: hit.still } : {}, { name: pre.name, ov: pre.ov })); }
     for (const s of seasons) { const l = await seasonEps(info.tmdbId, s); if (!l) return base; seq = seq.concat(l); }
     if (!Array.isArray(c.x.s) && (c.x.from || c.x.to)) seq = seq.filter(e => e.n >= (c.x.from || 1) && e.n <= (c.x.to || 999));
-    noteMismatch(it, seq.length, eps);
+    if (!unreleased(it)) noteMismatch(it, seq.length, eps); else { try { const m = JSON.parse(localStorage.getItem(MMK) || '{}'); delete m[it.key]; localStorage.setItem(MMK, JSON.stringify(m)); } catch (e) {} }
     if (seq.length !== eps) return base;
     return seq.map((e, i) => ({
       name: e.name || base[i].name, ov: e.ov || base[i].ov, ovEn: e.ov ? '' : (e.ovEn || base[i].ovEn),
@@ -428,7 +431,8 @@
     ov.addEventListener('click', ev => { if (ev.target === ov) close(); });
     wireHead(it, kind, ov.querySelector('.vx-hd'));
     const first = ov.querySelector(`.vx-pane[data-p="${kind === 'series' ? 'eps' : 'main'}"]`);
-    if (kind === 'series') renderEps(it, first);
+    if (kind === 'series' && unreleased(it)) first.innerHTML = `<div class="v40-daydone" style="text-align:center">⏳ <b>Ainda não estreou</b>${relOf(it) ? `<br><span class="v40-muted">Estreia no Disney+ em ${relOf(it)} — os episódios aparecem aqui quando saírem.</span>` : ''}</div>`;
+    else if (kind === 'series') renderEps(it, first);
     else {
       const info = infoOf(it);
       const ep = c && c.type === 'ep';
@@ -489,6 +493,10 @@
         const ph = document.createElement('div'); ph.className = 'vx-ph'; ph.textContent = V40.kindIcon ? V40.kindIcon(it) : '🎬';
         ph.addEventListener('click', ev => { ev.stopPropagation(); open(it, ph); });
         row.insertBefore(ph, mainCol);
+      }
+      if (unreleased(it) && !it.done) {
+        mainCol.querySelectorAll(':scope > .series-pct-line, :scope > .next-ep-line, :scope > .episode-toggle, :scope > .v40-sbar, :scope > .v40-prog2').forEach(x => x.remove());
+        if (!mainCol.querySelector('.vx-soon')) { const d = document.createElement('div'); d.className = 'vx-soon vx-dur'; d.textContent = `⏳ Ainda não estreou${relOf(it) ? ' · estreia ' + relOf(it) : ''}`; (mainCol.querySelector('.rating-widget') || mainCol.firstChild).after(d); }
       }
       // "Ver episódios" também abre a página nova (menos o trio intercalado)
       const tb = mainCol.querySelector('.episode-toggle');

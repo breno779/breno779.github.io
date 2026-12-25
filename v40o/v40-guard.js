@@ -77,6 +77,19 @@
     try { prevRaw = localStorage.getItem(STORAGE_KEY); prev = prevRaw ? counts(JSON.parse(prevRaw).items) : null; } catch (e) {}
     let before = null; try { before = localStorage.getItem('ucm-last-saved'); } catch (e) {}
     let r = origSave.apply(this, arguments);
+    // 🕵️ 25/12/2026: toda nota de título que mudar fica registrada com a ORIGEM (você, nuvem, correção…),
+    // pra descobrir o que trocou a nota de WandaVision / Olhos de Wakanda sozinha. Aparece no 🩺 Diagnóstico.
+    try {
+      if (prevRaw && !window.V40_LIST) {
+        const pv = {}; (JSON.parse(prevRaw).items || []).forEach(x => { if (x && x.key) pv[x.key] = x.rating || 0; });
+        const ch = items.filter(x => x.key && x.key in pv && (x.rating || 0) !== pv[x.key]);
+        if (ch.length && ch.length <= 6) {
+          const src = who(), L = V40.get('diag-rate', []) || [];
+          ch.forEach(x => L.unshift({ at: new Date().toISOString(), n: (x.text || '').replace(/^\S+\s/, '').slice(0, 28), de: pv[x.key], para: x.rating || 0, src: String(src).slice(0, 80) }));
+          V40.set('diag-rate', L.slice(0, 25));
+        }
+      }
+    } catch (e) {}
     // v40.8.38: se o aparelho encheu, a lista NÃO salva (antes isso passava calado). Libera espaço e tenta de novo.
     try {
       const after = localStorage.getItem('ucm-last-saved');
