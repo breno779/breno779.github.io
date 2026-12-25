@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.14 beta' : 'v40.12.14';
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.15 beta' : 'v40.12.15';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -39,7 +39,8 @@
   body.v40vx:not(.light){background:radial-gradient(ellipse 110% 55% at 50% -8%,#2b3657 0%,rgba(26,29,41,0) 62%),linear-gradient(180deg,#1a1d29 0%,#11131b 55%,#0c0d12 100%) !important;background-attachment:fixed !important}
   body.v40vx:not(.light) .halftone{display:none}
   /* 🎨 v40.12.9: o resto do app no mesmo visual (cartões de vidro, destaque azul em vez do dourado, títulos brancos) */
-  body.v40vx:not(.light){--gold:#5aa9ff;--ink2:rgba(255,255,255,.045);--line:rgba(255,255,255,.09);--muted:#9aa3b8}
+  body.v40vx:not(.light){--gold:#5aa9ff;--ink2:#1a1d27;--line:rgba(255,255,255,.09);--muted:#9aa3b8}
+  body.v40vx:not(.light) #modalBox{background:#171a23 !important;border-color:rgba(90,169,255,.55)}
   body.v40vx:not(.light) .stat-card:not(.vxc){background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.08);border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
   body.v40vx:not(.light) .stat-card:not(.vxc) > h4{color:#fff;letter-spacing:.6px}
   body.v40vx:not(.light) .v40-primary{background:linear-gradient(90deg,#0063e5,#3d8bff) !important;color:#fff !important;border:none !important;border-radius:10px}
