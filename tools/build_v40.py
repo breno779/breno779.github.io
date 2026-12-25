@@ -24,8 +24,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'tools' / 'base.html'
 BUILD = time.strftime('%Y%m%d%H%M')
-VERSION = 'v40.12.4'
-BETA_VERSION = 'v40.12.4'   # 25/12/2026: visual novo estilo Disney+ só na beta
+VERSION = 'v40.12.5'
+BETA_VERSION = 'v40.12.5'   # 25/12/2026: visual novo estilo Disney+ só na beta
 
 V40_SCRIPTS = ['v40-catalog.js', 'v40-core.js', 'v40-futcast.js', 'v40-futebol.js', 'v40-fut2.js', 'v40-liga.js', 'v40-stats.js', 'v40-fun.js', 'v40-data.js',
                'v40-content.js', 'v40-sync.js', 'v40-pedidos.js', 'v40-eps.js', 'v40-mundial.js', 'v40-fimlista.js', 'v40-temporadas.js', 'v40-artilharia.js', 'v40-numeros.js', 'v40-copas.js', 'v40-diversao.js', 'v40-bet.js', 'v40-cron.js', 'v40-lista.js', 'v40-comemo.js', 'v40-telas.js', 'v40-guard.js', 'v40-extra.js', 'v40-system.js', 'v40-faxina.js', 'v40-ponte.js', 'v40-saude.js', 'v40-visual.js']

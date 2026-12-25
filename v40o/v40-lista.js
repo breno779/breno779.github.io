@@ -355,6 +355,15 @@
   window.save = function () { const r = save1.apply(this, arguments); try { syncOut(); } catch (e) {} return r; };
   // 25/12/2026 (pedido): VisionQuest foi visto na lista Doomsday → marca aqui como visto com a mesma nota;
   // e a nota do WandaVision volta pra que estava antes (a de um backup anterior a 24/12), se tiver mudado
+  // 25/12/2026 (pedido): T2 do Seu Amigão da Vizinhança já confirmada — tira o "(ainda sem data…) — eps a confirmar"
+  if (STORAGE_KEY === MAIN && !window.V40_LIST) setTimeout(() => {
+    try {
+      if (V40.get('fix-k89-text-1225', false)) return;
+      const it = items.find(i => i.key === 'k89');
+      if (it && /ainda sem data|eps a confirmar/.test(it.text || '')) { it.text = it.text.replace(/\s*\(ainda sem data[^)]*\)\s*—?\s*eps a confirmar/, '').replace(/\s*—\s*eps a confirmar/, '').trim(); save(); render(); }
+      V40.set('fix-k89-text-1225', true);
+    } catch (e) { console.error(e); }
+  }, 3000);
   if (STORAGE_KEY === MAIN && !window.V40_LIST) setTimeout(async () => {
     try {
       if (V40.get('fix-vq-wv-1225', false)) return;
