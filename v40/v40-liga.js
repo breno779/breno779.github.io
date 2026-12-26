@@ -203,7 +203,8 @@
     return String(name).replace(/\s+T\d.*$/, '').replace(/\s+\(\d+ eps\)$/, '').replace(/\s*⏳\s*$/, '').trim();
   }
   // tamanho de cada temporada nos itens que juntam várias temporadas num item só
-  const EXTRA_SEASON_SIZES = { k19: [13, 13, 19, 17, 14] };   // k54 (Homem-Aranha 2017) é UM time só (pedido 18/12/2026)
+  // 26/12/2026 (pedido): Homem-Aranha (2017) — 1 item na lista, mas nos campeonatos cada temporada é um time (T1 26 · T2 19 · T3 13)
+  const EXTRA_SEASON_SIZES = { k19: [13, 13, 19, 17, 14], k54: [26, 19, 13] };
   function seasonSizesOf(it) {
     if (EXTRA_SEASON_SIZES[it.key]) return EXTRA_SEASON_SIZES[it.key];
     for (const cfg of (typeof TRIOS !== 'undefined' ? TRIOS : [])) {
@@ -304,7 +305,7 @@
       const multi = !t.whole && t.kind === 'serie' && seriesSeasons[t.base] && seriesSeasons[t.base].size > 1;
       t.name = t.kind === 'serie' && multi ? `${t.base} ${typeof t.season === 'number' ? 'T' + t.season : t.season}` : t.base;
       // Homem-Aranha (2017, animado): série inteira = 1 time; o nome não pode confundir com o filme de 2002
-      if (t.units.some(u => u.it && u.it.key === 'k54')) t.name = 'Homem-Aranha (série de 2017)';
+      if (t.units.some(u => u.it && u.it.key === 'k54')) t.name = `Homem-Aranha (2017) T${t.season}`;
       else if (t.kind !== 'serie' && baseCnt[t.base] > 1) { const y = yearOfT(t); if (y) t.name = `${t.base} (${y})`; }
       t.items = t.units.map(u => u.it);
       t.done = true; t.inProgress = false;
