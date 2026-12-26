@@ -90,7 +90,7 @@
       return s;
     }, act: ['🎲 Sortear o que ver', () => V40.openDraw()] },
     { id: 'falta', k: /(quanto(s)? (falta|ja vi|eu ja)|progresso|porcentagem|quantos (titulos|filmes|eu vi))/, ans: () => {
-      const total = items.length, done = items.filter(i => i.done).length;
+      const { total, done } = window.itemCount ? itemCount() : { total: items.length, done: items.filter(i => i.done).length };
       const end = V40.endDate && V40.endDate();
       return `Você já viu ${done} de ${total} títulos (${Math.round(done / total * 100)}%). Faltam ${total - done}.${end ? ` No ritmo de agora, você termina em ${fmt(end)} — daqui a ${daysBetween(V40.today(), end)} dias.` : ''}`;
     } },

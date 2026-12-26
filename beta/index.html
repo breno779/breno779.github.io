@@ -934,7 +934,7 @@ window.V40_APK_VERSION = '40.6';
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="../v40/v40.css?b=202612260845">
+<link rel="stylesheet" href="../v40/v40.css?b=202612260850">
 </head>
 <body>
 <div class="v40-beta-ribbon" id="v40BetaRibbon">🧪 BETA — área de testes: o seu app de verdade não é afetado</div>
@@ -3153,9 +3153,23 @@ function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
   ctx.fillText(line, x, curY);
   return curY;
 }
+// 26/12/2026 (pedido, v40.12.30): na contagem da lista (81/172, %), os episódios avulsos de
+// What If…? T1 contam como UM item e os da T2 como outro (concluído quando todos os da temporada
+// estiverem vistos). Na lista eles continuam aparecendo separados, cada um no seu lugar.
+function itemCount(list) {
+  list = list || items;
+  let done = 0, total = 0; const g = {};
+  list.forEach(i => {
+    const m = /What If…\?\s*T([12])E\d/.exec(i.text || '');
+    if (m) { const k = m[1]; if (!g[k]) { g[k] = { all: true }; total++; } if (!i.done) g[k].all = false; return; }
+    total++; if (i.done) done++;
+  });
+  Object.values(g).forEach(x => { if (x.all) done++; });
+  return { done, total };
+}
+window.itemCount = itemCount;
 function buildProgressCardCanvas() {
-  const doneTotal = items.filter(i => i.done).length;
-  const total = items.length;
+  const { done: doneTotal, total } = itemCount();
   const pct = total ? Math.round(100 * doneTotal / total) : 0;
   const nextPending = sortItems(items.filter(i => !i.done))[0];
   const currentPhase = nextPending ? nextPending.phase : 'Tudo assistido! 🎉';
@@ -3218,8 +3232,7 @@ function shareTextFallback(text) {
   }
 }
 function shareProgress() {
-  const doneTotal = items.filter(i => i.done).length;
-  const total = items.length;
+  const { done: doneTotal, total } = itemCount();
   const text = `🎬 Maratona UCM: já vi ${doneTotal}/${total} itens (${Math.round(100 * doneTotal / total)}%)!`;
   try {
     const canvas = buildProgressCardCanvas();
@@ -3658,8 +3671,7 @@ function render() {
   const main = document.getElementById('main');
   main.innerHTML = '';
   main.classList.toggle('compact', compactMode);
-  const doneTotal = items.filter(i => i.done).length;
-  const allTotal = items.length;
+  const { done: doneTotal, total: allTotal } = itemCount();
 
   if (showNext7 || alphaMode || calendarFilter || (window.v40SortActive && v40SortActive())) {
     let list;
@@ -4506,7 +4518,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.12.23 beta';
+const APP_VERSION = 'v40.12.30 beta';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -4692,6 +4704,7 @@ function heroAveragesHtml() {
 function renderStatsPage() {
   const el = document.getElementById('tabEstatisticas');
   const doneTotal = items.filter(i => i.done).length;
+  const IC = itemCount();
   const doneRated = items.filter(i => i.done && i.rating);
   const avgRating = doneRated.length ? (doneRated.reduce((s,i) => s + i.rating, 0) / doneRated.length).toFixed(1) : '—';
   let hoursWatched = 0;
@@ -4729,10 +4742,10 @@ function renderStatsPage() {
     <div class="stat-card">
       <h4>Resumo</h4>
       <div class="stat-grid">
-        <div class="stat-box"><div class="num">${doneTotal}/${items.length}</div><div class="lbl">TÍTULOS</div></div>
+        <div class="stat-box"><div class="num">${IC.done}/${IC.total}</div><div class="lbl">TÍTULOS</div></div>
         <div class="stat-box"><div class="num">${Math.round(hoursWatched)}h</div><div class="lbl">ASSISTIDAS</div></div>
         <div class="stat-box"><div class="num">${avgRating}</div><div class="lbl">NOTA MÉDIA (0-10)</div></div>
-        <div class="stat-box"><div class="num">${Math.round(100*doneTotal/items.length)}%</div><div class="lbl">CONCLUÍDO</div></div>
+        <div class="stat-box"><div class="num">${Math.round(100*IC.done/IC.total)}%</div><div class="lbl">CONCLUÍDO</div></div>
       </div>
     </div>
     <div class="stat-card">
@@ -5528,40 +5541,40 @@ if (shortcutAction === 'watchnow') {
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="../v40/v40-catalog.js?b=202612260845"></script>
-<script src="../v40/v40-core.js?b=202612260845"></script>
-<script src="../v40/v40-futcast.js?b=202612260845"></script>
-<script src="../v40/v40-futebol.js?b=202612260845"></script>
-<script src="../v40/v40-fut2.js?b=202612260845"></script>
-<script src="../v40/v40-liga.js?b=202612260845"></script>
-<script src="../v40/v40-stats.js?b=202612260845"></script>
-<script src="../v40/v40-fun.js?b=202612260845"></script>
-<script src="../v40/v40-data.js?b=202612260845"></script>
-<script src="../v40/v40-content.js?b=202612260845"></script>
-<script src="../v40/v40-sync.js?b=202612260845"></script>
-<script src="../v40/v40-pedidos.js?b=202612260845"></script>
-<script src="../v40/v40-eps.js?b=202612260845"></script>
-<script src="../v40/v40-mundial.js?b=202612260845"></script>
-<script src="../v40/v40-fimlista.js?b=202612260845"></script>
-<script src="../v40/v40-temporadas.js?b=202612260845"></script>
-<script src="../v40/v40-artilharia.js?b=202612260845"></script>
-<script src="../v40/v40-numeros.js?b=202612260845"></script>
-<script src="../v40/v40-copas.js?b=202612260845"></script>
-<script src="../v40/v40-diversao.js?b=202612260845"></script>
-<script src="../v40/v40-bet.js?b=202612260845"></script>
-<script src="../v40/v40-cron.js?b=202612260845"></script>
-<script src="../v40/v40-lista.js?b=202612260845"></script>
-<script src="../v40/v40-comemo.js?b=202612260845"></script>
-<script src="../v40/v40-telas.js?b=202612260845"></script>
-<script src="../v40/v40-guard.js?b=202612260845"></script>
-<script src="../v40/v40-extra.js?b=202612260845"></script>
-<script src="../v40/v40-system.js?b=202612260845"></script>
-<script src="../v40/v40-faxina.js?b=202612260845"></script>
-<script src="../v40/v40-ponte.js?b=202612260845"></script>
-<script src="../v40/v40-saude.js?b=202612260845"></script>
-<script src="../v40/v40-visual.js?b=202612260845"></script>
-<script src="../v40/v40-comps.js?b=202612260845"></script>
-<script src="../v40/v40-syncui.js?b=202612260845"></script>
-<script src="../v40/v40-busca.js?b=202612260845"></script>
+<script src="../v40/v40-catalog.js?b=202612260850"></script>
+<script src="../v40/v40-core.js?b=202612260850"></script>
+<script src="../v40/v40-futcast.js?b=202612260850"></script>
+<script src="../v40/v40-futebol.js?b=202612260850"></script>
+<script src="../v40/v40-fut2.js?b=202612260850"></script>
+<script src="../v40/v40-liga.js?b=202612260850"></script>
+<script src="../v40/v40-stats.js?b=202612260850"></script>
+<script src="../v40/v40-fun.js?b=202612260850"></script>
+<script src="../v40/v40-data.js?b=202612260850"></script>
+<script src="../v40/v40-content.js?b=202612260850"></script>
+<script src="../v40/v40-sync.js?b=202612260850"></script>
+<script src="../v40/v40-pedidos.js?b=202612260850"></script>
+<script src="../v40/v40-eps.js?b=202612260850"></script>
+<script src="../v40/v40-mundial.js?b=202612260850"></script>
+<script src="../v40/v40-fimlista.js?b=202612260850"></script>
+<script src="../v40/v40-temporadas.js?b=202612260850"></script>
+<script src="../v40/v40-artilharia.js?b=202612260850"></script>
+<script src="../v40/v40-numeros.js?b=202612260850"></script>
+<script src="../v40/v40-copas.js?b=202612260850"></script>
+<script src="../v40/v40-diversao.js?b=202612260850"></script>
+<script src="../v40/v40-bet.js?b=202612260850"></script>
+<script src="../v40/v40-cron.js?b=202612260850"></script>
+<script src="../v40/v40-lista.js?b=202612260850"></script>
+<script src="../v40/v40-comemo.js?b=202612260850"></script>
+<script src="../v40/v40-telas.js?b=202612260850"></script>
+<script src="../v40/v40-guard.js?b=202612260850"></script>
+<script src="../v40/v40-extra.js?b=202612260850"></script>
+<script src="../v40/v40-system.js?b=202612260850"></script>
+<script src="../v40/v40-faxina.js?b=202612260850"></script>
+<script src="../v40/v40-ponte.js?b=202612260850"></script>
+<script src="../v40/v40-saude.js?b=202612260850"></script>
+<script src="../v40/v40-visual.js?b=202612260850"></script>
+<script src="../v40/v40-comps.js?b=202612260850"></script>
+<script src="../v40/v40-syncui.js?b=202612260850"></script>
+<script src="../v40/v40-busca.js?b=202612260850"></script>
 </body>
 </html>
