@@ -3833,7 +3833,9 @@ function toggleDone(id, el) {
     const nx = items.find(i => i.id === nextItemId);
     const tIso = todayIso();
     const firstPend = sortItems(items.filter(i => !i.done))[0];
-    if (nx && nx.watchStart && nx.watchStart <= tIso && firstPend && firstPend.id === nextItemId) recomputeSchedule(nextItemId, tIso);
+    // 26/12/2026 (pedido): terminou o item do dia (ou um atrasado) → o próximo já entra HOJE e o resto recalcula
+    const wasDue = snapshot.watchStart && snapshot.watchStart <= tIso;
+    if (nx && firstPend && firstPend.id === nextItemId && ((nx.watchStart && nx.watchStart <= tIso) || wasDue)) { recomputeSchedule(nextItemId, tIso); if (wasDue && nx.watchStart === tIso) setTimeout(() => showToast(`▶️ Próximo já entra hoje: ${(nx.text || '').replace(/^\S+\s/, '').slice(0, 40)}`), 1800); }
     else recomputeSchedule(nextItemId);
     render();
   }

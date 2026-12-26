@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.18 beta' : 'v40.12.18';
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.19 beta' : 'v40.12.19';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -46,7 +46,8 @@
   body.v40vx:not(.light) .v40-primary{background:linear-gradient(90deg,#0063e5,#3d8bff) !important;color:#fff !important;border:none !important;border-radius:10px}
   body.v40vx:not(.light) .v40-quick button,body.v40vx:not(.light) .v40-goal-card,body.v40vx:not(.light) .v40-liga-home{border:1px solid rgba(255,255,255,.1) !important;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.025)) !important;border-radius:14px !important;box-shadow:0 6px 18px rgba(0,0,0,.25)}
   body.v40vx:not(.light) .v40-quick button:active{transform:scale(.97)}
-  body.v40vx:not(.light) .item.today{border-color:#ffd100 !important}
+  body.v40vx:not(.light) .item.today{border-color:#ffd100 !important;background:linear-gradient(90deg,rgba(255,209,0,.16),rgba(255,209,0,.05)) !important;box-shadow:inset 4px 0 0 #ffd100,0 0 0 1px rgba(255,209,0,.7) !important}
+  body.v40vx:not(.light) .today-tag{background:#ffd100 !important;color:#1a1400 !important}
   body.v40vx:not(.light) h1,body.v40vx:not(.light) .tab-page > h2,body.v40vx:not(.light) .tab-page > h3{color:#fff}
   body.v40vx:not(.light) .tabbar{background:rgba(14,15,20,.92) !important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid rgba(255,255,255,.08) !important}
   body.v40vx:not(.light) .v40-l4-team{border-radius:14px;border:1px solid rgba(255,255,255,.1)}
