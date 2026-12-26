@@ -71,7 +71,7 @@ window.V40_APK_VERSION = '40.6';
       var d = new Date();
       var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
       localStorage.setItem('amigo-start', iso);
-      ["ucm-expand-phases-v1", "ucm-fix-2109", "ucm-fix-completedat-v1", "ucm-fix-doomsday-rename-v1", "ucm-fix-doomsday-undo-v1", "ucm-fix-epdone-v2", "ucm-fix-extras-v1", "ucm-fix-full-v5", "ucm-fix-guardioes-trio2-v1", "ucm-fix-k53-text-v1", "ucm-fix-order-v1", "ucm-fix-pace-v3", "ucm-fix-qf2015-order-v1", "ucm-fix-seuamigao-punho-v1", "ucm-fix-slowgta-v1", "ucm-fix-trio1-phases-v1", "ucm-gotg-removed-v1", "ucm-groot-1218", "ucm-groot-1224", "ucm-groot-1225", "ucm-k54-back-1218", "ucm-pause-1031-v1", "ucm-pause-dec-v1", "ucm-rate3-v1", "ucm-reorg-1129-v2", "ucm-skip-aa-t2e19-v1", "ucm-trio1-rate-pos43-v1"].forEach(function (f) { localStorage.setItem(f, '1'); });
+      ["ucm-expand-phases-v1", "ucm-fix-2109", "ucm-fix-completedat-v1", "ucm-fix-doomsday-rename-v1", "ucm-fix-doomsday-undo-v1", "ucm-fix-epdone-v2", "ucm-fix-extras-v1", "ucm-fix-full-v5", "ucm-fix-guardioes-trio2-v1", "ucm-fix-k53-text-v1", "ucm-fix-order-v1", "ucm-fix-pace-v3", "ucm-fix-qf2015-order-v1", "ucm-fix-seuamigao-punho-v1", "ucm-fix-slowgta-v1", "ucm-fix-trio1-phases-v1", "ucm-gotg-removed-v1", "ucm-groot-1218", "ucm-groot-1224", "ucm-groot-1225", "ucm-k54-back-1218", "ucm-k54-split-1226", "ucm-pause-1031-v1", "ucm-pause-dec-v1", "ucm-rate3-v1", "ucm-reorg-1129-v2", "ucm-skip-aa-t2e19-v1", "ucm-trio1-rate-pos43-v1"].forEach(function (f) { localStorage.setItem(f, '1'); });
       localStorage.setItem('ucm-last-auto-backup', new Date().toISOString());
       window.__amigoFirstRun = true;
     }
@@ -929,7 +929,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="../v40o/v40.css?b=202612260850">
+<link rel="stylesheet" href="../v40o/v40.css?b=202612260916">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -1968,7 +1968,7 @@ function enforceTrioAnchor() {
   // marcador da Maratona Doomsday (k172, data fixa) fica DEPOIS do Homem-Aranha (2017), que começa
   // antes da maratona — só a posição na lista muda, nenhuma data (item de data fixa não ocupa dias)
   {
-    const m172 = items.find(i => i.key === 'k172'), s54 = items.find(i => i.key === 'k54');
+    const m172 = items.find(i => i.key === 'k172'), s54 = items.find(i => i.key === 'k54c') || items.find(i => i.key === 'k54');
     if (m172 && s54 && m172.phase === s54.phase && (m172.order ?? 0) < (s54.order ?? 0)) {
       const after = items.filter(i => i.phase === s54.phase && (i.order ?? 0) > (s54.order ?? 0)).map(i => i.order ?? 0);
       const nxt = after.length ? Math.min(...after) : (s54.order ?? 0) + 1;
@@ -2064,6 +2064,43 @@ function enforceTrioAnchor() {
     try { localStorage.setItem('ucm-groot-1225', '1'); } catch(e) {}
     const g1 = items.find(i => i.key === 'k70' && !i.done);
     if (g1 && fmtDateISO(new Date()) <= '2026-12-26') { recomputeSchedule(g1.id, '2026-12-26'); return true; }
+  }
+  // 26/12/2026 (pedido, v40.12.31): Homem-Aranha (2017) separado na lista em T1, T2 e T3 (3 linhas,
+  // uma atrás da outra). Na contagem da lista a série continua valendo 1 item. Episódios já marcados,
+  // nota e "visto" vão junto pra temporada certa. Recalcula o cronograma a partir da T1 (mesma data).
+  let k54split = false;
+  try { k54split = localStorage.getItem('ucm-k54-split-1226') === '1'; } catch(e) {}
+  if (!k54split && !window.V40_LIST) {
+    try { localStorage.setItem('ucm-k54-split-1226', '1'); } catch(e) {}
+    const s54 = items.find(i => i.key === 'k54');
+    if (s54 && !items.some(i => i.key === 'k54b')) {
+      const SZ = [26, 19, 13], YR = [2017, 2018, 2019];
+      const base = '🎨 Homem-Aranha (2017, animado)';
+      const ed = Array.isArray(s54.epDone) ? s54.epDone : [];
+      const after = items.filter(i => i.phase === s54.phase && (i.order ?? 0) > (s54.order ?? 0) && i.key !== 'k172').map(i => i.order ?? 0);
+      const o0 = s54.order ?? 0, nxt = after.length ? Math.min(...after) : o0 + 1;
+      let maxId = items.concat(trash).reduce((m, i) => Math.max(m, i.id || 0), 0);
+      let from = 0;
+      ['k54', 'k54b', 'k54c'].forEach((key, k) => {
+        const it = k === 0 ? s54 : { id: ++maxId, key, phase: s54.phase, watchKind: s54.watchKind || 'anim' };
+        it.text = `${base} T${k + 1} (${YR[k]}) — ${SZ[k]} eps`;
+        it.order = o0 + (nxt - o0) * k / 3;
+        const part = ed.slice(from, from + SZ[k]); from += SZ[k];
+        if (part.some(Boolean)) it.epDone = part; else delete it.epDone;
+        it.done = !!s54.done || (part.length === SZ[k] && part.every(Boolean));
+        if (s54.rating) it.rating = s54.rating;
+        if (s54.done && s54.completedAt) it.completedAt = s54.completedAt;
+        delete it.epDates;
+        if (k > 0) items.push(it);
+      });
+      if (!s54.done) {
+        const t = fmtDateISO(new Date());
+        // recalcula só daqui pra frente: a T1 começa no mesmo dia em que a série começava
+        const first = sortItems(items.filter(i => /^k54[bc]?$/.test(i.key) && !i.done))[0];
+        if (first) recomputeSchedule(first.id, s54.watchStart && s54.watchStart > t ? s54.watchStart : t);
+      }
+      return true;
+    }
   }
   // 17/12/2026: I Am Groot T1 e T2 viram 1 dia cada (ONE_DAY_KEYS) — recalcula 1x a partir do próximo
   let groot1217 = false;
@@ -3140,20 +3177,27 @@ function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
   ctx.fillText(line, x, curY);
   return curY;
 }
-// 26/12/2026 (pedido, v40.12.30): na contagem da lista (81/172, %), os episódios avulsos de
-// What If…? T1 contam como UM item e os da T2 como outro (concluído quando todos os da temporada
-// estiverem vistos). Na lista eles continuam aparecendo separados, cada um no seu lugar.
+// 26/12/2026 (pedido, v40.12.31): na contagem da lista (81/172, %), cada SÉRIE é um item só —
+// todas as temporadas e partes juntas (Agents of SHIELD T1 parte 1 … T7 = 1; Demolidor T1–T3 = 1).
+// What If…? conta 3 (T1 avulsos, T2 avulsos e T3). A série conta como vista quando tudo dela estiver
+// visto. Na lista as temporadas continuam separadas, cada uma no seu lugar; campeonatos não mudam.
+function countKeyOf(i) {
+  const t0 = i.text || '';
+  if (simpleKind(i) !== 'serie') return 'i' + i.id;
+  const w = /What If…\?\s*T(\d)/.exec(t0);
+  if (w) return 'wi' + w[1];
+  if (i.key === 'k54' || /^k54[bc]$/.test(i.key || '')) return 's:homem-aranha-2017';
+  let t = t0.replace(/^\S+\s+/, '').split(' — ')[0].replace(/\([^)]*\)/g, '').replace(/\s+T\d.*$/, '').replace(/\s+ep\..*$/, '');
+  return 's:' + t.replace(/⏳/g, '').trim().toLowerCase();
+}
 function itemCount(list) {
   list = list || items;
-  let done = 0, total = 0; const g = {};
-  list.forEach(i => {
-    const m = /What If…\?\s*T([12])E\d/.exec(i.text || '');
-    if (m) { const k = m[1]; if (!g[k]) { g[k] = { all: true }; total++; } if (!i.done) g[k].all = false; return; }
-    total++; if (i.done) done++;
-  });
-  Object.values(g).forEach(x => { if (x.all) done++; });
-  return { done, total };
+  const g = new Map();
+  list.forEach(i => { const k = countKeyOf(i); const x = g.get(k) || { all: true }; if (!i.done) x.all = false; g.set(k, x); });
+  let done = 0; g.forEach(x => { if (x.all) done++; });
+  return { done, total: g.size };
 }
+window.countKeyOf = countKeyOf;
 window.itemCount = itemCount;
 function buildProgressCardCanvas() {
   const { done: doneTotal, total } = itemCount();
@@ -4505,7 +4549,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.12.30';
+const APP_VERSION = 'v40.12.31';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -5535,40 +5579,40 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="../v40o/v40-catalog.js?b=202612260850"></script>
-<script src="../v40o/v40-core.js?b=202612260850"></script>
-<script src="../v40o/v40-futcast.js?b=202612260850"></script>
-<script src="../v40o/v40-futebol.js?b=202612260850"></script>
-<script src="../v40o/v40-fut2.js?b=202612260850"></script>
-<script src="../v40o/v40-liga.js?b=202612260850"></script>
-<script src="../v40o/v40-stats.js?b=202612260850"></script>
-<script src="../v40o/v40-fun.js?b=202612260850"></script>
-<script src="../v40o/v40-data.js?b=202612260850"></script>
-<script src="../v40o/v40-content.js?b=202612260850"></script>
-<script src="../v40o/v40-sync.js?b=202612260850"></script>
-<script src="../v40o/v40-pedidos.js?b=202612260850"></script>
-<script src="../v40o/v40-eps.js?b=202612260850"></script>
-<script src="../v40o/v40-mundial.js?b=202612260850"></script>
-<script src="../v40o/v40-fimlista.js?b=202612260850"></script>
-<script src="../v40o/v40-temporadas.js?b=202612260850"></script>
-<script src="../v40o/v40-artilharia.js?b=202612260850"></script>
-<script src="../v40o/v40-numeros.js?b=202612260850"></script>
-<script src="../v40o/v40-copas.js?b=202612260850"></script>
-<script src="../v40o/v40-diversao.js?b=202612260850"></script>
-<script src="../v40o/v40-bet.js?b=202612260850"></script>
-<script src="../v40o/v40-cron.js?b=202612260850"></script>
-<script src="../v40o/v40-lista.js?b=202612260850"></script>
-<script src="../v40o/v40-comemo.js?b=202612260850"></script>
-<script src="../v40o/v40-telas.js?b=202612260850"></script>
-<script src="../v40o/v40-guard.js?b=202612260850"></script>
-<script src="../v40o/v40-extra.js?b=202612260850"></script>
-<script src="../v40o/v40-system.js?b=202612260850"></script>
-<script src="../v40o/v40-faxina.js?b=202612260850"></script>
-<script src="../v40o/v40-ponte.js?b=202612260850"></script>
-<script src="../v40o/v40-saude.js?b=202612260850"></script>
-<script src="../v40o/v40-visual.js?b=202612260850"></script>
-<script src="../v40o/v40-comps.js?b=202612260850"></script>
-<script src="../v40o/v40-syncui.js?b=202612260850"></script>
-<script src="../v40o/v40-busca.js?b=202612260850"></script>
+<script src="../v40o/v40-catalog.js?b=202612260916"></script>
+<script src="../v40o/v40-core.js?b=202612260916"></script>
+<script src="../v40o/v40-futcast.js?b=202612260916"></script>
+<script src="../v40o/v40-futebol.js?b=202612260916"></script>
+<script src="../v40o/v40-fut2.js?b=202612260916"></script>
+<script src="../v40o/v40-liga.js?b=202612260916"></script>
+<script src="../v40o/v40-stats.js?b=202612260916"></script>
+<script src="../v40o/v40-fun.js?b=202612260916"></script>
+<script src="../v40o/v40-data.js?b=202612260916"></script>
+<script src="../v40o/v40-content.js?b=202612260916"></script>
+<script src="../v40o/v40-sync.js?b=202612260916"></script>
+<script src="../v40o/v40-pedidos.js?b=202612260916"></script>
+<script src="../v40o/v40-eps.js?b=202612260916"></script>
+<script src="../v40o/v40-mundial.js?b=202612260916"></script>
+<script src="../v40o/v40-fimlista.js?b=202612260916"></script>
+<script src="../v40o/v40-temporadas.js?b=202612260916"></script>
+<script src="../v40o/v40-artilharia.js?b=202612260916"></script>
+<script src="../v40o/v40-numeros.js?b=202612260916"></script>
+<script src="../v40o/v40-copas.js?b=202612260916"></script>
+<script src="../v40o/v40-diversao.js?b=202612260916"></script>
+<script src="../v40o/v40-bet.js?b=202612260916"></script>
+<script src="../v40o/v40-cron.js?b=202612260916"></script>
+<script src="../v40o/v40-lista.js?b=202612260916"></script>
+<script src="../v40o/v40-comemo.js?b=202612260916"></script>
+<script src="../v40o/v40-telas.js?b=202612260916"></script>
+<script src="../v40o/v40-guard.js?b=202612260916"></script>
+<script src="../v40o/v40-extra.js?b=202612260916"></script>
+<script src="../v40o/v40-system.js?b=202612260916"></script>
+<script src="../v40o/v40-faxina.js?b=202612260916"></script>
+<script src="../v40o/v40-ponte.js?b=202612260916"></script>
+<script src="../v40o/v40-saude.js?b=202612260916"></script>
+<script src="../v40o/v40-visual.js?b=202612260916"></script>
+<script src="../v40o/v40-comps.js?b=202612260916"></script>
+<script src="../v40o/v40-syncui.js?b=202612260916"></script>
+<script src="../v40o/v40-busca.js?b=202612260916"></script>
 </body>
 </html>
