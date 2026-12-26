@@ -332,8 +332,16 @@
       let anchor = after;
       const put = el => { if (anchor) { anchor.after(el); anchor = el; } else mainCol.appendChild(el); };
       if (eps > 1 && !it.done) {
-        const n = Array.isArray(it.epDone) ? it.epDone.slice(0, eps).filter(Boolean).length : 0;
-        put(sbar(n, eps, ''));
+        let n = Array.isArray(it.epDone) ? it.epDone.slice(0, eps).filter(Boolean).length : 0, tot = eps;
+        // 26/12/2026 (pedido): temporada dividida em partes (ex.: SHIELD T2 ep. 1–19 + ep. 20–22) —
+        // a barra mostra a temporada inteira (5/22), não só a parte (5/19)
+        const sm = /\bT(\d+)\s+ep\./.exec(it.text || '');
+        if (sm) {
+          const b = baseName(it), ic = V40.kindIcon(it);
+          const parts = items.filter(i => simpleKind(i) === 'serie' && V40.kindIcon(i) === ic && baseName(i) === b && new RegExp('\\bT' + sm[1] + '\\s+ep\\.').test(i.text || ''));
+          if (parts.length > 1) { n = parts.reduce((s, i) => s + doneEps(i), 0); tot = parts.reduce((s, i) => s + epsOf(i), 0); }
+        }
+        put(sbar(n, tot, ''));
       }
       const g = seriesGroup(it);
       if (g && g.done < g.total && !it.done) put(sbar(g.done, g.total, g.label));
