@@ -1194,7 +1194,10 @@
 
   // 🚫1️⃣3️⃣ (21/12/2026, pedido): o número 13 não aparece em lugar nenhum do app — vira "12+1"
   // (13 dias → 12+1 dias, 13º → 12+1º, T13 → T12+1, 13/01 → 12+1/01). Não mexe em números maiores (2013, 130…).
-  (function no13() {
+  // ✅ 26/12/2026 (pedido): o 13 foi DESBANIDO — volta a aparecer normal em todo o app.
+  // Só as versões do app continuam pulando o 13 (v40.12.12 → v40.12.14).
+  V40.no13 = v => String(v);
+  if (false) (function no13() {
     const RE = /(^|[^0-9])13(?![0-9])/g, SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, NOSCRIPT: 1 };
     const fix = node => {
       // 25/12/2026: na página estilo Disney+ (data-allow13) o 13 pode aparecer (data e número do episódio)
