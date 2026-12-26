@@ -10,7 +10,7 @@
 //
 // Bump o CACHE_NAME sempre que fizer uma mudança que valha a pena forçar todo mundo a
 // buscar de novo (ele mesmo já limpa o cache antigo quando o nome muda).
-const CACHE_NAME = 'ucm-watchlist-v40.12.33';
+const CACHE_NAME = 'ucm-watchlist-v40.12.34';
 const PAGES = ['index.html', 'principal.html', 'doomsday.html', 'doomsday-essenciais.html'];
 const CORE_ASSETS = [
   './',
@@ -77,7 +77,9 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => cached);
+        // 26/12/2026: sem internet e sem essa versão exata em cache (ex.: v40o/x.js?b=<build novo>),
+        // usa a cópia guardada do mesmo arquivo de outra versão — o app abre completo, nunca "pelado"
+        .catch(() => cached || caches.match(req, { ignoreSearch: true }));
       return cached || network;
     })
   );
