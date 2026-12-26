@@ -111,12 +111,15 @@
       card.dataset.msf = '1';
       if (!D || !D.teams.length) return;
       const key = title + '|' + sub;
+      // 26/12 (pedido): fica EM CIMA, logo abaixo da faixa/legenda, antes da tabela
       const f = document.createElement('div');
-      f.className = 'stat-card v40-finder vxc';
-      ['--c1', '--c2', '--c3'].forEach(v => f.style.setProperty(v, card.style.getPropertyValue(v)));
+      f.className = 'v40-finder vxf';
+      f.style.cssText = 'margin:8px 0 12px;padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(0,0,0,.18)';
       f.innerHTML = cardHtml(key, D);
       wire(f, key, D);
-      card.after(f);
+      let at = null; const q = card.querySelector('input[type=search]:not(.v40-find-q), table, .v40-row');
+      if (q) { at = q; while (at && at.parentElement !== card) at = at.parentElement; }
+      if (at && at !== bn) card.insertBefore(f, at); else bn.after(f);
     });
   }
   let rq = 0;
