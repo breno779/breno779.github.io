@@ -5532,7 +5532,16 @@ if (shortcutAction === 'watchnow') {
 } else if (reloadTab && document.getElementById(reloadTab)) {
   switchTab(reloadTab);
 } else {
+  // 27/12/2026 (pedido): ao abrir, ir pro item do dia/período. Capas, visual novo e sincronização
+  // carregam depois e empurravam a lista, então o app re-centraliza algumas vezes enquanto a tela
+  // se ajeita — para assim que você tocar/rolar a tela.
   scrollToTodayItem(false);
+  let userMoved = false;
+  const stopAuto = () => { userMoved = true; };
+  ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(ev => window.addEventListener(ev, stopAuto, { once: true, passive: true }));
+  const again = () => { if (!userMoved && (document.getElementById('tabLista') || {}).classList?.contains('tab-visible') && !document.querySelector('.modal-overlay.open')) scrollToTodayItem(false); };
+  window.addEventListener('load', () => setTimeout(again, 100));
+  [700, 1600, 3000].forEach(ms => setTimeout(again, ms));
 }
 setTimeout(maybeAutoBackup, 1500);
 initCloudSync();
