@@ -413,7 +413,8 @@
         const o = items.find(i => String(i.id) === sel.value); if (o) open(o, null, true);
       });
       if (!box.dataset.scrolled) {
-        const tg = box.querySelector('.vx-eprow.iv-today') || box.querySelector('.vx-eprow.iv-overdue');
+        // 27/12 (pedido): adiantado não tem episódio "de hoje" — vai direto pro próximo episódio a ver
+        const tg = box.querySelector('.vx-eprow.iv-today') || box.querySelector('.vx-eprow.iv-overdue') || box.querySelector('.vx-eprow:not(.vx-done)');
         if (tg) { box.dataset.scrolled = '1'; setTimeout(() => { try { tg.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 500); }
       }
     };
