@@ -1721,7 +1721,10 @@ function autoAdvanceEps() {
   try {
     const tmr = new Date(); tmr.setDate(tmr.getDate() + 1); const tIso = fmtDateISO(tmr);
     items.forEach(it => {
-      if (it.done || it.epDates || !Array.isArray(it.epDone) || !it.epDone.some(Boolean)) return;
+      if (it.done || !Array.isArray(it.epDone) || !it.epDone.some(Boolean)) return;
+      // datas fixas por episódio só valem pro grupo intercalado (Ultimate + Vingadores Unidos);
+      // numa série comum elas travavam o adiantamento — tira e deixa o cronograma normal mandar
+      if (it.epDates) { if (TRIOS.some(c => c.keys.includes(it.key))) return; delete it.epDates; }
       if (!it.watchStart || it.watchStart > fmtDateISO(new Date())) return;   // só a série que já está na vez
       if (typeof simpleKind === 'function' && simpleKind(it) !== 'serie') return;
       const eps = extractEpsCount(it.text) || 0; if (eps < 2) return;
@@ -1734,6 +1737,15 @@ function autoAdvanceEps() {
   return moved;
 }
 window.autoAdvanceEps = autoAdvanceEps;
+// 🩺 linha do Diagnóstico: a série da vez (pra conferir o adiantamento)
+window.curSeriesDiag = function () {
+  try {
+    const t = fmtDateISO(new Date());
+    const L = sortItems(items.filter(i => !i.done && simpleKind(i) === 'serie' && i.watchStart && i.watchStart <= t));
+    return L.slice(0, 3).map(it => { const eps = extractEpsCount(it.text) || 0; const nx = Array.isArray(it.epDone) ? it.epDone.findIndex((v, e) => e < eps && !v) : 0;
+      return `${it.key}: ${(it.epDone || []).filter(Boolean).length}/${eps} · ${it.watchStart}→${it.watchEnd} · epFrom ${it.epFrom || '—'} · epDates ${it.epDates ? 'sim' : 'não'} · próximo E${nx + 1} ${episodeDateFor(it, Math.max(0, nx), eps) || '?'}`; }).join('\n');
+  } catch (e) { return 'erro: ' + e.message; }
+};
 
 // tira da lista (e da lixeira) os itens que o usuário removeu de vez — roda junto com o resto,
 // em todo load e depois de qualquer sincronização/backup, pra eles não voltarem de outro aparelho.

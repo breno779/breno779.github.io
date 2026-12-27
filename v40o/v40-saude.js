@@ -185,6 +185,7 @@
       `Jogos refeitos por nota: ${(V40.get('diag-redo', []) || []).length}${(V40.get('diag-redo', []) || []).length ? '\n  ' + (V40.get('diag-redo', []) || []).slice(0, 5).map(r => `${r.at.slice(5, 16)} ${r.who} (${r.n} jogos) ← ${r.why}`).join('\n  ') : ''}`,
       (() => { const R = V40.get('diag-rate', []) || []; return `Notas que mudaram (com a origem): ${R.length}${R.length ? '\n  ' + R.slice(0, 8).map(x => `${x.at.slice(5, 16)} ${x.n}: ${x.de} → ${x.para} · ${x.src}`).join('\n  ') : ''}`; })(),
       V40.vxMismatchTxt ? V40.vxMismatchTxt() : '',
+      window.curSeriesDiag ? '📺 Série da vez (adiantamento):\n' + window.curSeriesDiag() : '',
       `Conflitos de sincronização: ${conf.length}${conf.length ? '\n  ' + conf.slice(0, 5).map(c => `${c.at.slice(5, 16)} ${c.name || c.k}: daqui ${c.mine} → nuvem ${c.cloud}`).join('\n  ') : ''}`,
     ];
     const txt = lines.filter(Boolean).join('\n');
