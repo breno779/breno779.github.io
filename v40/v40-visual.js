@@ -426,8 +426,16 @@
       markNext();
       if (!box.dataset.scrolled) {
         // 27/12 (pedido): adiantado não tem episódio "de hoje" — vai direto pro próximo episódio a ver
-        const tg = box.querySelector('.vx-eprow.iv-today') || box.querySelector('.vx-eprow.iv-overdue') || box.querySelector('.vx-eprow:not(.vx-done)');
-        if (tg) { box.dataset.scrolled = '1'; setTimeout(() => { try { tg.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 500); }
+        const find = () => box.querySelector('.vx-eprow.iv-today') || box.querySelector('.vx-eprow.iv-overdue') || box.querySelector('.vx-eprow.iv-next') || box.querySelector('.vx-eprow:not(.vx-done)');
+        if (find()) {
+          box.dataset.scrolled = '1';
+          // 27/12: a lista é redesenhada quando chegam nomes/fotos dos episódios — procura o episódio de novo
+          // na hora de rolar (o antigo já tinha saído da tela) e repete enquanto a tela termina de carregar;
+          // para se você mexer na tela
+          const ovEl = box.closest('.vx-ov') || document;
+          let moved = false; ['touchstart', 'wheel', 'mousedown'].forEach(ev => ovEl.addEventListener(ev, () => { moved = true; }, { once: true, passive: true }));
+          [450, 1100, 2000].forEach((ms, n) => setTimeout(() => { if (moved && n) return; const t = find(); try { t && t.scrollIntoView({ behavior: n ? 'auto' : 'smooth', block: 'center' }); } catch (e) {} }, ms));
+        }
       }
     };
     const base = Array.from({ length: eps }, (_, e) => ({ name: '', ov: '', img: null, code: V40.epCodeFor ? V40.epCodeFor(it, e) : null }));
