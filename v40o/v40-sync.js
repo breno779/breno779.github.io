@@ -369,6 +369,7 @@
       V40.noRateRedo = true; items = withOrder(newItems);
       nextId = items.reduce((m, i) => Math.max(m, i.id), 0) + 1;
       try { enforceTrioAnchor(); } catch (e) {}
+      try { autoAdvanceEps(); } catch (e) {}   // 27/12: adiantou episódio no outro aparelho → recalcula aqui também
       V40._state = null;
       V40.saveSrc = V40.saveSrc || label; save(); V40.saveSrc = null; render();
       V40.syncState.lastPullAt = new Date().toISOString();

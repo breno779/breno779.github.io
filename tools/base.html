@@ -1708,9 +1708,32 @@ function load() {
   enforceTrioAnchor();
   trimStaleEpisodes();
   repairMissingDates();
+  autoAdvanceEps();
   save();
   render();
 }
+
+// ⏩ 27/12/2026 (pedido): série em andamento com episódios vistos adiantado → os que faltam (e o
+// resto da lista) vêm pra frente SOZINHOS, não só quando a marcação acontece naquela tela/aparelho.
+// Roda ao abrir, depois da sincronização e ao marcar. O próximo episódio fica pra amanhã.
+function autoAdvanceEps() {
+  let moved = 0;
+  try {
+    const tmr = new Date(); tmr.setDate(tmr.getDate() + 1); const tIso = fmtDateISO(tmr);
+    items.forEach(it => {
+      if (it.done || it.epDates || !Array.isArray(it.epDone) || !it.epDone.some(Boolean)) return;
+      if (!it.watchStart || it.watchStart > fmtDateISO(new Date())) return;   // só a série que já está na vez
+      if (typeof simpleKind === 'function' && simpleKind(it) !== 'serie') return;
+      const eps = extractEpsCount(it.text) || 0; if (eps < 2) return;
+      const nx = it.epDone.findIndex((v, e) => e < eps && !v); if (nx < 0) return;
+      const due = episodeDateFor(it, nx, eps);
+      if (due && due > tIso) { it.epFrom = tIso; recomputeSchedule(it.id); moved++; }
+      else if (it.epFrom && due === tIso) { const we = it.watchEnd; recomputeSchedule(it.id); if (it.watchEnd !== we) moved++; }
+    });
+  } catch (e) { console.error(e); }
+  return moved;
+}
+window.autoAdvanceEps = autoAdvanceEps;
 
 // tira da lista (e da lixeira) os itens que o usuário removeu de vez — roda junto com o resto,
 // em todo load e depois de qualquer sincronização/backup, pra eles não voltarem de outro aparelho.
@@ -2967,6 +2990,7 @@ function showSingleSeriesModal(it) {
           const tmr = new Date(); tmr.setDate(tmr.getDate() + 1); const tIso = fmtDateISO(tmr);
           const due = episodeDateFor(it, nx, eps);
           if (due && due > tIso) { it.epFrom = tIso; recomputeSchedule(it.id); render(); showToast('⏩ Você adiantou: os próximos episódios e o resto da lista vieram pra frente'); }
+          else if (autoAdvanceEps()) render();
         }
       } } catch (e) { console.error(e); }
       updateDelayCounter();

@@ -17,7 +17,7 @@
   if (window.V40_MODE !== 'beta' && window.V40_MODE !== 'oficial') return;   // v40.12: oficial também (amigo não)
   const V40 = window.V40;
   if (!V40) return;
-  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.34 beta' : 'v40.12.34';
+  V40.VERSION_LABEL = window.V40_MODE === 'beta' ? 'v40.12.35 beta' : 'v40.12.35';
   const IMG = 'https://image.tmdb.org/t/p/';
   const esc = s => V40.esc ? V40.esc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = () => ((V40.settings && V40.settings.tmdbKey) || '').trim();
@@ -233,6 +233,7 @@
           const tmr = new Date(); tmr.setDate(tmr.getDate() + 1); const tIso = fmtDateISO(tmr);
           const due = episodeDateFor(it, nx, eps);
           if (due && due > tIso) { it.epFrom = tIso; recomputeSchedule(it.id); showToast('⏩ Você adiantou: os próximos episódios e o resto da lista vieram pra frente'); }
+          else if (window.autoAdvanceEps) autoAdvanceEps();
         }
       }
     } catch (e) { console.error(e); }
@@ -391,6 +392,19 @@
         const row = cb.closest('.vx-eprow'); row.classList.toggle('vx-done', cb.checked);
         const stx = row.querySelector('.vx-st'); stx.innerHTML = cb.checked ? '<div class="ck">✓</div><div class="bar"></div>' : '';
         if (cb.checked) row.classList.remove('iv-today', 'iv-overdue');
+        // 27/12 (pedido): as datas dos episódios que faltam atualizam na hora (adiantou → vêm pra frente)
+        try {
+          const it4 = items.find(i => i.id === it.id) || it;
+          box.querySelectorAll('.vx-eprow').forEach(r => {
+            const c2 = r.querySelector('input[data-ep]'), sp = r.querySelector('.iv-date'); if (!c2 || !sp) return;
+            sp.style.display = c2.checked ? 'none' : '';
+            if (c2.checked) return;
+            const d2 = episodeDateFor(it4, +c2.dataset.ep, eps); if (!d2) return;
+            const st2 = epRowStatusClass(d2, c2.checked);
+            r.classList.remove('iv-today', 'iv-overdue'); st2.trim().split(/\s+/).filter(Boolean).forEach(c => r.classList.add(c));
+            sp.textContent = st2.includes('today') ? 'HOJE' : '📅 ' + d2.split('-').reverse().slice(0, 2).join('/');
+          });
+        } catch (e) {}
       }));
       try { wireEpRateInputs(() => items.find(i => i.id === it.id) || it, () => eps); } catch (e) {}
       const sel = box.querySelector('.vx-sel');
