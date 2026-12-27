@@ -90,6 +90,9 @@
   .vx-eps .vx-eprow{display:flex;gap:16px;align-items:flex-start;padding:10px;border:none;background:none;margin:0 -10px;cursor:default;border-radius:14px}
   .vx-eps .vx-eprow.iv-today{background:rgba(255,209,0,.13);box-shadow:inset 4px 0 0 #ffd100}
   .vx-eps .vx-eprow.iv-overdue{background:rgba(182,51,44,.16);box-shadow:inset 4px 0 0 #b6332c}
+  /* 27/12 (pedido): adiantado → o próximo episódio fica azul clarinho (o amarelo forte é só o do dia) */
+  .vx-eps .vx-eprow.iv-next{background:rgba(120,180,255,.10);box-shadow:inset 4px 0 0 rgba(140,195,255,.75)}
+  .vx-eps .vx-eprow.iv-next .iv-date{background:rgba(140,195,255,.25);color:#dcebff;font-weight:700;padding:2px 8px;border-radius:8px;opacity:1}
   .vx-eps .vx-eprow.iv-today .iv-date{background:#ffd100;color:#1a1400;font-weight:700;padding:2px 8px;border-radius:8px;opacity:1}
   .vx-eps .vx-eprow.vx-done .vx-st{opacity:.55}
   .vx-st{position:relative;flex:0 0 auto;width:min(36vw,300px);aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#1b1e29 center/cover no-repeat}
@@ -352,6 +355,13 @@
     const eps = extractEpsCount(it.text) || 1;
     const info = infoOf(it), c = catOf(it);
     let last = null;
+    // 🔵 próximo episódio (só quando adiantado: não tem episódio do dia nem atrasado)
+    const markNext = () => {
+      box.querySelectorAll('.vx-eprow.iv-next').forEach(r => r.classList.remove('iv-next'));
+      if (box.querySelector('.vx-eprow.iv-today, .vx-eprow.iv-overdue')) return;
+      const nx = [...box.querySelectorAll('.vx-eprow')].find(r => { const c = r.querySelector('input[data-ep]'); return c && !c.checked && !r.classList.contains('vx-done'); });
+      if (nx) nx.classList.add('iv-next');
+    };
     const draw = list => {
       last = list;
       const it2 = items.find(i => i.id === it.id) || it;
@@ -404,6 +414,7 @@
             r.classList.remove('iv-today', 'iv-overdue'); st2.trim().split(/\s+/).filter(Boolean).forEach(c => r.classList.add(c));
             sp.textContent = st2.includes('today') ? 'HOJE' : '📅 ' + d2.split('-').reverse().slice(0, 2).join('/');
           });
+          markNext();
         } catch (e) {}
       }));
       try { wireEpRateInputs(() => items.find(i => i.id === it.id) || it, () => eps); } catch (e) {}
@@ -412,6 +423,7 @@
         if (sel.value.startsWith('s:')) { box.dataset.season = sel.value.slice(2); draw(last); try { box.scrollIntoView({ block: 'start' }); } catch (e) {} return; }
         const o = items.find(i => String(i.id) === sel.value); if (o) open(o, null, true);
       });
+      markNext();
       if (!box.dataset.scrolled) {
         // 27/12 (pedido): adiantado não tem episódio "de hoje" — vai direto pro próximo episódio a ver
         const tg = box.querySelector('.vx-eprow.iv-today') || box.querySelector('.vx-eprow.iv-overdue') || box.querySelector('.vx-eprow:not(.vx-done)');
