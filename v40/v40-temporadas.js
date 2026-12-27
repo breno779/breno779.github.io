@@ -34,6 +34,12 @@
   const pct = k => String(Math.round(OLD_CUTS[k - 1] * 1000) / 10).replace('.', ',');
   const whenTxt = k => k <= 2 ? `${pct(k)}% da lista` : `${V40.fmtBR(closeDate(k), true)}`;
   const REL = 12;
+  // 🔄 27/12/2026 (pedido): da T3 em diante, as copas e a Balsa montadas com a tabela da Tk rodam
+  // JUNTO com a Liga da T(k+1) (como a Libertadores/Série B) e todos os campeões saem no fechamento
+  // da T(k+1). Por isso elas levam o nome da T(k+1). Quem sobe da Balsa entra só na T(k+2).
+  const CL = k => k >= 3 ? (k < NT ? NAMES[k] : 'Final') : NAMES[k - 1];
+  const UPTO = k => k >= 3 ? (NAMES[k + 1] || 'próxima temporada') : (NAMES[k] || 'próxima temporada');
+  V40.tempCupLabel = CL;
   const d10 = x => String(x || '').slice(0, 10);
 
   // ---------- quando cada título ficou pronto ----------
@@ -79,7 +85,11 @@
     const log = epsDates();
     const cut = cuts[k - 1];
     let T = live.filter(t => !cut || teamDate(t, log) <= cut);
-    if (k > 1) { const out = sittingOut(k - 1); T = T.filter(t => !out.includes(t.pid)); }
+    if (k >= 4) {
+      // jeito novo: quem caiu na T(k-1) joga a Balsa durante a Tk inteira; quem ficou na Balsa anterior também
+      const out = new Set(relegated(k - 1).concat(sittingOut(k - 2)));
+      T = T.filter(t => !out.has(t.pid));
+    } else if (k > 1) { const out = sittingOut(k - 1); T = T.filter(t => !out.includes(t.pid)); }
     return T;
   }
   // a temporada k pode começar? T1 sempre; as outras quando a anterior terminou a liga
@@ -500,14 +510,14 @@
   V40._tempStand = k => standings(k);
   const tb = k => standings(k);
   function cupDef(k, kind) {
-    const T = NAMES[k - 1];
+    const T = NAMES[k - 1], TL = CL(k);
     const base = {
-      inf: { title: `♾️ Copa do Infinito ${T}`, short: `a Copa do Infinito ${T}`, pre: 'ti' + k, rules: [`Os primeiros da tabela da ${T} (até 64).`, (k >= 2 ? 'Fase de grupos de 4 (um de cada pote) em turno e returno (6 jogos cada), pode empatar' : 'Fase de grupos de 4 (um de cada pote), pode empatar') + ' → mata-mata em jogo único (prorrogação e pênaltis), com disputa de 3º lugar.', 'Quando não dá pra todos os 2º colocados passarem, entram os melhores; quando sobra vaga, entram os melhores 3º.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
-      nex: { title: `🌐 Copa Nexus ${T}`, short: `a Copa Nexus ${T}`, pre: 'tn' + k, rules: [`Os do meio da tabela da ${T} (depois da Copa do Infinito, antes dos rebaixados).`, (k >= 2 ? 'Grupos de 4 em turno e returno' : 'Grupos de 4') + ' → mata-mata (2 primeiros + melhores 3º), jogo único, com 3º lugar.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
-      rc: { title: `🔁 Recopa ${T}`, short: `a Recopa ${T}`, pre: 'tr' + k, rules: [`Campeão da ♾️ Copa do Infinito ${T} × campeão da 🌐 Copa Nexus ${T}.`, 'Jogo único: empate vai pra prorrogação e pênaltis.', 'Vale só o título (entra na 🏛️ Estante). Não dá vaga nem cabeça de chave no Super Mundial.'] },
-      cb: { title: `⚡ Copa Quântica ${T}`, short: `a Copa Quântica ${T}`, pre: 'tq' + k, rules: [`Todo mundo da ${T} num mata-mata só (Liga + quem está na ⛓️ Balsa), do jeito da Copa do Brasil. A cada temporada entram os títulos novos.`, '🎲 Chave sorteada, mas os 12 melhores da tabela só podem se enfrentar das oitavas em diante.', 'Ida e volta em todas as fases (a preliminar é jogo único). Empate no agregado vai direto pros pênaltis, sem prorrogação.', 'A final é jogo único, numa sede sorteada, com prorrogação e pênaltis — e acontece sempre no dia de fechamento da temporada seguinte (dia 01 ou 15).', '🗓️ Os jogos têm limite por dia, espalhados até a final.', 'Se o número de times não fechar (16, 32, 64, 128…), os de baixo jogam antes uma 🎟️ fase preliminar.', 'Vale só o título (entra na 🏛️ Estante). Não dá vaga no Super Mundial.'] },
-      sbp: { title: `🟠 Repescagem da Balsa ${T}`, short: `a Repescagem da Balsa ${T}`, pre: 'tp' + k, rules: [`Do 3º ao 6º da ⛓️ Liga da Balsa ${T}.`, 'Turno e returno entre os 4 (pode empatar).', `🟢 Os 2 primeiros sobem pra ${NAMES[k] || 'próxima temporada'} junto com o 1º e o 2º da Balsa. Os outros 2 continuam na Balsa.`] },
-      sb: { title: `⛓️ Liga da Balsa ${T}`, short: `a Liga da Balsa ${T}`, pre: 'tb' + k, rules: [`A Balsa é a prisão dos rebaixados: os últimos da ${T} (${k >= 3 ? 'quem cair, mais quem não subiu na Balsa anterior — até 20 times' : 'cerca de 20%, até 12'}) jogam entre si logo depois da temporada, turno e returno (pode empatar).`, k < LAST ? `🟢 O primeiro terço sobe de volta e joga a ${NAMES[k]}. Os outros ficam presos na Balsa${k >= 2 ? ` e jogam a Balsa da ${NAMES[k]} junto com quem cair nela` : `: fora da ${NAMES[k]}, voltam na ${NAMES[k + 1]}`} — só sai quem subir.` : 'É a última: o campeão é o melhor dos piores dos piores.', k === LAST ? 'Os 4 últimos desta Liga da Balsa são oficialmente os 4 piores filmes/séries da lista. 🪦' : 'O campeão é o melhor dos piores dos piores.'] }
+      inf: { title: `♾️ Copa do Infinito ${TL}`, short: `a Copa do Infinito ${TL}`, pre: 'ti' + k, rules: [`Os primeiros da tabela da ${T} (até 64).`, (k >= 2 ? 'Fase de grupos de 4 (um de cada pote) em turno e returno (6 jogos cada), pode empatar' : 'Fase de grupos de 4 (um de cada pote), pode empatar') + ' → mata-mata em jogo único (prorrogação e pênaltis), com disputa de 3º lugar.', 'Quando não dá pra todos os 2º colocados passarem, entram os melhores; quando sobra vaga, entram os melhores 3º.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
+      nex: { title: `🌐 Copa Nexus ${TL}`, short: `a Copa Nexus ${TL}`, pre: 'tn' + k, rules: [`Os do meio da tabela da ${T} (depois da Copa do Infinito, antes dos rebaixados).`, (k >= 2 ? 'Grupos de 4 em turno e returno' : 'Grupos de 4') + ' → mata-mata (2 primeiros + melhores 3º), jogo único, com 3º lugar.', 'O campeão tem vaga no 🌀 Super Mundial.'] },
+      rc: { title: `🔁 Recopa ${TL}`, short: `a Recopa ${TL}`, pre: 'tr' + k, rules: [`Campeão da ♾️ Copa do Infinito ${T} × campeão da 🌐 Copa Nexus ${T}.`, 'Jogo único: empate vai pra prorrogação e pênaltis.', 'Vale só o título (entra na 🏛️ Estante). Não dá vaga nem cabeça de chave no Super Mundial.'] },
+      cb: { title: `⚡ Copa Quântica ${TL}`, short: `a Copa Quântica ${TL}`, pre: 'tq' + k, rules: [`Todo mundo da ${T} num mata-mata só (Liga + quem está na ⛓️ Balsa), do jeito da Copa do Brasil. A cada temporada entram os títulos novos.`, '🎲 Chave sorteada, mas os 12 melhores da tabela só podem se enfrentar das oitavas em diante.', 'Ida e volta em todas as fases (a preliminar é jogo único). Empate no agregado vai direto pros pênaltis, sem prorrogação.', 'A final é jogo único, numa sede sorteada, com prorrogação e pênaltis — e acontece sempre no dia de fechamento da temporada seguinte (dia 01 ou 15).', '🗓️ Os jogos têm limite por dia, espalhados até a final.', 'Se o número de times não fechar (16, 32, 64, 128…), os de baixo jogam antes uma 🎟️ fase preliminar.', 'Vale só o título (entra na 🏛️ Estante). Não dá vaga no Super Mundial.'] },
+      sbp: { title: `🟠 Repescagem da Balsa ${TL}`, short: `a Repescagem da Balsa ${TL}`, pre: 'tp' + k, rules: [`Do 3º ao 6º da ⛓️ Liga da Balsa ${T}.`, 'Turno e returno entre os 4 (pode empatar).', `🟢 Os 2 primeiros sobem pra ${UPTO(k)} junto com o 1º e o 2º da Balsa. Os outros 2 continuam na Balsa.`] },
+      sb: { title: `⛓️ Liga da Balsa ${TL}`, short: `a Liga da Balsa ${TL}`, pre: 'tb' + k, rules: [`A Balsa é a prisão dos rebaixados: os últimos da ${T} (${k >= 3 ? 'quem cair, mais quem não subiu na Balsa anterior — até 20 times' : 'cerca de 20%, até 12'}) jogam entre si logo depois da temporada, turno e returno (pode empatar).`, k < LAST ? `🟢 O primeiro terço sobe de volta e joga a ${NAMES[k]}. Os outros ficam presos na Balsa${k >= 2 ? ` e jogam a Balsa da ${NAMES[k]} junto com quem cair nela` : `: fora da ${NAMES[k]}, voltam na ${NAMES[k + 1]}`} — só sai quem subir.` : 'É a última: o campeão é o melhor dos piores dos piores.', k === LAST ? 'Os 4 últimos desta Liga da Balsa são oficialmente os 4 piores filmes/séries da lista. 🪦' : 'O campeão é o melhor dos piores dos piores.'] }
     }[kind];
     return Object.assign(base, {
       key: `temp${k}-${kind}`,
@@ -575,9 +585,9 @@
       },
       onChampion(ed, S) { V40.toast(`${base.title.split(' ')[0]} ${F.teamOf(ed, S.champion).name} é campeão d${kind === 'sb' ? 'a' : 'a'} ${base.title.replace(/^\S+\s*/, '')}!`); try { V40.confetti && V40.confetti(true); } catch (e) {} if (kind === 'sb' && k === LAST) V40.set('fim-piores-4', S.table.slice(-4).map(r => r.pid)); },
       onUnchampion() { if (kind === 'sb' && k === LAST) V40.set('fim-piores-4', null); },
-      dayLimit: kind === 'cb' ? (() => cbLimit(k)) : null,
-      dayNote: kind === 'cb' ? (() => { const L = cbLimit(k); if (!L || L.free) return L && L.fd ? `<div class="v40-tp-day">🏆 Dia da final (${V40.fmtBR(L.fd, true)}): liberado jogar tudo.</div>` : ''; return `<div class="v40-tp-day">🗓️ <b>Hoje: até ${L.perDay} jogo(s)</b> <span class="v40-muted">· jogados hoje ${L.used} · pode jogar mais <b>${L.left}</b> · faltam ~${L.est} jogos até a final, em ${L.days} dia(s)</span><br><span class="v40-muted">🏟️ A final é em ${V40.fmtBR(L.fd, true)} (fechamento da ${NAMES[k] || 'próxima temporada'})${L.venue ? ', em ' + esc(L.venue) : ''}.</span></div>`; }) : null,
-      tableNote: kind === 'sbp' ? `<p class="v40-muted" style="margin-top:-4px;">🟢 Os 2 primeiros sobem pra ${NAMES[k] || 'próxima temporada'}.</p>` : kind === 'sb' ? (k === LAST ? '<p class="v40-muted" style="margin-top:-4px;">🪦 Os 4 últimos = os piores filmes/séries da lista.</p>' : SERIEB(k) ? `<p class="v40-muted" style="margin-top:-4px;">🟢 1º e 2º sobem direto pra ${NAMES[k]} · 🟠 3º ao 6º vão pra repescagem (os 2 primeiros dela também sobem).</p>` : `<p class="v40-muted" style="margin-top:-4px;">🟢 Os ${promoN(k)} primeiros sobem pra ${NAMES[k]}.</p>`) : '',
+      dayLimit: kind === 'cb' ? (() => cbLimit(k)) : (k >= 3 && k < NT && ['inf', 'nex', 'sb', 'sbp', 'rc'].includes(kind)) ? (() => cupLimit(k, kind)) : null,
+      dayNote: (k >= 3 && k < NT && ['inf', 'nex', 'sb', 'sbp', 'rc'].includes(kind)) ? (() => { const L = cupLimit(k, kind); if (!L) return ''; if (L.free) return L.fd ? `<div class="v40-tp-day">🏆 Dia do fechamento (${V40.fmtBR(L.fd, true)}): liberado jogar tudo — todos os campeões saem hoje.</div>` : ''; if (!L.perDay) return `<div class="v40-tp-day">🗓️ Jogo único no dia do fechamento, ${V40.fmtBR(L.fd, true)}, junto com os outros campeões da ${TL}.</div>`; return `<div class="v40-tp-day">🗓️ Roda junto com a Liga ${TL}: hoje dá pra jogar <b>${L.left}</b> de ${L.perDay} · ${L.lock ? 'a final' : 'o fim'} é no fechamento, ${V40.fmtBR(L.fd, true)}.</div>`; }) : kind === 'cb' ? (() => { const L = cbLimit(k); if (!L || L.free) return L && L.fd ? `<div class="v40-tp-day">🏆 Dia da final (${V40.fmtBR(L.fd, true)}): liberado jogar tudo.</div>` : ''; return `<div class="v40-tp-day">🗓️ <b>Hoje: até ${L.perDay} jogo(s)</b> <span class="v40-muted">· jogados hoje ${L.used} · pode jogar mais <b>${L.left}</b> · faltam ~${L.est} jogos até a final, em ${L.days} dia(s)</span><br><span class="v40-muted">🏟️ A final é em ${V40.fmtBR(L.fd, true)} (fechamento da ${NAMES[k] || 'próxima temporada'})${L.venue ? ', em ' + esc(L.venue) : ''}.</span></div>`; }) : null,
+      tableNote: kind === 'sbp' ? `<p class="v40-muted" style="margin-top:-4px;">🟢 Os 2 primeiros sobem pra ${UPTO(k)}.</p>` : kind === 'sb' ? (k === LAST ? '<p class="v40-muted" style="margin-top:-4px;">🪦 Os 4 últimos = os piores filmes/séries da lista.</p>' : SERIEB(k) ? `<p class="v40-muted" style="margin-top:-4px;">🟢 1º e 2º sobem direto pra ${NAMES[k]} · 🟠 3º ao 6º vão pra repescagem (os 2 primeiros dela também sobem).</p>` : `<p class="v40-muted" style="margin-top:-4px;">🟢 Os ${promoN(k)} primeiros sobem pra ${UPTO(k)}.</p>`) : '',
       mark: kind === 'sbp' ? (n => n < 2 ? 'v40-q' : '') : kind === 'sb' ? (n => { if (SERIEB(k)) return n < 2 ? 'v40-q' : n < 6 ? 'v40-po' : ''; if (k < LAST) return n < promoN(k) ? 'v40-q' : ''; const ed = V40.get(`temp${LAST}-sb`, null); return ed && n >= ed.seeds.length - 4 ? 'v40-z' : ''; }) : null,
       extraTop: kind === 'sb' && k === LAST ? ((ed, S) => (!S.champion || !S.table) ? '' : `<div class="stat-card" style="margin-top:8px;"><h4>🪦 Os 4 piores da lista</h4>${S.table.slice(-4).reverse().map((r, n) => `<div class="v40-row"><span style="width:2.5em">${S.table.length - n}º</span><span style="flex:1">${F.nm(ed, r.pid)}</span><small class="v40-muted">${r.P} pts</small></div>`).join('')}</div>`) : null
     });
@@ -598,6 +608,27 @@
     const perDay = Math.max(1, Math.ceil(est / days)), used = ed.day && ed.day.d === t0 ? (ed.day.n || 0) : 0;
     return { left: Math.max(0, perDay - used), perDay, used, est, days, fd, venue: ed.venue, finalLocked: true,
       msg: `🗓️ O limite de hoje da Copa Quântica acabou (${perDay} jogos) — amanhã tem mais`, finalMsg: `🔒 A final da Copa Quântica é só em ${V40.fmtBR(fd, true)}` };
+  }
+  // 🗓️ 27/12/2026: copas e Balsa da T(k+1) (montadas com a tabela da Tk) terminam no fechamento da T(k+1):
+  // jogos espalhados pelos dias, e a final (Recopa: o jogo) só no dia do fechamento
+  function cupLimit(k, kind) {
+    const ed = V40.get(`temp${k}-${kind}`, null); if (!ed) return null;
+    const fd = closeDate(k + 1), t0 = V40.today();
+    if (!fd || t0 >= fd) return { left: Infinity, free: true, fd, finalLocked: false };
+    const daysB = Math.max(1, Math.round((new Date(fd + 'T12:00:00') - new Date(t0 + 'T12:00:00')) / 864e5));
+    const used = ed.day && ed.day.d === t0 ? (ed.day.n || 0) : 0;
+    let S = null; try { S = F.solve(ed); } catch (e) { return null; }
+    const nm = cupDef(k, kind).title;
+    if (ed.fmt === 'one') return { left: 0, perDay: 0, used, fd, lock: true, finalLocked: true, lockPhase: 'final', msg: `🔒 ${nm} é no dia do fechamento, ${V40.fmtBR(fd, true)}`, finalMsg: `🔒 ${nm} é no dia do fechamento, ${V40.fmtBR(fd, true)}` };
+    if (ed.fmt === 'rr2') {
+      const n = (ed.seeds || []).length, rem = Math.max(0, n * (n - 1) - S.games.filter(g => g.done).length);
+      const perDay = Math.max(1, Math.ceil(rem / (daysB + 1)));
+      return { left: Math.max(0, perDay - used), perDay, used, fd, lock: false, finalLocked: false, msg: `🗓️ O limite de hoje d${cupDef(k, kind).short.slice(0, 1) === 'a' ? 'a' : 'o'} ${nm} acabou (${perDay} jogos) — amanhã tem mais` };
+    }
+    let est = S.games.filter(g => !g.done && g.phase !== 'k2').length;
+    for (let sz = ed.ko || 2; sz >= 4; sz /= 2) if (!S.games.some(g => g.phase === 'k' + sz)) est += (sz / 2) * (ed.legs || 1);
+    const perDay = Math.max(1, Math.ceil(est / daysB));
+    return { left: Math.max(0, perDay - used), perDay, used, est, fd, lock: true, finalLocked: true, lockPhase: 'k2', msg: `🗓️ O limite de hoje da ${nm.replace(/^\S+\s*/, '')} acabou (${perDay} jogos) — amanhã tem mais`, finalMsg: `🔒 A final da ${nm.replace(/^\S+\s*/, '')} é só no fechamento, ${V40.fmtBR(fd, true)}` };
   }
   const champOf = key => { const ed = V40.get(key, null); return ed && ed.champion ? ed.champion : null; };
 
@@ -650,8 +681,8 @@
     const add = (label, pid, wait) => { const t = pid && by[pid]; rows.push({ label, champ: t || null, wait }); if (t && !has(t.pid)) chosen.push({ t, why: label, how: 'campeão' }); };
     // ordem = potes (18/12/2026): cabeças de chave são os campeões da Copa do Infinito, depois os da
     // Copa Nexus, depois Liga / Copa dos Campeões / sede, e por último o ranking. A Recopa vale só o título.
-    for (let k = 1; k <= NT; k++) add(`♾️ Copa do Infinito ${NAMES[k - 1]}`, champOf(`temp${k}-inf`), !champOf(`temp${k}-inf`));
-    for (let k = 1; k <= NT; k++) add(`🌐 Copa Nexus ${NAMES[k - 1]}`, champOf(`temp${k}-nex`), !champOf(`temp${k}-nex`));
+    for (let k = 1; k <= NT; k++) add(`♾️ Copa do Infinito ${CL(k)}`, champOf(`temp${k}-inf`), !champOf(`temp${k}-inf`));
+    for (let k = 1; k <= NT; k++) add(`🌐 Copa Nexus ${CL(k)}`, champOf(`temp${k}-nex`), !champOf(`temp${k}-nex`));
     // 19/12/2026: com 25 temporadas o campeão da Liga não tem vaga direta — tem prioridade no ranking
     const ligaChamps = []; for (let k = 1; k <= NT; k++) if (leagueDone(k)) { const p = (standings(k)[0] || {}).pid; if (p) ligaChamps.push({ p, k }); }
     const ec = V40.get('eps-copa', null);
@@ -666,7 +697,7 @@
     const rkAll = ranking(), posOf = p => (rkAll.find(r => r.pid === p) || {}).pos || 999;
     const titles0 = rows.filter(r => r.champ && r.label !== HOST_LABEL).length, dups0 = Math.max(0, titles0 - nChamp);
     const qp = quantPlan(Math.max(0, MUN_N - (2 * NT + 1) - (host ? 1 : 0) + dups0), has, by);
-    qp.picks.forEach(q => { if (!has(q.pid)) chosen.push({ t: by[q.pid], why: `⚡ Copa Quântica ${NAMES[q.k - 1]} — ${q.how === 'vice' ? 'vice (o campeão já estava classificado)' : 'campeão'}`, how: 'quant' }); });
+    qp.picks.forEach(q => { if (!has(q.pid)) chosen.push({ t: by[q.pid], why: `⚡ Copa Quântica ${CL(q.k)} — ${q.how === 'vice' ? 'vice (o campeão já estava classificado)' : 'campeão'}`, how: 'quant' }); });
     // prioridade no ranking só pro campeão da Liga T1/T2 (quando a Liga ainda dava vaga), se não entrou por copa
     ligaChamps.filter(x => x.k <= 2).sort((a, b) => posOf(a.p) - posOf(b.p)).forEach(({ p, k }) => { if (chosen.length < MUN_N && by[p] && !has(p)) chosen.push({ t: by[p], why: `📈 Ranking — prioridade: campeão da 🏅 Liga ${NAMES[k - 1]} (${posOf(p)}º geral)`, how: 'rank' }); });
     rkAll.forEach(r => { if (chosen.length < MUN_N && by[r.pid] && !has(r.pid)) chosen.push({ t: by[r.pid], why: `📈 Ranking geral (${r.pos}º da Liga do Infinito) — pote mais fraco`, how: 'rank' }); });
@@ -688,7 +719,7 @@
     for (let k = 1; k <= NT; k++) {
       const T = NAMES[k - 1];
       if (leagueDone(k)) { const c = standings(k)[0]; if (c) put3(c.pid, c.name, c.icon, `🏅 Liga ${T}`); }
-      [['inf', '♾️ Copa do Infinito'], ['nex', '🌐 Copa Nexus'], ['rc', '🔁 Recopa'], ['cb', '⚡ Copa Quântica'], ['sb', '⛓️ Liga da Balsa']].forEach(([kind, lab]) => { const c = champOf(`temp${k}-${kind}`); if (c) put3(c, null, null, `${lab} ${T}`); });
+      [['inf', '♾️ Copa do Infinito'], ['nex', '🌐 Copa Nexus'], ['rc', '🔁 Recopa'], ['cb', '⚡ Copa Quântica'], ['sb', '⛓️ Liga da Balsa']].forEach(([kind, lab]) => { const c = champOf(`temp${k}-${kind}`); if (c) put3(c, null, null, `${lab} ${CL(k)}`); });
     }
     const rc = V40.get('fim-recopa', null); if (rc && rc.champion) put3(rc.champion, null, null, '🔁 Recopa');
     // 📈 Ranking Geral: o 1º da Liga do Infinito no fim da lista leva o título
@@ -771,15 +802,20 @@
   function seasonIcon(k) { if (leagueDone(k)) return '✅'; if (canOpen(k)) return cutoffs()[k - 1] ? '⏳' : '▶️'; return '🔒'; }
   function tempHtml() {
     const sel = V40.tempSel;
-    const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">25 temporadas: a T1 e a T2 pelo % da lista, e da T3 em diante uma a cada quinzena (fecham todo dia 01 e 15, até 01/12/2027). Cada uma tem Liga, Copa do Infinito, Copa Nexus, 🔁 Recopa e a ⛓️ Liga da Balsa dos rebaixados (o primeiro terço sobe; quem não sobe continua na Balsa). Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
+    const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">25 temporadas: a T1 e a T2 pelo % da lista, e da T3 em diante uma a cada quinzena (fecham todo dia 01 e 15, até 01/12/2027). Cada uma tem Liga, Copa do Infinito, Copa Nexus, 🔁 Recopa, ⚡ Copa Quântica e a ⛓️ Liga da Balsa (Série B). Da T4 em diante tudo roda <b>junto</b>, como no futebol de verdade: as copas usam a tabela da temporada anterior, quem caiu joga a Balsa a temporada inteira (se subir, volta na seguinte) e todos os campeões saem no fechamento. Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
       <div class="v40-subtabs v40-tk-tabs">${NAMES.map((n, i) => `<button data-tk="${i + 1}" class="${sel.k === i + 1 ? 'on' : ''}">${seasonIcon(i + 1)} ${n}<small class="v40-tk-end">${i < 2 ? (i === 0 ? '12,5%' : '25%') : 'até ' + V40.fmtBR(SEASON_DATES[i - 2], true).replace(/\/20(\d\d)$/, '/$1')}</small></button>`).join('')}</div>
-      <div class="v40-subtabs" style="margin-top:6px;">${PARTS.filter(([p]) => p !== 'sbp').map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+      <div class="v40-subtabs" style="margin-top:6px;">${PARTS.filter(([p]) => p !== 'sbp' && (sel.k !== 3 || p === 'liga')).map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
     let body = '';
     if (sel.part === 'sbp') sel.part = 'sb';
-    if (sel.part === 'liga') body = leagueHtml(sel.k);
+    // 🔄 27/12: a T3 só tem a Liga (as copas e a Balsa montadas com a tabela dela são as da T4);
+    // da T4 em diante, as copas/Balsa da aba Tk são as montadas com a tabela da T(k-1)
+    if (sel.k === 3) sel.part = 'liga';
+    const dk = sel.part !== 'liga' && sel.k >= 4 ? sel.k - 1 : sel.k;
+    const note = sel.k === 3 ? `<div class="stat-card"><p class="v40-muted" style="margin:0;">🔄 A partir da T4, as copas e a ⛓️ Balsa rodam <b>junto</b> com a Liga, e todos os campeões saem no mesmo dia, no fechamento. Copa do Infinito, Nexus, Recopa, Quântica e Balsa montadas com a tabela da T3 são as da <b>T4</b>, de 01/01 a 15/01. Quem cair na T3 joga a Balsa da T4 inteira e, se subir, volta só na T5.</p></div>` : '';
+    if (sel.part === 'liga') body = note + leagueHtml(sel.k);
     // 🟠 a Repescagem fica dentro da aba da Liga da Balsa, logo embaixo (21/12/2026)
-    else if (sel.part === 'sb' && SERIEB(sel.k)) body = `<div id="v40SbMain">${F.compHtml(cupDef(sel.k, 'sb'))}</div><div id="v40SbRep" style="column-span:all;">${F.compHtml(cupDef(sel.k, 'sbp'))}</div>`;
-    else body = F.compHtml(cupDef(sel.k, sel.part));
+    else if (sel.part === 'sb' && SERIEB(dk)) body = `<div id="v40SbMain">${F.compHtml(cupDef(dk, 'sb'))}</div><div id="v40SbRep" style="column-span:all;">${F.compHtml(cupDef(dk, 'sbp'))}</div>`;
+    else body = F.compHtml(cupDef(dk, sel.part));
     const rk = ranking();
     const rkHtml = '';
     void rk;
@@ -797,10 +833,13 @@
       const rg = el.querySelector('#v40TpRGo'); if (rg) rg.addEventListener('click', () => { const st0 = get(k); const di = dayInfo(k, st0, progress(k, st0)); const r = Math.max(1, Math.round(+el.querySelector('#v40TpR').value || 1)); playLeague(k, di.inRound + (r - 1) * di.per, rg); });
       V40.penPanelWire(el, 'v40TpPen', (pid, n) => { const st = get(k); if (!st) return; st.pen = st.pen || {}; st.pen[pid] = n ? (st.pen[pid] || 0) + n : 0; if (!st.pen[pid]) delete st.pen[pid]; put(k, st); });
       if (rb && rs) rb.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pid = rs.value; const nm0 = (rs.selectedOptions[0] || {}).textContent || ''; if (!confirm(`Refazer os jogos de ${nm0.replace(/ \(\d+ jogos\)$/, '')} na ${NAMES[k - 1]}?`)) return; const n = redoTeam(k, pid); V40.toast(n ? `🔁 ${n} jogo(s) voltaram pra simular` : 'Esse time ainda não tinha jogos'); V40.renderLiga(); });
-    } else if (V40.tempSel.part === 'sb' && SERIEB(k) && el.querySelector('#v40SbMain')) {
-      F.wireComp(cupDef(k, 'sb'), el.querySelector('#v40SbMain'));
-      F.wireComp(cupDef(k, 'sbp'), el.querySelector('#v40SbRep'));
-    } else F.wireComp(cupDef(k, V40.tempSel.part), el);
+    } else {
+      const dk = k >= 4 ? k - 1 : k;
+      if (V40.tempSel.part === 'sb' && SERIEB(dk) && el.querySelector('#v40SbMain')) {
+        F.wireComp(cupDef(dk, 'sb'), el.querySelector('#v40SbMain'));
+        F.wireComp(cupDef(dk, 'sbp'), el.querySelector('#v40SbRep'));
+      } else F.wireComp(cupDef(dk, V40.tempSel.part), el);
+    }
   }
   // 18/12/2026: temporada já fechada (copas começaram) que perdeu jogos (nota mudou) — completa sozinha
   setTimeout(async () => {
@@ -1087,7 +1126,7 @@
       const ed = V40.get(`temp${k}-${kind}`, null); if (!ed) return;
       let games = [];
       try { const S = F.solve(ed); const pre = `t${kind === 'inf' ? 'i' : kind === 'nex' ? 'n' : kind === 'rc' ? 'r' : kind === 'cb' ? 'q' : 'b'}${k}`; games = S.games.filter(m => m.done && m.a && m.b).map(m => ({ id: pre + '|' + ed.n + '|' + m.key, A: F.teamOf(ed, m.a), B: F.teamOf(ed, m.b), sc: (ed.score || {})[m.key], r: ed.res[m.key] })); } catch (e) {}
-      out.push({ key: `temp${k}${kind}`, order: 2 + k / 10 + o / 100, title: `${lab} ${NAMES[k - 1]}`, started: true, games });
+      out.push({ key: `temp${k}${kind}`, order: 2 + k / 10 + o / 100, title: `${lab} ${CL(k)}`, started: true, games });
     });
     return out;
   });
@@ -1099,7 +1138,7 @@
     for (let k = 1; k <= NT; k++) {
       const T = NAMES[k - 1];
       if (leagueDone(k)) { const c = standings(k)[0]; if (c) t.push({ cup: '🏅', comp: `Liga ${T}`, who: c.name, icon: c.icon }); }
-      [['inf', '♾️', 'Copa do Infinito'], ['nex', '🌐', 'Copa Nexus'], ['rc', '🔁', 'Recopa'], ['cb', '⚡', 'Copa Quântica'], ['sb', '⛓️', 'Liga da Balsa']].forEach(([kind, cup, lab]) => { const ed = V40.get(`temp${k}-${kind}`, null); if (ed && ed.champion) t.push({ cup, comp: `${lab} ${T}`, who: F.teamOf(ed, ed.champion).name, icon: F.teamOf(ed, ed.champion).icon }); });
+      [['inf', '♾️', 'Copa do Infinito'], ['nex', '🌐', 'Copa Nexus'], ['rc', '🔁', 'Recopa'], ['cb', '⚡', 'Copa Quântica'], ['sb', '⛓️', 'Liga da Balsa']].forEach(([kind, cup, lab]) => { const ed = V40.get(`temp${k}-${kind}`, null); if (ed && ed.champion) t.push({ cup, comp: `${lab} ${CL(k)}`, who: F.teamOf(ed, ed.champion).name, icon: F.teamOf(ed, ed.champion).icon }); });
     }
     const E = estante()[0];
     if (E) t.push({ cup: '🏛️', comp: 'Mais títulos na estante', who: E.name, icon: E.icon, sub: `${E.list.length} títulos` });

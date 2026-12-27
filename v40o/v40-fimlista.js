@@ -256,7 +256,7 @@
         const S = solve(ed); const g = S.cur; if (!g) break;
         if (mode === 'phase' && g.phase !== ph0) break;
         if (lim && n >= lim.left) break;
-        if (lim && lim.finalLocked && g.phase === 'k2') { if (!n) V40.toast(lim.finalMsg || '🔒 A final ainda não'); break; }
+        if (lim && lim.finalLocked && g.phase === (lim.lockPhase || 'k2')) { if (!n) V40.toast(lim.finalMsg || '🔒 A final ainda não'); break; }
         if (btn) { btn.disabled = true; btn.textContent = n ? `⏳ ${n} jogo(s)…` : '⏳ Escalando os times…'; }
         const pre = ed.pre && ed.pre.res ? ed.pre.res[g.key] : null;
         const sm = voltaPens(ed, g, pre ? await replayGame(ed, g, pre, (ed.pre.score || {})[g.key]) : await simGame(ed, g));
@@ -381,7 +381,7 @@
   }
   function compHtml(def) {
     const ed = V40.get(def.key, null);
-    const head = `<h4>${def.title}${ed ? ` <small class="v40-muted">· edição ${ed.n}</small>` : ''}</h4><details class="v40-help"><summary>📜 Regulamento</summary><ol style="margin:6px 0 0 18px;padding:0;font-size:0.8rem;">${def.rules.map(r => `<li>${r}</li>`).join('')}</ol></details>`;
+    const head = `<h4>${def.title}${ed && !/^temp\d/.test(def.key || '') ? ` <small class="v40-muted">· edição ${ed.n}</small>` : ''}</h4><details class="v40-help"><summary>📜 Regulamento</summary><ol style="margin:6px 0 0 18px;padding:0;font-size:0.8rem;">${def.rules.map(r => `<li>${r}</li>`).join('')}</ol></details>`;
     if (!ed) {
       const pv = def.preview();
       return `<div class="stat-card">${head}${pv.html}
