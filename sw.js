@@ -10,21 +10,28 @@
 //
 // Bump o CACHE_NAME sempre que fizer uma mudança que valha a pena forçar todo mundo a
 // buscar de novo (ele mesmo já limpa o cache antigo quando o nome muda).
-const CACHE_NAME = 'ucm-watchlist-v40.12.38';
+const CACHE_NAME = 'ucm-watchlist-v40.12.39';
 const PAGES = ['index.html', 'principal.html', 'doomsday.html', 'doomsday-essenciais.html'];
+// 27/12/2026: os módulos do v40 (visual Disney+, capas clicáveis, fundo novo, Liga…) também ficam
+// guardados JÁ na instalação de cada versão. Antes só eram guardados quando a página os pedia, e logo
+// depois de uma atualização (cache novo) abrir sem internet deixava o app com o visual antigo.
+// A lista abaixo é escrita pelo tools/build_v40.py.
+const V40_FILES = ["v40-catalog.js", "v40-core.js", "v40-futcast.js", "v40-futebol.js", "v40-fut2.js", "v40-liga.js", "v40-stats.js", "v40-fun.js", "v40-data.js", "v40-content.js", "v40-sync.js", "v40-pedidos.js", "v40-eps.js", "v40-mundial.js", "v40-fimlista.js", "v40-temporadas.js", "v40-artilharia.js", "v40-numeros.js", "v40-copas.js", "v40-diversao.js", "v40-bet.js", "v40-cron.js", "v40-lista.js", "v40-comemo.js", "v40-telas.js", "v40-guard.js", "v40-extra.js", "v40-system.js", "v40-faxina.js", "v40-ponte.js", "v40-saude.js", "v40-visual.js", "v40-comps.js", "v40-syncui.js", "v40-busca.js", "v40.css"];
 const CORE_ASSETS = [
   './',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
   ...PAGES.map((p) => `./${p}`),
+  ...V40_FILES.map((f) => `./v40o/${f}`),
 ];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
+  // um por um: se um arquivo falhar, os outros continuam guardados (addAll desistia de tudo)
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then((cache) => Promise.all(CORE_ASSETS.map((u) => cache.add(u).catch(() => {}))))
       .catch(() => {})
   );
 });

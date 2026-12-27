@@ -24,8 +24,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'tools' / 'base.html'
 BUILD = time.strftime('%Y%m%d%H%M')
-VERSION = 'v40.12.38'
-BETA_VERSION = 'v40.12.38'   # 25/12/2026: visual novo estilo Disney+ só na beta
+VERSION = 'v40.12.39'
+BETA_VERSION = 'v40.12.39'   # 25/12/2026: visual novo estilo Disney+ só na beta
 
 V40_SCRIPTS = ['v40-catalog.js', 'v40-core.js', 'v40-futcast.js', 'v40-futebol.js', 'v40-fut2.js', 'v40-liga.js', 'v40-stats.js', 'v40-fun.js', 'v40-data.js',
                'v40-content.js', 'v40-sync.js', 'v40-pedidos.js', 'v40-eps.js', 'v40-mundial.js', 'v40-fimlista.js', 'v40-temporadas.js', 'v40-artilharia.js', 'v40-numeros.js', 'v40-copas.js', 'v40-diversao.js', 'v40-bet.js', 'v40-cron.js', 'v40-lista.js', 'v40-comemo.js', 'v40-telas.js', 'v40-guard.js', 'v40-extra.js', 'v40-system.js', 'v40-faxina.js', 'v40-ponte.js', 'v40-saude.js', 'v40-visual.js', 'v40-comps.js', 'v40-syncui.js', 'v40-busca.js']
@@ -396,6 +396,14 @@ def main():
     for src, out, lid, tag in [('base-doomsday.html', 'doomsday.html', 'doomsday', 'dd'), ('base-essenciais.html', 'doomsday-essenciais.html', 'essenciais', 'es')]:
         b = (ROOT / 'tools' / src).read_text(encoding='utf-8')
         (ROOT / out).write_text(build_lista(b, lid, tag), encoding='utf-8')
+    # 27/12/2026: o service worker guarda os módulos do v40 já na instalação (abrir sem internet logo depois de atualizar)
+    try:
+        swp = ROOT / 'sw.js'; sw = swp.read_text(encoding='utf-8')
+        files = V40_SCRIPTS + ['v40.css']
+        sw2 = re.sub(r"const V40_FILES = \[[^\]]*\];", 'const V40_FILES = ' + json.dumps(files) + ';', sw, count=1)
+        if sw2 != sw: swp.write_text(sw2, encoding='utf-8')
+    except Exception as e:
+        print('aviso: não atualizei a lista do sw.js:', e)
     print(f'ok: principal.html, beta/index.html, amigo/index.html ({nflags} flags), doomsday.html, doomsday-essenciais.html — build {BUILD}')
 
 
