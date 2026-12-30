@@ -156,6 +156,7 @@ function selectNote(n: number) {
 
 // ---------------- HUD wiring ----------------
 hud.onStart = startGame;
+hud.onPickNote = (i) => { if (mode === 'playing') selectNote(i); };
 hud.onResume = () => { if (mode === 'paused') togglePause(); };
 hud.onRestart = () => { resetGame(); startGame(); };
 hud.onSettingsChange = s => {

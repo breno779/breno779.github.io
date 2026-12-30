@@ -2,6 +2,40 @@
 // Instanced & merged geometry for performance. Original architecture & layout.
 import * as THREE from 'three';
 
+// --- procedural canvas textures (no external assets, tiny, adds realistic surface detail) ---
+function makeSnowTexture(): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#eef4fc'; g.fillRect(0, 0, 256, 256);
+  // soft blue dimples
+  for (let i = 0; i < 260; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, r = 4 + Math.random() * 16;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, 'rgba(188,210,235,0.5)'); grd.addColorStop(1, 'rgba(188,210,235,0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  // sparkle flecks
+  for (let i = 0; i < 400; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.9)' : 'rgba(210,230,255,0.7)'; g.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5); }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(16, 16); tex.anisotropy = 4;
+  return tex;
+}
+function makeStoneTexture(base = '#6a6e78'): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d')!; g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1400; i++) {
+    const v = 90 + Math.random() * 90; g.fillStyle = `rgba(${v},${v + 4},${v + 12},${Math.random() * 0.25})`;
+    g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 1 + Math.random() * 3);
+  }
+  // mortar lines (block pattern)
+  g.strokeStyle = 'rgba(30,34,40,0.45)'; g.lineWidth = 2;
+  for (let y = 0; y <= 256; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+  for (let y = 0, row = 0; y < 256; y += 32, row++) { const off = row % 2 ? 32 : 0; for (let x = off; x <= 256; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } }
+  // snow dusting on top edges
+  for (let i = 0; i < 200; i++) { g.fillStyle = 'rgba(235,242,252,0.5)'; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 1); }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 3); tex.anisotropy = 4;
+  return tex;
+}
+
 export interface Brazier { group: THREE.Group; pos: THREE.Vector3; lit: boolean; light: THREE.PointLight; flame: THREE.Mesh; }
 export interface Torch { light: THREE.PointLight; flame: THREE.Mesh; base: THREE.Vector3; }
 
@@ -97,20 +131,23 @@ export class World {
       pos.setY(i, h);
     }
     g.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ color: 0xeaf1fb, roughness: 0.95, metalness: 0.0 });
+    const snowTex = makeSnowTexture();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xf2f7ff, roughness: 0.95, metalness: 0.0, map: snowTex });
     this.snowGround = new THREE.Mesh(g, mat);
     this.snowGround.receiveShadow = true;
     this.scene.add(this.snowGround);
 
     // courtyard stone floor
-    const stone = new THREE.Mesh(new THREE.CircleGeometry(22, 48), new THREE.MeshStandardMaterial({ color: 0x5b5f6b, roughness: 0.9 }));
+    const floorTex = makeStoneTexture('#73788400'.slice(0, 7)); floorTex.repeat.set(6, 6);
+    const stone = new THREE.Mesh(new THREE.CircleGeometry(22, 48), new THREE.MeshStandardMaterial({ color: 0x8b909c, roughness: 0.9, map: floorTex }));
     stone.rotateX(-Math.PI / 2); stone.position.y = 0.02; stone.receiveShadow = true; this.scene.add(stone);
     const ring = new THREE.Mesh(new THREE.RingGeometry(21, 22.5, 48), new THREE.MeshStandardMaterial({ color: 0x3a3d45, roughness: 0.9, side: THREE.DoubleSide }));
     ring.rotateX(-Math.PI / 2); ring.position.y = 0.03; this.scene.add(ring);
   }
 
-  private stoneMat = new THREE.MeshStandardMaterial({ color: 0x6a6e78, roughness: 0.92 });
-  private stoneDark = new THREE.MeshStandardMaterial({ color: 0x4e525c, roughness: 0.95 });
+  private stoneTex = makeStoneTexture('#6a6e78');
+  private stoneMat = new THREE.MeshStandardMaterial({ color: 0x9098a4, roughness: 0.92, map: this.stoneTex });
+  private stoneDark = new THREE.MeshStandardMaterial({ color: 0x6b7178, roughness: 0.95, map: makeStoneTexture('#4e525c') });
   private woodMat = new THREE.MeshStandardMaterial({ color: 0x4a3526, roughness: 0.9 });
   private glassMat = new THREE.MeshStandardMaterial({ color: 0x1a2a3a, roughness: 0.2, metalness: 0.3, emissive: 0x2a3a2a, emissiveIntensity: 0 });
 

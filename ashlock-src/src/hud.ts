@@ -13,6 +13,7 @@ export class HUD {
   onResume?: () => void;
   onRestart?: () => void;
   onSettingsChange?: (s: Settings) => void;
+  onPickNote?: (i: number) => void;
   private subTimer = 0;
   private subEl!: HTMLElement;
   private toastTimer = 0;
@@ -132,6 +133,8 @@ export class HUD {
       el.id = 'note-' + i;
       el.style.setProperty('--c', '#' + n.color.toString(16));
       el.innerHTML = `<div class="kb">${i + 1}</div><div class="glyph" style="color:#${n.color.toString(16)}">${NOTE_GLYPHS[i]}</div><div class="nm" id="nm-${i}"></div><div class="cd" id="cd-${i}"></div>`;
+      el.style.pointerEvents = 'auto'; el.style.cursor = 'pointer';
+      el.addEventListener('pointerdown', ev => { ev.preventDefault(); this.onPickNote?.(i); });
       box.appendChild(el);
     });
   }
