@@ -841,6 +841,7 @@ function animateCryptSeal(dt: number) {
   lightBraziers: () => { world.braziers.forEach(b => { if (!b.lit) world.lightBrazier(b); }); beginQuest3(); },
   breakSeal: () => beginQuest3Fight(),
   winText: () => document.getElementById('w-title')?.textContent || '',
+  setTime: (v: number) => { if (world) world.timeOfDay = v; },
   testChords: () => {
     const pairs = [[0, 1], [0, 2], [1, 2], [0, 3], [1, 3], [2, 3]];
     for (const pr of pairs) {

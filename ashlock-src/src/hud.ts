@@ -4,6 +4,22 @@ import { NOTES } from './magic';
 
 const NOTE_GLYPHS = ['✦', '🔥', '🌀', '🛡'];
 
+// Original Hollowmere "Resonance" crest — a silver tuning fork over a petrol shield,
+// three ascending notes between sound-wave arcs. 100% original symbol.
+const CREST = `<svg viewBox="0 0 64 74" width="52" height="60" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M32 2 L58 10 V40 C58 56 46 66 32 72 C18 66 6 56 6 40 V10 Z" fill="#153b42" stroke="#9fe0ff" stroke-width="2" opacity="0.95"/>
+  <path d="M32 6 L54 13 V39 C54 52 44 61 32 66 C20 61 10 52 10 39 V13 Z" fill="#1f565f" opacity="0.6"/>
+  <g stroke="#dfe7f0" stroke-width="3.2" stroke-linecap="round">
+    <path d="M24 50 V30"/><path d="M40 50 V30"/><path d="M24 50 H40"/><path d="M32 50 V60"/>
+  </g>
+  <g stroke="#7fd0ff" stroke-width="2" fill="none" opacity="0.85">
+    <path d="M18 26 C14 20 14 14 18 9"/><path d="M46 26 C50 20 50 14 46 9"/>
+  </g>
+  <circle cx="32" cy="22" r="3.1" fill="#f0c33a"/>
+  <circle cx="26" cy="15" r="2.4" fill="#9fe0ff"/>
+  <circle cx="38" cy="15" r="2.4" fill="#ff8a5a"/>
+</svg>`;
+
 export interface Settings { lang: Lang; quality: 'low' | 'medium' | 'high'; music: number; sfx: number; subs: boolean; }
 
 export class HUD {
@@ -54,7 +70,7 @@ export class HUD {
     <div class="overlay" id="menu">
       <div class="panel">
         <div class="brand">
-          <div class="fork">🔱</div>
+          <div class="fork">${CREST}</div>
           <h1 id="m-title">Ashlock</h1>
           <div class="sub" id="m-sub">The Winter Term</div>
         </div>
@@ -84,7 +100,7 @@ export class HUD {
     </div>
 
     <div class="overlay hidden" id="loading">
-      <div class="brand"><div class="fork spark">🔱</div><h1 style="font-size:46px">Ashlock</h1></div>
+      <div class="brand"><div class="fork spark">${CREST}</div><h1 style="font-size:46px">Ashlock</h1></div>
       <div class="msg" id="load-msg"></div>
       <div class="bar"><i id="load-fill"></i></div>
     </div>
@@ -111,7 +127,7 @@ export class HUD {
 
     <div class="overlay hidden" id="win">
       <div class="panel">
-        <div class="brand"><div class="fork">🔱</div><h1 style="font-size:40px" id="w-title"></h1></div>
+        <div class="brand"><div class="fork">${CREST}</div><h1 style="font-size:40px" id="w-title"></h1></div>
         <div class="tagline" id="w-hint"></div>
         <div class="menu"><button class="btn primary" id="w-retry"></button></div>
       </div>
