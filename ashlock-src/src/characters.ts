@@ -18,10 +18,10 @@ export function buildWren(): Rig {
   const root = new THREE.Group();
   const parts: Record<string, THREE.Object3D> = {};
 
-  const coat = mat(0x1f4f55, 0.85); // teal-petrol
-  const coatDark = mat(0x163b40, 0.9);
-  const skin = mat(0xe7b58c, 0.7);
-  const copper = mat(0xc06a2e, 0.6, 0.1, 0xc06a2e, 0.06); // hair
+  const coat = mat(0x2e7a86, 0.8, 0.0, 0x123b42, 0.35); // teal-petrol, slight self-glow for night legibility
+  const coatDark = mat(0x215861, 0.85, 0.0, 0x0d2c31, 0.3);
+  const skin = mat(0xf0c197, 0.65);
+  const copper = mat(0xd87a34, 0.5, 0.1, 0xc85f1e, 0.25); // copper curls, warm glow
   const mustard = mat(0xd8a62e, 0.8);
   const glove = mat(0x3a2e26, 0.9);
   const silver = mat(0xd8dde6, 0.3, 0.95, 0xbfe9ff, 0.25);

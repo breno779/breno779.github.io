@@ -23,7 +23,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: settings.quality !== 'low'
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.18;
 renderer.shadowMap.enabled = settings.quality !== 'low';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 function applyPixelRatio() {
@@ -36,7 +36,7 @@ document.getElementById('app')!.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 500);
 // Diablo-style top-down: above and behind, looking down at ~55°
-const CAM_OFF = new THREE.Vector3(0, 22, 15);
+const CAM_OFF = new THREE.Vector3(0, 18.5, 13);
 const camTarget = new THREE.Vector3();
 
 // Optional bloom (high quality only)
@@ -91,6 +91,8 @@ let questStage = 0;
 let aimPoint = new THREE.Vector3(0, 0.9, 10);
 let bossRef: Enemy | null = null;
 let prevNight = false;
+let shake = 0;
+function addShake(a: number) { shake = Math.min(1.2, shake + a); }
 
 // ---------------- Input ----------------
 const keys: Record<string, boolean> = {};
@@ -162,8 +164,14 @@ async function buildGameWorld(progress: (p: number) => void) {
   wren.root.position.copy(player.pos);
   scene.add(wren.root);
   // soft point light following player so Wren is legible in the dark
-  const halo = new THREE.PointLight(0xbfe6ff, 0.8, 10, 2);
-  halo.position.set(0, 2.5, 0); wren.root.add(halo);
+  const halo = new THREE.PointLight(0xcfeaff, 1.3, 13, 2);
+  halo.position.set(0, 3.0, 0); wren.root.add(halo);
+  // Diablo-style glowing selection ring under the player (marks Wren, aids legibility)
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.5, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 28), ringMat);
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; ring.renderOrder = 2;
+  wren.root.add(ring);
+  (wren.parts as any).ring = ring;
   progress(0.7);
   particles = new Particles(scene, settings.quality === 'low' ? 800 : 1600);
   spells = new SpellSystem(scene, particles);
@@ -366,6 +374,13 @@ function loop() {
     camTarget.lerp(player.pos, 0.12);
     const desired = camTarget.clone().add(CAM_OFF);
     camera.position.lerp(desired, 0.12);
+    if (shake > 0.001) {
+      shake = Math.max(0, shake - dt * 3.2);
+      const s = shake * shake * 0.9;
+      camera.position.x += (Math.random() - 0.5) * s;
+      camera.position.y += (Math.random() - 0.5) * s;
+      camera.position.z += (Math.random() - 0.5) * s;
+    }
     camera.lookAt(camTarget.x, 1.2, camTarget.z - 2);
     world.update(mode === 'playing' ? dt : dt * 0.15, player.pos);
     animateCryptSeal(dt);
@@ -439,7 +454,7 @@ function updateGame(dt: number) {
       e.onHit(dmg, note, kd, knock, hitFx, (p) => {
         const sp = worldToScreen(p);
         hud.chordFlash(sp.x, sp.y); hud.toast(t('chord'), true, 1.1);
-        spells.impactBurst(p, 0xffe6a0, true);
+        spells.impactBurst(p, 0xffe6a0, true); addShake(0.45);
       }),
   })));
 
@@ -516,7 +531,7 @@ function damagePlayer(dmg: number) {
   if (player.invuln > 0 || !player.alive) return;
   if (player.shield > 0) { player.shield = 0; spells.impactBurst(player.pos.clone().setY(1), 0x6ab0ff, true); audio.impact(3); return; }
   player.hp -= dmg; player.invuln = 0.35;
-  audio.hurt(); hud.damageFlash();
+  audio.hurt(); hud.damageFlash(); addShake(0.5);
 }
 
 function die() {
@@ -590,6 +605,18 @@ function animateCryptSeal(dt: number) {
   cryptSeal.rotation.z += dt * 1.2;
   (cryptSeal.material as THREE.MeshStandardMaterial).emissiveIntensity = cryptSealActive ? 1.4 + Math.sin(gameTime * 4) * 0.4 : 0.15;
 }
+
+// Dev/QA hooks (safe, inert unless called explicitly from console)
+(window as any).__ashlock = {
+  killAll: () => enemies.forEach(e => { if (e.alive && !e.isBoss) { e.alive = false; e.dead = true; e.deathTimer = 0.01; } }),
+  killBoss: () => { if (bossRef) { bossRef.alive = false; bossRef.dead = true; bossRef.deathTimer = 0.01; } },
+  god: () => { player.invuln = 99999; },
+  stage: () => questStage,
+  mode: () => mode,
+  lightBraziers: () => { world.braziers.forEach(b => { if (!b.lit) world.lightBrazier(b); }); beginQuest3(); },
+  breakSeal: () => beginQuest3Fight(),
+  winText: () => document.getElementById('w-title')?.textContent || '',
+};
 
 hud.showMenu();
 loop();

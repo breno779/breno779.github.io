@@ -20,8 +20,8 @@ export class World {
   colliders: { x: number; z: number; r: number }[] = [];
   gate!: THREE.Group;
   bellTower!: THREE.Group;
-  timeOfDay = 0.28; // 0..1 (0 = midnight)
-  dayLen = 120; // seconds per full cycle
+  timeOfDay = 0.40; // 0..1 (0 = midnight) — open on a bright snowy morning
+  dayLen = 150; // seconds per full cycle
   quality: 'low' | 'medium' | 'high' = 'high';
   private skyMat: THREE.ShaderMaterial;
   private footMarks: THREE.InstancedMesh;
