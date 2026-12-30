@@ -106,6 +106,48 @@ let shake = 0;
 function addShake(a: number) { shake = Math.min(1.2, shake + a); }
 let bossAddTimer = 0;
 let bossPhase = 0;
+// boss telegraphed slam
+let slamMesh: THREE.Mesh | null = null;
+let slamTimer = 0;      // >0 while telegraphing
+let slamCd = 4;
+let slamPos = new THREE.Vector3();
+const SLAM_R = 3.6;
+function ensureSlam() {
+  if (slamMesh) return;
+  slamMesh = new THREE.Mesh(new THREE.RingGeometry(SLAM_R * 0.9, SLAM_R, 36),
+    new THREE.MeshBasicMaterial({ color: 0xff3a6a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  slamMesh.rotation.x = -Math.PI / 2; slamMesh.position.y = 0.08; scene.add(slamMesh);
+}
+function updateBossSlam(dt: number) {
+  if (!bossRef || !bossRef.alive) { if (slamMesh) (slamMesh.material as THREE.MeshBasicMaterial).opacity = 0; return; }
+  ensureSlam();
+  if (slamTimer > 0) {
+    slamTimer -= dt;
+    const fill = 1 - slamTimer / (bossPhase ? 0.8 : 1.1);
+    (slamMesh!.material as THREE.MeshBasicMaterial).opacity = 0.25 + fill * 0.5;
+    slamMesh!.scale.setScalar(0.4 + fill * 0.6);
+    // inner filling disc effect via particles
+    if (Math.random() < 0.5) particles.spawn(slamPos.x + (Math.random() - 0.5) * 6, 0.2, slamPos.z + (Math.random() - 0.5) * 6, new THREE.Color(0xff5a6a), 1, 1, 0.3, 0.2, 0.3);
+    if (slamTimer <= 0) {
+      // detonate
+      (slamMesh!.material as THREE.MeshBasicMaterial).opacity = 0;
+      spells.impactBurst(slamPos.clone().setY(0.6), 0xff3a6a, true);
+      particles.spawn(slamPos.x, 0.3, slamPos.z, new THREE.Color(0xff3a6a), 50, 11, 0.5, 0.45, 0.8);
+      addShake(0.8);
+      if (player.pos.distanceTo(slamPos) < SLAM_R + player.radius) damagePlayer(bossPhase ? 26 : 20);
+      slamCd = bossPhase ? 3.5 : 5;
+    }
+  } else {
+    slamCd -= dt;
+    const d = bossRef.pos.distanceTo(player.pos);
+    if (slamCd <= 0 && d < 12) {
+      slamTimer = bossPhase ? 0.8 : 1.1;
+      slamPos.copy(player.pos);
+      slamMesh!.position.set(slamPos.x, 0.08, slamPos.z);
+      audio.cast(1);
+    }
+  }
+}
 
 // ---------------- Input ----------------
 const keys: Record<string, boolean> = {};
@@ -192,9 +234,9 @@ async function buildGameWorld(progress: (p: number) => void) {
   makeBeacon();
   makeRelic();
   makeNPC();
-  progress(0.85);
-  await setupBloom();
   progress(1);
+  // bloom compiled off the critical path — game is playable instantly; bloom fades in after
+  setupBloom();
 }
 
 async function startGame() {
@@ -203,7 +245,7 @@ async function startGame() {
   if (!world) {
     await new Promise(r => setTimeout(r, 60));
     await buildGameWorld(p => hud.setProgress(p));
-    await new Promise(r => setTimeout(r, 300));
+    await new Promise(r => setTimeout(r, 150));
   }
   hud.hideLoading();
   hud.showHUD();
@@ -272,7 +314,7 @@ function beginQuest4() {
   // heal reward
   player.hp = Math.min(player.maxHp, player.hp + 40);
   // boss at bell tower
-  bossPhase = 0; bossAddTimer = 5;
+  bossPhase = 0; bossAddTimer = 5; slamCd = 4; slamTimer = 0;
   bossRef = spawnEnemy('choirmaster', new THREE.Vector3(30, 0, -2));
   hud.subtitle(t('beat_boss'), 5);
   audio.bell();
@@ -659,6 +701,7 @@ function updateGame(dt: number) {
     }
   }
 
+  updateBossSlam(dt);
   particles.update(dt);
   updateArcs(dt);
   updateBeacon(dt);

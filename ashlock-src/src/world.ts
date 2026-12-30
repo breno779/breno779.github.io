@@ -247,6 +247,56 @@ export class World {
     torchPos.forEach(p => this.addTorch(p));
     // Bare winter trees around perimeter (instanced trunks + canopies)
     this.scatterTrees();
+    // Ambient props: lantern ring (lights at night), hanging banners, crates
+    this.addLanternRing();
+    this.addBanners();
+    this.addCrates();
+  }
+
+  private addLanternRing() {
+    // Visible posts for all tiers; dynamic lantern lights only on medium/high (perf).
+    const posts = 8, lights = this.quality === 'low' ? 0 : this.quality === 'medium' ? 4 : 8;
+    for (let i = 0; i < posts; i++) {
+      const a = (i / posts) * Math.PI * 2 + 0.4;
+      const x = Math.cos(a) * 19, z = Math.sin(a) * 19;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.4, 6), this.woodMat);
+      post.position.set(x, 1.2, z); post.castShadow = true; this.scene.add(post);
+      const cageGlow = (i % Math.max(1, Math.round(posts / Math.max(1, lights)))) === 0 && lights > 0;
+      const cage = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 0.34),
+        new THREE.MeshStandardMaterial({ color: 0x3a3028, roughness: 0.6, metalness: 0.3, emissive: 0xffa040, emissiveIntensity: 0 }));
+      cage.position.set(x, 2.5, z); this.scene.add(cage);
+      if (cageGlow) { this.addTorch(new THREE.Vector3(x, 2.5, z)); this.lanternCages.push(cage); }
+      this.colliders.push({ x, z, r: 0.22 });
+    }
+  }
+  private lanternCages: THREE.Mesh[] = [];
+  private addBanners() {
+    const positions = [
+      { x: -8, z: -29.6, rot: 0 }, { x: 8, z: -29.6, rot: 0 }, { x: 0, z: -29.6, rot: 0 },
+      { x: -25.4, z: -6, rot: Math.PI / 2 }, { x: -25.4, z: 6, rot: Math.PI / 2 },
+    ];
+    for (const p of positions) {
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 3.4),
+        new THREE.MeshStandardMaterial({ color: 0x1f565f, roughness: 0.9, side: THREE.DoubleSide }));
+      cloth.position.set(p.x, 4.6, p.z); cloth.rotation.y = p.rot; this.scene.add(cloth);
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 3.0), new THREE.MeshStandardMaterial({ color: 0xd8a62e, roughness: 0.8, side: THREE.DoubleSide }));
+      stripe.position.set(p.x + (p.rot ? 0 : 0), 4.6, p.z + (p.rot ? 0.02 : 0.02)); stripe.rotation.y = p.rot; this.scene.add(stripe);
+      // emblem dot
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.22, 12), new THREE.MeshStandardMaterial({ color: 0x9fe0ff, emissive: 0x4fa0ff, emissiveIntensity: 0.4, side: THREE.DoubleSide }));
+      dot.position.set(p.x, 5.2, p.z + (p.rot ? 0.03 : 0.03)); dot.rotation.y = p.rot; this.scene.add(dot);
+    }
+  }
+  private addCrates() {
+    const geo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+    const positions = [[-6, -22], [-5.2, -22.5], [-6.2, -21.2], [14, 8], [14.6, 8.4], [-16, 16]];
+    for (const [x, z] of positions) {
+      const c = new THREE.Mesh(geo, this.woodMat);
+      c.position.set(x, 0.4, z); c.rotation.y = Math.random(); c.castShadow = true; c.receiveShadow = true; this.scene.add(c);
+      this.colliders.push({ x, z, r: 0.55 });
+      // snow cap
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, 0.85), new THREE.MeshStandardMaterial({ color: 0xeaf1fb, roughness: 0.95 }));
+      cap.position.set(x, 0.82, z); cap.rotation.y = c.rotation.y; this.scene.add(cap);
+    }
   }
 
   landmarkOrb!: THREE.Mesh;
@@ -419,6 +469,7 @@ export class World {
       (w.material as THREE.MeshStandardMaterial).emissiveIntensity = torchOn * (0.8 + Math.sin(performance.now() * 0.003 + i) * 0.1);
       (w.material as THREE.MeshStandardMaterial).emissive.setHex(0xffcf7a);
     });
+    this.lanternCages.forEach((c, i) => { (c.material as THREE.MeshStandardMaterial).emissiveIntensity = torchOn * (1.2 + Math.sin(performance.now() * 0.01 + i) * 0.2); });
     // brazier flicker
     this.braziers.forEach(b => { if (b.lit) { b.light.intensity = 2.0 + Math.sin(performance.now() * 0.015 + b.pos.x) * 0.4; b.flame.scale.y = 1 + Math.sin(performance.now() * 0.03) * 0.2; } });
     (this.landmarkOrb.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.3 + night * 0.5;
