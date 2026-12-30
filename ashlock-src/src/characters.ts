@@ -199,5 +199,14 @@ export function buildEnemy(kind: EnemyKind): Rig {
   }
 
   root.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+
+  // threat ring under enemy — keeps foes legible in the dark (original telegraph motif)
+  const ringColor = kind === 'rimewisp' ? 0x7fd0ff : kind === 'wraith' ? 0xc070ff : kind === 'husk' ? 0xff8a4a : 0xff3a6a;
+  const ringR = kind === 'choirmaster' ? 1.6 : kind === 'husk' ? 0.95 : 0.6;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(ringR * 0.8, ringR, 24),
+    new THREE.MeshBasicMaterial({ color: ringColor, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.renderOrder = 2;
+  root.add(ring); parts.ring = ring;
+
   return { root, update, parts };
 }

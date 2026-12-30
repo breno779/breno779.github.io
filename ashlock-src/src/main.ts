@@ -66,6 +66,17 @@ let spells: SpellSystem;
 const enemies: Enemy[] = [];
 interface EProj { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; dmg: number; }
 const enemyProjectiles: EProj[] = [];
+interface Mote { mesh: THREE.Mesh; kind: 'res' | 'hp'; bob: number; }
+const motes: Mote[] = [];
+function dropMote(pos: THREE.Vector3, kind: 'res' | 'hp') {
+  const color = kind === 'hp' ? 0xff6a8a : 0x7fe0ff;
+  const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0),
+    new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.6, roughness: 0.2 }));
+  mesh.position.copy(pos).setY(0.6);
+  const l = new THREE.PointLight(color, 0.8, 4, 2); mesh.add(l);
+  scene.add(mesh);
+  motes.push({ mesh, kind, bob: Math.random() * 6 });
+}
 
 const player = {
   pos: new THREE.Vector3(0, 0, 6),
@@ -93,6 +104,8 @@ let bossRef: Enemy | null = null;
 let prevNight = false;
 let shake = 0;
 function addShake(a: number) { shake = Math.min(1.2, shake + a); }
+let bossAddTimer = 0;
+let bossPhase = 0;
 
 // ---------------- Input ----------------
 const keys: Record<string, boolean> = {};
@@ -199,6 +212,7 @@ async function startGame() {
 function resetGame() {
   enemies.forEach(e => e.dispose(scene)); enemies.length = 0;
   enemyProjectiles.forEach(p => scene.remove(p.mesh)); enemyProjectiles.length = 0;
+  motes.forEach(m => scene.remove(m.mesh)); motes.length = 0;
   spells.projectiles.forEach(p => scene.remove(p.mesh)); spells.projectiles.length = 0;
   player.hp = player.maxHp; player.res = player.maxRes; player.pos.set(0, 0, 6);
   player.note = 0; player.dashCd = 0; player.invuln = 0; player.shield = 0; player.alive = true;
@@ -252,6 +266,7 @@ function beginQuest4() {
   // heal reward
   player.hp = Math.min(player.maxHp, player.hp + 40);
   // boss at bell tower
+  bossPhase = 0; bossAddTimer = 5;
   bossRef = spawnEnemy('choirmaster', new THREE.Vector3(30, 0, -2));
   hud.subtitle(t('beat_boss'), 5);
   audio.bell();
@@ -284,10 +299,14 @@ function tryInteract() {
   if (questStage === 2) {
     for (const b of world.braziers) {
       if (!b.lit && player.pos.distanceTo(b.pos) < 2.6) {
-        world.lightBrazier(b); audio.brazier();
+        world.lightBrazier(b); audio.brazier(); addShake(0.3);
         spells.impactBurst(b.pos.clone().setY(2.2), 0xffb24a, true);
-        spawnWave('rimewisp', 2, b.pos, 3);
-        const lit = world.braziers.filter(x => x.lit).length;
+        const lit0 = world.braziers.filter(x => x.lit).length;
+        // lighting disturbs the cold things — defend the flame (harder each brazier)
+        spawnWave('rimewisp', 2 + lit0, b.pos, 3);
+        if (lit0 >= 2) spawnEnemy('wraith', b.pos.clone().add(new THREE.Vector3(2, 0, 2)));
+        if (lit0 >= 3) spawnEnemy('husk', b.pos.clone().add(new THREE.Vector3(-2, 0, -2)));
+        const lit = lit0;
         hud.setQuest(t('q2_name'), lit >= world.braziers.length ? t('qdone') : t('q2_obj', { n: world.braziers.length }).replace(/\d+$/, '') + `(${lit}/${world.braziers.length})`);
         if (lit >= world.braziers.length) beginQuest3();
         return;
@@ -486,6 +505,16 @@ function updateGame(dt: number) {
         }
       }
       hud.boss('The Discordant Choirmaster', e.hp / e.maxHp);
+      // phase 2 at <50%: faster, enrage subtitle once
+      if (e.hp < e.maxHp * 0.5 && bossPhase === 0) { bossPhase = 1; e.speed = 2.6; hud.subtitle(settings.lang === 'pt' ? '"CANTEM! Todos vocês, CANTEM!"' : '"SING! All of you, SING!"', 4); addShake(0.6); }
+      // summon adds periodically
+      bossAddTimer -= dt;
+      const addCount = enemies.filter(x => x.alive && !x.isBoss).length;
+      if (bossAddTimer <= 0 && addCount < 4) {
+        bossAddTimer = bossPhase ? 6 : 9;
+        const k = Math.random() < 0.5 ? 'rimewisp' : 'wraith';
+        spawnEnemy(k, e.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6)));
+      }
     }
   }
 
@@ -504,6 +533,22 @@ function updateGame(dt: number) {
       spells.impactBurst(e.pos.clone().setY(0.8), e.kind === 'rimewisp' ? 0x9fe0ff : e.kind === 'wraith' ? 0xc9a4ff : 0xffffff, true);
       e.dispose(scene); enemies.splice(i, 1);
       onEnemyKilled(e);
+    }
+  }
+
+  // --- motes (pickups): bob, spin, drift toward player when near, collect on contact ---
+  for (let i = motes.length - 1; i >= 0; i--) {
+    const m = motes[i];
+    m.bob += dt; m.mesh.rotation.y += dt * 3;
+    m.mesh.position.y = 0.6 + Math.sin(m.bob * 3) * 0.12;
+    const d = m.mesh.position.distanceTo(player.pos);
+    if (d < 2.4) { const pull = player.pos.clone().setY(0.6).sub(m.mesh.position).multiplyScalar(dt * 4); m.mesh.position.add(pull); }
+    if (d < 0.9) {
+      if (m.kind === 'hp') player.hp = Math.min(player.maxHp, player.hp + 22);
+      else player.res = Math.min(player.maxRes, player.res + 30);
+      audio.pickup();
+      particles.spawn(m.mesh.position.x, 0.8, m.mesh.position.z, new THREE.Color(m.kind === 'hp' ? 0xff6a8a : 0x7fe0ff), 10, 4, 0.6, 0.25, 0.5);
+      scene.remove(m.mesh); motes.splice(i, 1);
     }
   }
 
@@ -545,6 +590,10 @@ let killCount = 0;
 function onEnemyKilled(e: Enemy) {
   killCount++;
   if (!flags.firstKill) { flags.firstKill = true; hud.subtitle(t('beat_firstkill'), 4); hud.subtitle(t('tutorial_switch'), 4); }
+  // loot
+  const r = Math.random();
+  if (e.kind === 'rimewisp') { if (r < 0.4) dropMote(e.pos, 'res'); }
+  else if (e.kind === 'wraith' || e.kind === 'husk') { if (r < 0.25) dropMote(e.pos, 'hp'); else if (r < 0.8) dropMote(e.pos, 'res'); }
 }
 
 function checkQuests() {
