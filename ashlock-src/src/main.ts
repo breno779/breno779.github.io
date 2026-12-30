@@ -188,6 +188,8 @@ async function buildGameWorld(progress: (p: number) => void) {
   progress(0.7);
   particles = new Particles(scene, settings.quality === 'low' ? 800 : 1600);
   spells = new SpellSystem(scene, particles);
+  makeBeacon();
+  makeRelic();
   progress(0.85);
   await setupBloom();
   progress(1);
@@ -214,12 +216,14 @@ function resetGame() {
   enemyProjectiles.forEach(p => scene.remove(p.mesh)); enemyProjectiles.length = 0;
   motes.forEach(m => scene.remove(m.mesh)); motes.length = 0;
   spells.projectiles.forEach(p => scene.remove(p.mesh)); spells.projectiles.length = 0;
+  player.maxHp = 100; player.maxRes = 100;
   player.hp = player.maxHp; player.res = player.maxRes; player.pos.set(0, 0, 6);
   player.note = 0; player.dashCd = 0; player.invuln = 0; player.shield = 0; player.alive = true;
   questStage = 0; bossRef = null;
   world.braziers.forEach(b => { b.lit = false; (b.flame.material as THREE.MeshBasicMaterial).opacity = 0; b.light.intensity = 0; });
   world.gateBar.visible = true; world.gateBar.position.y = 2.8;
   flags.firstKill = false;
+  if (relicTaken) { relicTaken = false; makeRelic(); }
   hud.boss(null); hud.setNote(0);
   wren.root.position.copy(player.pos);
 }
@@ -274,6 +278,65 @@ function beginQuest4() {
 
 let cryptSealActive = false;
 let cryptSeal: THREE.Mesh | null = null;
+
+// --- Objective beacon (a soft vertical light pillar at the current goal) ---
+let beacon: THREE.Mesh;
+function makeBeacon() {
+  const geo = new THREE.CylinderGeometry(0.25, 0.6, 14, 10, 1, true);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffd88a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  beacon = new THREE.Mesh(geo, mat); beacon.position.y = 7; beacon.visible = false; scene.add(beacon);
+}
+function objectivePos(): THREE.Vector3 | null {
+  if (questStage === 2) {
+    let best: THREE.Vector3 | null = null, bd = 1e9;
+    for (const b of world.braziers) if (!b.lit) { const d = b.pos.distanceTo(player.pos); if (d < bd) { bd = d; best = b.pos; } }
+    return best;
+  }
+  if (questStage === 3 && cryptSeal) return new THREE.Vector3(cryptSeal.position.x, 0, cryptSeal.position.z);
+  if (questStage === 4 && bossRef && bossRef.alive) return bossRef.pos;
+  return null;
+}
+function updateBeacon(dt: number) {
+  if (!beacon) return;
+  const p = objectivePos();
+  if (p) {
+    beacon.visible = true;
+    beacon.position.set(p.x, 7, p.z);
+    (beacon.material as THREE.MeshBasicMaterial).opacity = 0.16 + Math.sin(gameTime * 2.5) * 0.08;
+    const col = questStage === 4 ? 0xff5a6a : questStage === 3 ? 0xc9a4ff : 0xffd88a;
+    (beacon.material as THREE.MeshBasicMaterial).color.setHex(col);
+  } else beacon.visible = false;
+}
+
+// --- Secret relic (hidden behind the library — rewards exploration) ---
+let relic: THREE.Mesh | null = null;
+let relicTaken = false;
+function makeRelic() {
+  const g = new THREE.Group();
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0),
+    new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffc24a, emissiveIntensity: 1.4, roughness: 0.15, metalness: 0.4 }));
+  gem.position.y = 1.1; g.add(gem);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 0.4, 6), new THREE.MeshStandardMaterial({ color: 0x4e525c, roughness: 0.9 }));
+  base.position.y = 0.2; g.add(base);
+  const l = new THREE.PointLight(0xffd88a, 1.2, 8, 2); l.position.y = 1.1; g.add(l);
+  g.position.set(-10, 0, -44); // tucked behind the library hall
+  scene.add(g);
+  relic = gem; (relic as any)._group = g; (relic as any)._wx = -10; (relic as any)._wz = -44;
+}
+function updateRelic(dt: number) {
+  if (!relic || relicTaken) return;
+  relic.rotation.y += dt * 1.5; relic.position.y = 1.1 + Math.sin(gameTime * 2) * 0.12;
+  const wx = (relic as any)._wx, wz = (relic as any)._wz;
+  if (Math.hypot(player.pos.x - wx, player.pos.z - wz) < 2) {
+    relicTaken = true;
+    player.maxRes += 40; player.res = player.maxRes;
+    player.maxHp += 25; player.hp = Math.min(player.maxHp, player.hp + 25);
+    audio.pickup(); audio.chord(); addShake(0.3);
+    spells.impactBurst(new THREE.Vector3(wx, 1.1, wz), 0xffe08a, true);
+    hud.toast(settings.lang === 'pt' ? '✦ Relíquia de Ressonância — vida e ressonância máximas aumentadas!' : '✦ Resonance Relic — max health & resonance increased!', true, 3.5);
+    scene.remove((relic as any)._group);
+  }
+}
 
 function spawnEnemy(kind: any, pos: THREE.Vector3): Enemy {
   const e = new Enemy(kind, pos);
@@ -469,12 +532,17 @@ function updateGame(dt: number) {
   };
   spells.update(dt, enemies.map(e => ({
     pos: e.pos, hp: e.hp, radius: e.radius, alive: e.alive,
-    onHit: (dmg: number, note: number, kd: THREE.Vector3, knock: number) =>
+    onHit: (dmg: number, note: number, kd: THREE.Vector3, knock: number) => {
+      const spd = worldToScreen(e.pos.clone().setY(1.4));
+      const col = ['#8ff0ff', '#ffb07a', '#aef0c8', '#9fd0ff'][note] || '#fff';
+      hud.damageNumber(spd.x, spd.y, dmg, col);
       e.onHit(dmg, note, kd, knock, hitFx, (p) => {
         const sp = worldToScreen(p);
         hud.chordFlash(sp.x, sp.y); hud.toast(t('chord'), true, 1.1);
+        hud.damageNumber(sp.x, sp.y - 4, 30, '#ffe6a0', true);
         spells.impactBurst(p, 0xffe6a0, true); addShake(0.45);
-      }),
+      });
+    },
   })));
 
   // --- enemies update ---
@@ -553,6 +621,8 @@ function updateGame(dt: number) {
   }
 
   particles.update(dt);
+  updateBeacon(dt);
+  updateRelic(dt);
 
   // --- quest checks ---
   checkQuests();

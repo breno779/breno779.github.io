@@ -272,6 +272,31 @@ export class HUD {
   }
   fps(v: number) { document.getElementById('fps')!.textContent = v + ' FPS'; }
 
+  private dmgPool: HTMLElement[] = [];
+  private dmgHead = 0;
+  private ensureDmgPool() {
+    if (this.dmgPool.length) return;
+    const host = document.getElementById('hud')!;
+    for (let i = 0; i < 20; i++) {
+      const e = document.createElement('div');
+      e.style.cssText = 'position:fixed;z-index:23;pointer-events:none;font-weight:800;font-size:18px;text-shadow:0 2px 4px #000;opacity:0;transform:translate(-50%,-50%);transition:none;will-change:transform,opacity';
+      host.appendChild(e); this.dmgPool.push(e);
+    }
+  }
+  damageNumber(xPct: number, yPct: number, amount: number, color: string, crit = false) {
+    this.ensureDmgPool();
+    const e = this.dmgPool[this.dmgHead % this.dmgPool.length]; this.dmgHead++;
+    e.textContent = (crit ? '✦' : '') + Math.round(amount);
+    e.style.color = color; e.style.fontSize = (crit ? 26 : 18) + 'px';
+    e.style.left = xPct + '%'; e.style.top = yPct + '%'; e.style.opacity = '1';
+    e.style.transition = 'none'; e.style.transform = 'translate(-50%,-50%) scale(1.2)';
+    requestAnimationFrame(() => {
+      e.style.transition = 'transform .7s ease-out, opacity .7s ease-out';
+      e.style.transform = `translate(-50%,-50%) translateY(-42px) scale(${crit ? 1.1 : 0.9})`;
+      e.style.opacity = '0';
+    });
+  }
+
   update(dt: number) {
     if (this.subTimer > 0) { this.subTimer -= dt; if (this.subTimer <= 0) document.getElementById('subtitle')!.classList.remove('show'); }
     if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) document.getElementById('toast')!.classList.remove('show'); }
