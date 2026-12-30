@@ -39,7 +39,7 @@ export class Enemy {
     this.maxHp = this.hp;
   }
 
-  onHit(dmg: number, note: number, knockDir: THREE.Vector3, knock: number, fx: HitFx, onChord: (pos: THREE.Vector3) => void) {
+  onHit(dmg: number, note: number, knockDir: THREE.Vector3, knock: number, fx: HitFx, onChord: (pos: THREE.Vector3, pair: number[]) => void) {
     if (!this.alive) return;
     this.hp -= dmg;
     this.flash = 0.18;
@@ -53,12 +53,13 @@ export class Enemy {
     this.noteTagTimer = 1.2;
     if (!this.noteTags.includes(note)) this.noteTags.push(note);
     if (this.noteTags.length >= 2) {
-      // CHORD! bonus burst
+      // CHORD! bonus burst — the specific pair determines the effect (handled by caller)
+      const pair = [this.noteTags[0], this.noteTags[1]];
       this.noteTags = [];
       this.hp -= 30;
       this.flash = 0.3;
       fx.chord();
-      onChord(this.pos.clone().setY(1.0));
+      onChord(this.pos.clone().setY(1.0), pair);
       this.vel.addScaledVector(knockDir, 4);
     }
     if (this.hp <= 0 && this.alive) { this.alive = false; this.dead = true; this.deathTimer = 0.5; fx.die(); }

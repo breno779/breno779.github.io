@@ -191,6 +191,7 @@ async function buildGameWorld(progress: (p: number) => void) {
   spells = new SpellSystem(scene, particles);
   makeBeacon();
   makeRelic();
+  makeNPC();
   progress(0.85);
   await setupBloom();
   progress(1);
@@ -307,6 +308,48 @@ function updateBeacon(dt: number) {
     const col = questStage === 4 ? 0xff5a6a : questStage === 3 ? 0xc9a4ff : 0xffd88a;
     (beacon.material as THREE.MeshBasicMaterial).color.setHex(col);
   } else beacon.visible = false;
+}
+
+// --- Friendly NPC: Pip Marrowby, a fellow first-year ---
+let npc: THREE.Group;
+let npcTalkCd = 0;
+let npcLine = 0;
+function makeNPC() {
+  npc = new THREE.Group();
+  const coat = new THREE.MeshStandardMaterial({ color: 0x4a6b3a, roughness: 0.85, emissive: 0x16240f, emissiveIntensity: 0.3 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.5, 4, 8), coat); body.position.y = 1.0; body.castShadow = true; npc.add(body);
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0x3a5530, roughness: 0.9 })); skirt.position.y = 0.55; npc.add(skirt);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), new THREE.MeshStandardMaterial({ color: 0xcf9a6a, roughness: 0.7 })); head.position.y = 1.55; npc.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshStandardMaterial({ color: 0x241812, roughness: 0.8 })); hair.scale.set(1, 0.8, 1); hair.position.y = 1.62; npc.add(hair);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.4, 10), new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: 0.85 })); hat.position.y = 1.85; npc.add(hat);
+  // friendly marker
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.55, 20), new THREE.MeshBasicMaterial({ color: 0x9fe08a, transparent: true, opacity: 0.4, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; npc.add(ring);
+  const mark = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), new THREE.MeshBasicMaterial({ color: 0x9fe08a })); mark.position.y = 2.3; npc.add(mark); (npc as any)._mark = mark;
+  npc.position.set(7, 0, 4); scene.add(npc);
+}
+const NPC_LINES_PT = [
+  '— Pip Marrowby. Primeiro ano também. Esse diapasão é de família?',
+  '— Dizem que as braseiras do claustro não acendem há anos. Estranho, né?',
+  '— Se achar algo brilhante atrás da biblioteca… não conta pra ninguém.',
+  '— Cuidado com o que canta na torre. Eu não subiria sozinho.',
+];
+const NPC_LINES_EN = [
+  '— Pip Marrowby. First year too. Is that fork a family thing?',
+  '— They say the cloister braziers have not lit in years. Odd, right?',
+  '— If you find something shiny behind the library… tell no one.',
+  '— Mind what sings in the tower. I would not go up there alone.',
+];
+function updateNPC(dt: number) {
+  if (!npc) return;
+  npc.rotation.y = Math.atan2(player.pos.x - npc.position.x, player.pos.z - npc.position.z);
+  const mk = (npc as any)._mark as THREE.Mesh; if (mk) mk.position.y = 2.3 + Math.sin(gameTime * 3) * 0.08;
+  npcTalkCd -= dt;
+  const d = Math.hypot(player.pos.x - npc.position.x, player.pos.z - npc.position.z);
+  if (d < 3 && npcTalkCd <= 0) {
+    npcTalkCd = 6;
+    hud.subtitle((settings.lang === 'pt' ? NPC_LINES_PT : NPC_LINES_EN)[npcLine % 4], 4.5);
+    npcLine++;
+  }
 }
 
 // --- Secret relic (hidden behind the library — rewards exploration) ---
@@ -537,12 +580,7 @@ function updateGame(dt: number) {
       const spd = worldToScreen(e.pos.clone().setY(1.4));
       const col = ['#8ff0ff', '#ffb07a', '#aef0c8', '#9fd0ff'][note] || '#fff';
       hud.damageNumber(spd.x, spd.y, dmg, col);
-      e.onHit(dmg, note, kd, knock, hitFx, (p) => {
-        const sp = worldToScreen(p);
-        hud.chordFlash(sp.x, sp.y); hud.toast(t('chord'), true, 1.1);
-        hud.damageNumber(sp.x, sp.y - 4, 30, '#ffe6a0', true);
-        spells.impactBurst(p, 0xffe6a0, true); addShake(0.45);
-      });
+      e.onHit(dmg, note, kd, knock, hitFx, (p, pair) => resolveChord(p, pair, e));
     },
   })));
 
@@ -622,8 +660,10 @@ function updateGame(dt: number) {
   }
 
   particles.update(dt);
+  updateArcs(dt);
   updateBeacon(dt);
   updateRelic(dt);
+  updateNPC(dt);
 
   // --- quest checks ---
   checkQuests();
@@ -636,6 +676,71 @@ function updateGame(dt: number) {
   updateInteractPrompt();
 
   if (player.hp <= 0 && player.alive) die();
+}
+
+// Distinct Chord effects per note pair — "combining notes creates new effects"
+const CHORD_NAMES: Record<string, [string, string]> = {
+  '0,1': ['Acorde Incandescente', 'Searing Chord'],
+  '0,2': ['Acorde de Estilhaço', 'Shatter Chord'],
+  '1,2': ['Tempestade de Fogo', 'Firestorm'],
+  '0,3': ['Acorde de Égide', 'Aegis Chord'],
+  '1,3': ['Guarda de Brasa', 'Emberward'],
+  '2,3': ['Guarda Tempestade', 'Tempest Ward'],
+};
+function enemiesInRadius(c: THREE.Vector3, r: number, except?: Enemy): Enemy[] {
+  return enemies.filter(e => e.alive && !e.dead && e !== except && e.pos.distanceTo(c) < r);
+}
+function chordHit(e: Enemy, dmg: number, color: number) {
+  const kd = e.pos.clone().sub(e.pos).setY(0); // zero dir
+  e.onHit(dmg, 0, new THREE.Vector3(0, 0, 0), 0, { chord: () => {}, impact: () => {}, die: () => audio.enemyDie() }, () => {});
+  const sp = worldToScreen(e.pos.clone().setY(1.4)); hud.damageNumber(sp.x, sp.y, dmg, '#' + color.toString(16));
+}
+function resolveChord(p: THREE.Vector3, pair: number[], src: Enemy) {
+  const key = [...pair].sort((a, b) => a - b).join(',');
+  const name = CHORD_NAMES[key] ? CHORD_NAMES[key][settings.lang === 'pt' ? 0 : 1] : t('chord');
+  const sp = worldToScreen(p);
+  hud.chordFlash(sp.x, sp.y); hud.toast(name, true, 1.3);
+  hud.damageNumber(sp.x, sp.y - 4, 30, '#ffe6a0', true);
+  addShake(0.5);
+  if (key === '0,1') { // Searing: fire AoE + ignite
+    spells.impactBurst(p, 0xff8a3a, true);
+    particles.spawn(p.x, 0.8, p.z, new THREE.Color(0xff7a2a), 40, 9, 0.7, 0.4, 0.8);
+    enemiesInRadius(p, 4.2, src).forEach(e2 => { e2.burn = 2.5; chordHit(e2, 16, 0xffb07a); });
+  } else if (key === '0,2') { // Shatter: chain to 3 nearest
+    spells.impactBurst(p, 0x9fe0ff, true);
+    const near = enemiesInRadius(p, 10, src).sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p)).slice(0, 3);
+    let prev = p.clone();
+    near.forEach(e2 => { drawArc(prev, e2.pos.clone().setY(1), 0x9fe0ff); chordHit(e2, 20, 0x9fe0ff); prev = e2.pos.clone().setY(1); });
+  } else if (key === '1,2') { // Firestorm: big AoE
+    spells.impactBurst(p, 0xff6a2a, true); addShake(0.7);
+    particles.spawn(p.x, 0.8, p.z, new THREE.Color(0xff5a1a), 70, 12, 0.8, 0.5, 1.0);
+    enemiesInRadius(p, 5.5, src).forEach(e2 => { chordHit(e2, 26, 0xff8a4a); e2.vel.add(e2.pos.clone().sub(p).setY(0).normalize().multiplyScalar(5)); });
+  } else if (key === '0,3' || key === '1,3') { // Ward chords: heal + ring
+    player.hp = Math.min(player.maxHp, player.hp + 22); player.shield = 2.5;
+    spells.impactBurst(player.pos.clone().setY(1), 0x6ab0ff, true);
+    if (key === '1,3') enemiesInRadius(player.pos, 4, src).forEach(e2 => chordHit(e2, 14, 0xffb07a));
+  } else if (key === '2,3') { // Tempest Ward: knockback all + heal
+    player.hp = Math.min(player.maxHp, player.hp + 14);
+    enemiesInRadius(player.pos, 7, src).forEach(e2 => { e2.vel.add(e2.pos.clone().sub(player.pos).setY(0).normalize().multiplyScalar(9)); chordHit(e2, 8, 0xaef0c8); });
+    particles.spawn(player.pos.x, 0.8, player.pos.z, new THREE.Color(0x7fffb0), 40, 10, 0.4, 0.35, 0.7);
+  } else {
+    spells.impactBurst(p, 0xffe6a0, true);
+  }
+}
+// transient lightning/arc between two points (pooled thin cylinders)
+const arcPool: THREE.Mesh[] = [];
+let arcHead = 0;
+function drawArc(a: THREE.Vector3, b: THREE.Vector3, color: number) {
+  let m = arcPool[arcHead % 12];
+  if (!m) { m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 5), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })); scene.add(m); arcPool[arcHead % 12] = m; }
+  arcHead++;
+  const mid = a.clone().add(b).multiplyScalar(0.5); const len = a.distanceTo(b);
+  m.position.copy(mid); m.scale.set(1, len, 1); m.lookAt(b); m.rotateX(Math.PI / 2);
+  (m.material as THREE.MeshBasicMaterial).color.setHex(color); (m.material as THREE.MeshBasicMaterial).opacity = 0.9;
+  m.visible = true; (m as any)._fade = 0.3;
+}
+function updateArcs(dt: number) {
+  for (const m of arcPool) { if (m && m.visible) { (m as any)._fade -= dt; (m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, (m as any)._fade / 0.3) * 0.9; if ((m as any)._fade <= 0) m.visible = false; } }
 }
 
 function worldToScreen(p: THREE.Vector3): { x: number; y: number } {
@@ -736,6 +841,15 @@ function animateCryptSeal(dt: number) {
   lightBraziers: () => { world.braziers.forEach(b => { if (!b.lit) world.lightBrazier(b); }); beginQuest3(); },
   breakSeal: () => beginQuest3Fight(),
   winText: () => document.getElementById('w-title')?.textContent || '',
+  testChords: () => {
+    const pairs = [[0, 1], [0, 2], [1, 2], [0, 3], [1, 3], [2, 3]];
+    for (const pr of pairs) {
+      const e = spawnEnemy('rimewisp', player.pos.clone().add(new THREE.Vector3(3, 0, 0)));
+      const e2 = spawnEnemy('rimewisp', player.pos.clone().add(new THREE.Vector3(5, 0, 2)));
+      resolveChord(e.pos.clone().setY(1), pr, e);
+    }
+    return 'ok';
+  },
 };
 
 hud.showMenu();
