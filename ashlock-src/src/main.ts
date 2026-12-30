@@ -1,0 +1,595 @@
+// Ashlock: The Winter Term — main orchestrator.
+import * as THREE from 'three';
+import './style.css';
+import { HUD, Settings } from './hud';
+import { World } from './world';
+import { buildWren } from './characters';
+import { SpellSystem, Particles, NOTES } from './magic';
+import { Enemy } from './enemies';
+import { audio } from './audio';
+import { t, setLang } from './i18n';
+
+const settings: Settings = { lang: 'pt', quality: 'high', music: 0.55, sfx: 0.8, subs: true };
+try {
+  const saved = JSON.parse(localStorage.getItem('ashlock-settings') || 'null');
+  if (saved) Object.assign(settings, saved);
+} catch {}
+setLang(settings.lang);
+
+const hud = new HUD(settings);
+
+// ---------------- Renderer / Scene / Camera ----------------
+const renderer = new THREE.WebGLRenderer({ antialias: settings.quality !== 'low', powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = settings.quality !== 'low';
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+function applyPixelRatio() {
+  const cap = settings.quality === 'low' ? 1 : settings.quality === 'medium' ? 1.4 : 2;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, cap));
+}
+applyPixelRatio();
+document.getElementById('app')!.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 500);
+// Diablo-style top-down: above and behind, looking down at ~55°
+const CAM_OFF = new THREE.Vector3(0, 22, 15);
+const camTarget = new THREE.Vector3();
+
+// Optional bloom (high quality only)
+let composer: any = null;
+async function setupBloom() {
+  if (settings.quality !== 'high') { composer = null; return; }
+  try {
+    const { EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js');
+    const { RenderPass } = await import('three/addons/postprocessing/RenderPass.js');
+    const { UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js');
+    const { OutputPass } = await import('three/addons/postprocessing/OutputPass.js');
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.7, 0.85);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+    composer.setSize(innerWidth, innerHeight);
+    composer.setPixelRatio(renderer.getPixelRatio());
+  } catch (e) { console.warn('bloom unavailable', e); composer = null; }
+}
+
+// ---------------- Game State ----------------
+let world: World;
+let wren: ReturnType<typeof buildWren>;
+let particles: Particles;
+let spells: SpellSystem;
+const enemies: Enemy[] = [];
+interface EProj { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; dmg: number; }
+const enemyProjectiles: EProj[] = [];
+
+const player = {
+  pos: new THREE.Vector3(0, 0, 6),
+  vel: new THREE.Vector3(),
+  hp: 100, maxHp: 100,
+  res: 100, maxRes: 100,
+  note: 0,
+  radius: 0.5,
+  speed: 6.2,
+  cd: [0, 0, 0, 0],
+  dashCd: 0,
+  dashTime: 0,
+  invuln: 0,
+  shield: 0,
+  facing: new THREE.Vector3(0, 0, 1),
+  footTimer: 0,
+  alive: true,
+};
+
+let mode: 'menu' | 'playing' | 'paused' | 'dead' | 'win' = 'menu';
+let gameTime = 0;
+let questStage = 0;
+let aimPoint = new THREE.Vector3(0, 0.9, 10);
+let bossRef: Enemy | null = null;
+let prevNight = false;
+
+// ---------------- Input ----------------
+const keys: Record<string, boolean> = {};
+const mouse = new THREE.Vector2();
+let mouseDown = false;
+const ray = new THREE.Raycaster();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.9);
+
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (mode !== 'playing' && mode !== 'paused') return;
+  if (e.code === 'Escape') togglePause();
+  if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
+    const n = parseInt(e.code.slice(5)) - 1; selectNote(n);
+  }
+  if (e.code === 'Space') tryDash();
+  if (e.code === 'KeyE') tryInteract();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+renderer.domElement.addEventListener('mousemove', e => {
+  mouse.x = (e.clientX / innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / innerHeight) * 2 + 1;
+});
+renderer.domElement.addEventListener('mousedown', e => { if (e.button === 0) mouseDown = true; audio.resume(); });
+addEventListener('mouseup', () => { mouseDown = false; });
+// touch: move toward touch, cast on tap
+let touchAim: THREE.Vector2 | null = null;
+renderer.domElement.addEventListener('touchstart', e => { audio.resume(); mouseDown = true; updateTouch(e); }, { passive: false });
+renderer.domElement.addEventListener('touchmove', e => { updateTouch(e); e.preventDefault(); }, { passive: false });
+renderer.domElement.addEventListener('touchend', () => { mouseDown = false; touchAim = null; });
+function updateTouch(e: TouchEvent) {
+  const tc = e.touches[0]; if (!tc) return;
+  mouse.x = (tc.clientX / innerWidth) * 2 - 1; mouse.y = -(tc.clientY / innerHeight) * 2 + 1;
+  touchAim = new THREE.Vector2(mouse.x, mouse.y);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  if (composer) composer.setSize(innerWidth, innerHeight);
+});
+
+function selectNote(n: number) {
+  if (n < 0 || n > 3) return;
+  player.note = n; hud.setNote(n); audio.ui();
+  if (n === 1 && !flags.taughtCombo) { hud.subtitle(t('tutorial_combo')); }
+}
+
+// ---------------- HUD wiring ----------------
+hud.onStart = startGame;
+hud.onResume = () => { if (mode === 'paused') togglePause(); };
+hud.onRestart = () => { resetGame(); startGame(); };
+hud.onSettingsChange = s => {
+  localStorage.setItem('ashlock-settings', JSON.stringify(s));
+  audio.setMusicVol(s.music); audio.setSfxVol(s.sfx);
+  applyPixelRatio();
+  renderer.shadowMap.enabled = s.quality !== 'low';
+  if (world) world.quality = s.quality;
+};
+
+// ---------------- Boot / Loading ----------------
+const flags = { taughtCast: false, taughtCombo: false, firstKill: false };
+
+async function buildGameWorld(progress: (p: number) => void) {
+  progress(0.1);
+  world = new World(scene, settings.quality);
+  progress(0.5);
+  wren = buildWren();
+  wren.root.position.copy(player.pos);
+  scene.add(wren.root);
+  // soft point light following player so Wren is legible in the dark
+  const halo = new THREE.PointLight(0xbfe6ff, 0.8, 10, 2);
+  halo.position.set(0, 2.5, 0); wren.root.add(halo);
+  progress(0.7);
+  particles = new Particles(scene, settings.quality === 'low' ? 800 : 1600);
+  spells = new SpellSystem(scene, particles);
+  progress(0.85);
+  await setupBloom();
+  progress(1);
+}
+
+async function startGame() {
+  hud.showLoading();
+  audio.init(); audio.setMusicVol(settings.music); audio.setSfxVol(settings.sfx);
+  if (!world) {
+    await new Promise(r => setTimeout(r, 60));
+    await buildGameWorld(p => hud.setProgress(p));
+    await new Promise(r => setTimeout(r, 300));
+  }
+  hud.hideLoading();
+  hud.showHUD();
+  mode = 'playing';
+  audio.startMusic();
+  hud.setTip([t('ctrl_move'), t('ctrl_cast'), t('ctrl_switch'), t('ctrl_dash'), t('ctrl_interact')].join('<br>'));
+  if (questStage === 0) beginQuest1();
+}
+
+function resetGame() {
+  enemies.forEach(e => e.dispose(scene)); enemies.length = 0;
+  enemyProjectiles.forEach(p => scene.remove(p.mesh)); enemyProjectiles.length = 0;
+  spells.projectiles.forEach(p => scene.remove(p.mesh)); spells.projectiles.length = 0;
+  player.hp = player.maxHp; player.res = player.maxRes; player.pos.set(0, 0, 6);
+  player.note = 0; player.dashCd = 0; player.invuln = 0; player.shield = 0; player.alive = true;
+  questStage = 0; bossRef = null;
+  world.braziers.forEach(b => { b.lit = false; (b.flame.material as THREE.MeshBasicMaterial).opacity = 0; b.light.intensity = 0; });
+  world.gateBar.visible = true; world.gateBar.position.y = 2.8;
+  flags.firstKill = false;
+  hud.boss(null); hud.setNote(0);
+  wren.root.position.copy(player.pos);
+}
+
+function togglePause() {
+  if (mode === 'playing') { mode = 'paused'; hud.showPause(); audio.stopMusic(); }
+  else if (mode === 'paused') { mode = 'playing'; hud.hidePause(); audio.startMusic(); }
+}
+
+// ---------------- Quests ----------------
+function beginQuest1() {
+  questStage = 1;
+  hud.setQuest(t('q1_name'), t('q1_obj', { n: 6 }));
+  hud.subtitle(t('tutorial_cast'), 4);
+  spawnWave('rimewisp', 6, new THREE.Vector3(0, 0, -6), 10);
+}
+function beginQuest2() {
+  questStage = 2;
+  hud.setQuest(t('q2_name'), t('q2_obj', { n: world.braziers.length }));
+  hud.subtitle(t('hint_brazier'), 4);
+  hud.toast(t('beat_brazier'));
+}
+function beginQuest3() {
+  questStage = 3;
+  hud.setQuest(t('q3_name'), t('q3_obj'));
+  hud.toast(t('beat_allbrazier'), false, 3);
+  world.openGate();
+  ensureCryptSeal();
+  cryptSealActive = true;
+}
+function beginQuest3Fight() {
+  hud.subtitle(t('beat_crypt'), 4);
+  cryptSealActive = false;
+  spawnWave('rimewisp', 5, new THREE.Vector3(-35, 0, 0), 8);
+  spawnEnemy('husk', new THREE.Vector3(-38, 0, 2));
+  spawnEnemy('wraith', new THREE.Vector3(-40, 0, -6));
+  spawnEnemy('wraith', new THREE.Vector3(-40, 0, 8));
+  questStage = 3.5 as any;
+}
+function beginQuest4() {
+  questStage = 4;
+  hud.setQuest(t('q4_name'), t('q4_obj'));
+  hud.toast(t('beat_miniboss'), false, 3);
+  // heal reward
+  player.hp = Math.min(player.maxHp, player.hp + 40);
+  // boss at bell tower
+  bossRef = spawnEnemy('choirmaster', new THREE.Vector3(30, 0, -2));
+  hud.subtitle(t('beat_boss'), 5);
+  audio.bell();
+}
+
+let cryptSealActive = false;
+let cryptSeal: THREE.Mesh | null = null;
+
+function spawnEnemy(kind: any, pos: THREE.Vector3): Enemy {
+  const e = new Enemy(kind, pos);
+  scene.add(e.rig.root);
+  enemies.push(e);
+  return e;
+}
+function spawnWave(kind: any, n: number, center: THREE.Vector3, spread: number) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    spawnEnemy(kind, new THREE.Vector3(center.x + Math.cos(a) * spread, 0, center.z + Math.sin(a) * spread));
+  }
+}
+
+// ---------------- Player actions ----------------
+function tryDash() {
+  if (player.dashCd > 0 || player.res < 8) return;
+  player.dashCd = 0.8; player.dashTime = 0.18; player.invuln = 0.25; player.res -= 8;
+  audio.dash();
+}
+function tryInteract() {
+  // braziers (q2)
+  if (questStage === 2) {
+    for (const b of world.braziers) {
+      if (!b.lit && player.pos.distanceTo(b.pos) < 2.6) {
+        world.lightBrazier(b); audio.brazier();
+        spells.impactBurst(b.pos.clone().setY(2.2), 0xffb24a, true);
+        spawnWave('rimewisp', 2, b.pos, 3);
+        const lit = world.braziers.filter(x => x.lit).length;
+        hud.setQuest(t('q2_name'), lit >= world.braziers.length ? t('qdone') : t('q2_obj', { n: world.braziers.length }).replace(/\d+$/, '') + `(${lit}/${world.braziers.length})`);
+        if (lit >= world.braziers.length) beginQuest3();
+        return;
+      }
+    }
+  }
+  // crypt seal (q3)
+  if (questStage === 3 && cryptSealActive && cryptSeal && player.pos.distanceTo(new THREE.Vector3(cryptSeal.position.x, 0, cryptSeal.position.z)) < 3) {
+    beginQuest3Fight();
+  }
+}
+
+function castCurrent() {
+  const def = NOTES[player.note];
+  if (player.cd[player.note] > 0) return;
+  if (player.res < def.cost) return;
+  player.res -= def.cost;
+  player.cd[player.note] = def.cooldown;
+  audio.cast(player.note);
+  if (player.note === 3) {
+    // Ward: heal + shield
+    player.hp = Math.min(player.maxHp, player.hp + 18);
+    player.shield = 2.5;
+    spells.impactBurst(player.pos.clone().setY(1), 0x6ab0ff, true);
+    particles.spawn(player.pos.x, 1, player.pos.z, new THREE.Color(0x6ab0ff), 30, 5, 0.8, 0.35, 0.8);
+    return;
+  }
+  const origin = player.pos.clone().setY(1.0).addScaledVector(player.facing, 0.6);
+  spells.cast(player.note, origin, player.facing.clone(), 1, settings.quality !== 'low');
+  if (!flags.taughtCast) { flags.taughtCast = true; }
+}
+
+// ---------------- Enemy ranged ----------------
+function enemyFire(from: THREE.Vector3, color: number, dmg: number, speed: number) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.5 }));
+  mesh.position.copy(from).setY(1.2);
+  const dir = player.pos.clone().setY(1.2).sub(mesh.position).normalize();
+  scene.add(mesh);
+  enemyProjectiles.push({ mesh, vel: dir.multiplyScalar(speed), life: 4, dmg });
+}
+
+// ---------------- Main loop ----------------
+const clock = new THREE.Clock();
+let fpsAcc = 0, fpsCount = 0, fpsTimer = 0;
+
+function aimFromPointer() {
+  ray.setFromCamera(mouse, camera);
+  const hit = new THREE.Vector3();
+  if (ray.ray.intersectPlane(groundPlane, hit)) aimPoint.copy(hit);
+}
+
+const minimap = document.createElement('canvas');
+minimap.width = 120; minimap.height = 120;
+const miniWrap = document.createElement('div'); miniWrap.className = 'mini'; miniWrap.appendChild(minimap);
+document.getElementById('hud')!.appendChild(miniWrap);
+const mctx = minimap.getContext('2d')!;
+function drawMinimap() {
+  mctx.clearRect(0, 0, 120, 120);
+  const S = 120 / 150; const cx = 60 - player.pos.x * S, cy = 60 - player.pos.z * S;
+  // objectives
+  world.braziers.forEach(b => { mctx.fillStyle = b.lit ? '#ffb24a' : '#6a7a88'; dot(b.pos.x, b.pos.z, 2.5); });
+  if (bossRef && bossRef.alive) { mctx.fillStyle = '#ff5a6a'; dot(bossRef.pos.x, bossRef.pos.z, 3.5); }
+  if (cryptSealActive && cryptSeal) { mctx.fillStyle = '#c9a4ff'; dot(cryptSeal.position.x, cryptSeal.position.z, 3); }
+  enemies.forEach(e => { if (e.alive && !e.isBoss) { mctx.fillStyle = '#ff8a6a'; dot(e.pos.x, e.pos.z, 1.8); } });
+  mctx.fillStyle = '#9fe0ff'; dot(player.pos.x, player.pos.z, 3);
+  function dot(x: number, z: number, r: number) { mctx.beginPath(); mctx.arc(cx + x * S, cy + z * S, r, 0, 7); mctx.fill(); }
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  let dt = clock.getDelta();
+  dt = Math.min(dt, 0.05);
+  gameTime += dt;
+
+  hud.update(dt);
+  // fps
+  fpsTimer += dt; fpsCount++;
+  if (fpsTimer >= 0.5) { hud.fps(Math.round(fpsCount / fpsTimer)); fpsTimer = 0; fpsCount = 0; }
+
+  if (mode === 'playing') updateGame(dt);
+
+  // camera follow (always)
+  if (world) {
+    camTarget.lerp(player.pos, 0.12);
+    const desired = camTarget.clone().add(CAM_OFF);
+    camera.position.lerp(desired, 0.12);
+    camera.lookAt(camTarget.x, 1.2, camTarget.z - 2);
+    world.update(mode === 'playing' ? dt : dt * 0.15, player.pos);
+    animateCryptSeal(dt);
+    // music adapt
+    audio.setNight(world.isNight());
+    const near = enemies.filter(e => e.alive && e.pos.distanceTo(player.pos) < 24).length;
+    audio.setIntensity(bossRef && bossRef.alive ? 1 : Math.min(1, near / 5));
+    audio.tickMusic(mode === 'playing' ? dt : 0);
+    drawMinimap();
+    // day/night announce
+    const n = world.isNight();
+    if (n !== prevNight && mode === 'playing') { hud.toast(n ? t('nightfall') : t('dayrise')); prevNight = n; }
+  }
+
+  if (composer) composer.render(); else renderer.render(scene, camera);
+}
+
+function updateGame(dt: number) {
+  // --- aim ---
+  if (!touchAim) aimFromPointer(); else aimFromPointer();
+  const toAim = aimPoint.clone().sub(player.pos); toAim.y = 0;
+  if (toAim.lengthSq() > 0.01) player.facing.copy(toAim).normalize();
+
+  // --- movement ---
+  const mv = new THREE.Vector3();
+  if (keys['KeyW'] || keys['ArrowUp']) mv.z -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) mv.z += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) mv.x -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) mv.x += 1;
+  // touch: move toward aim if far
+  if (touchAim && toAim.length() > 2) mv.copy(toAim).normalize();
+  if (mv.lengthSq() > 0) mv.normalize();
+
+  let sp = player.speed;
+  if (player.dashTime > 0) { player.dashTime -= dt; sp = 20; if (mv.lengthSq() < 0.01) mv.copy(player.facing); }
+  player.vel.copy(mv).multiplyScalar(sp);
+  let nx = player.pos.x + player.vel.x * dt;
+  let nz = player.pos.z + player.vel.z * dt;
+  [nx, nz] = world.resolve(nx, nz, player.radius);
+  player.pos.x = nx; player.pos.z = nz;
+
+  // footsteps + footprints
+  if (mv.lengthSq() > 0.01) {
+    player.footTimer -= dt;
+    if (player.footTimer <= 0) { player.footTimer = 0.32; audio.footstep(); world.addFootprint(player.pos.x, player.pos.z, Math.atan2(player.facing.x, player.facing.z)); }
+  }
+
+  // animate Wren; face aim (not movement) for twin-stick feel
+  wren.root.position.set(player.pos.x, 0, player.pos.z);
+  wren.root.rotation.y = Math.atan2(player.facing.x, player.facing.z);
+  wren.update(dt, player.vel.length(), gameTime);
+
+  // --- casting ---
+  if (mouseDown) castCurrent();
+  for (let i = 0; i < 4; i++) if (player.cd[i] > 0) { player.cd[i] -= dt; hud.setCooldown(i, player.cd[i] / NOTES[i].cooldown); }
+  // resonance regen
+  player.res = Math.min(player.maxRes, player.res + dt * 14);
+  if (player.dashCd > 0) player.dashCd -= dt;
+  if (player.invuln > 0) player.invuln -= dt;
+  if (player.shield > 0) player.shield -= dt;
+
+  // --- spells vs enemies ---
+  const hitFx = {
+    chord: () => audio.chord(),
+    impact: (n: number) => audio.impact(n),
+    die: () => audio.enemyDie(),
+  };
+  spells.update(dt, enemies.map(e => ({
+    pos: e.pos, hp: e.hp, radius: e.radius, alive: e.alive,
+    onHit: (dmg: number, note: number, kd: THREE.Vector3, knock: number) =>
+      e.onHit(dmg, note, kd, knock, hitFx, (p) => {
+        const sp = worldToScreen(p);
+        hud.chordFlash(sp.x, sp.y); hud.toast(t('chord'), true, 1.1);
+        spells.impactBurst(p, 0xffe6a0, true);
+      }),
+  })));
+
+  // --- enemies update ---
+  for (const e of enemies) {
+    const dist = e.update(dt, player.pos, (x, z, r) => world.resolve(x, z, r), (p) => particles.spawn(p.x, 0.5, p.z, new THREE.Color(0xff7a2a), 3, 3, 0.5, 0.2, 0.4));
+    if (!e.alive) continue;
+    // touch damage
+    if (dist !== undefined && dist < e.radius + player.radius + 0.3) {
+      e.attackTimer -= dt;
+      if (e.attackTimer <= 0) { e.attackTimer = 0.7; damagePlayer(e.touchDmg); }
+    } else { e.attackTimer = Math.min(e.attackTimer, 0.2); }
+    // ranged
+    if (e.kind === 'wraith') {
+      e.rangedTimer -= dt;
+      if (e.rangedTimer <= 0 && dist! < 16 && dist! > 3) { e.rangedTimer = 2.2; enemyFire(e.pos, 0xc9a4ff, 10, 14); }
+    }
+    if (e.isBoss) {
+      e.rangedTimer -= dt;
+      if (e.rangedTimer <= 0) {
+        e.rangedTimer = 1.3;
+        // radial discord volley
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + gameTime;
+          const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), new THREE.MeshStandardMaterial({ color: 0xff3a6a, emissive: 0xff3a6a, emissiveIntensity: 1.6 }));
+          m.position.copy(e.pos).setY(2);
+          scene.add(m);
+          enemyProjectiles.push({ mesh: m, vel: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(11), life: 4, dmg: 12 });
+        }
+      }
+      hud.boss('The Discordant Choirmaster', e.hp / e.maxHp);
+    }
+  }
+
+  // enemy projectiles
+  for (const p of enemyProjectiles) {
+    p.life -= dt; p.mesh.position.addScaledVector(p.vel, dt); p.mesh.rotation.y += dt * 6;
+    if (p.mesh.position.distanceTo(player.pos.clone().setY(1.2)) < player.radius + 0.4) { damagePlayer(p.dmg); p.life = 0; }
+    if (p.life <= 0) scene.remove(p.mesh);
+  }
+  for (let i = enemyProjectiles.length - 1; i >= 0; i--) if (enemyProjectiles[i].life <= 0) enemyProjectiles.splice(i, 1);
+
+  // cleanup dead
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (e.dead && e.deathTimer <= 0) {
+      spells.impactBurst(e.pos.clone().setY(0.8), e.kind === 'rimewisp' ? 0x9fe0ff : e.kind === 'wraith' ? 0xc9a4ff : 0xffffff, true);
+      e.dispose(scene); enemies.splice(i, 1);
+      onEnemyKilled(e);
+    }
+  }
+
+  particles.update(dt);
+
+  // --- quest checks ---
+  checkQuests();
+
+  // --- HUD ---
+  hud.setHealth(player.hp, player.maxHp);
+  hud.setResonance(player.res, player.maxRes);
+
+  // interaction prompts
+  updateInteractPrompt();
+
+  if (player.hp <= 0 && player.alive) die();
+}
+
+function worldToScreen(p: THREE.Vector3): { x: number; y: number } {
+  const v = p.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * 100, y: (-v.y * 0.5 + 0.5) * 100 };
+}
+
+function damagePlayer(dmg: number) {
+  if (player.invuln > 0 || !player.alive) return;
+  if (player.shield > 0) { player.shield = 0; spells.impactBurst(player.pos.clone().setY(1), 0x6ab0ff, true); audio.impact(3); return; }
+  player.hp -= dmg; player.invuln = 0.35;
+  audio.hurt(); hud.damageFlash();
+}
+
+function die() {
+  player.alive = false; mode = 'dead';
+  audio.stopMusic(); audio.enemyDie();
+  hud.boss(null);
+  setTimeout(() => hud.showGameOver(), 600);
+}
+
+let killCount = 0;
+function onEnemyKilled(e: Enemy) {
+  killCount++;
+  if (!flags.firstKill) { flags.firstKill = true; hud.subtitle(t('beat_firstkill'), 4); hud.subtitle(t('tutorial_switch'), 4); }
+}
+
+function checkQuests() {
+  const livingNonBoss = enemies.filter(e => e.alive && !e.isBoss).length;
+  if (questStage === 1 && livingNonBoss === 0 && enemies.length === 0) {
+    hud.setQuest(t('q1_name'), t('qdone'), true);
+    setTimeout(beginQuest2, 400);
+    questStage = 1.5 as any;
+  }
+  if ((questStage as any) === 3.5 && livingNonBoss === 0) {
+    questStage = 3.9 as any;
+    setTimeout(beginQuest4, 500);
+  }
+  if (questStage === 4 && bossRef && !bossRef.alive) {
+    questStage = 5;
+    win();
+  }
+}
+
+function win() {
+  mode = 'win';
+  hud.boss(null);
+  hud.setQuest(t('q4_name'), t('qdone'), true);
+  hud.subtitle(t('beat_victory'), 5);
+  audio.bell();
+  setTimeout(() => { if (mode === 'win') hud.showWin(); }, 2500);
+}
+
+function updateInteractPrompt() {
+  let prompt: string | null = null;
+  if (questStage === 2) {
+    for (const b of world.braziers) if (!b.lit && player.pos.distanceTo(b.pos) < 2.6) { prompt = t('interact_brazier'); break; }
+  }
+  if (questStage === 3 && cryptSealActive && cryptSeal && player.pos.distanceTo(new THREE.Vector3(cryptSeal.position.x, 0, cryptSeal.position.z)) < 3) {
+    prompt = 'E — ' + (settings.lang === 'pt' ? 'Romper o selo da cripta' : 'Break the crypt seal');
+  }
+  hud.interact(prompt);
+}
+
+// crypt seal — created when q3 starts, animated each frame
+function ensureCryptSeal() {
+  if (cryptSeal) return;
+  const geo = new THREE.TorusGeometry(1.4, 0.2, 8, 24);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xc9a4ff, emissive: 0x8a4fff, emissiveIntensity: 1.2, roughness: 0.3 });
+  cryptSeal = new THREE.Mesh(geo, mat);
+  cryptSeal.rotation.x = -Math.PI / 2;
+  cryptSeal.position.set(-6, 0.1, -24);
+  // runes orbiting the seal
+  for (let i = 0; i < 6; i++) {
+    const r = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: 0xc9a4ff, emissive: 0xc9a4ff, emissiveIntensity: 1.5 }));
+    const a = (i / 6) * Math.PI * 2; r.position.set(Math.cos(a) * 1.4, 0, Math.sin(a) * 1.4);
+    cryptSeal.add(r);
+  }
+  scene.add(cryptSeal);
+}
+function animateCryptSeal(dt: number) {
+  if (!cryptSeal) return;
+  cryptSeal.rotation.z += dt * 1.2;
+  (cryptSeal.material as THREE.MeshStandardMaterial).emissiveIntensity = cryptSealActive ? 1.4 + Math.sin(gameTime * 4) * 0.4 : 0.15;
+}
+
+hud.showMenu();
+loop();
