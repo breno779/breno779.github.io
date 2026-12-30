@@ -234,6 +234,7 @@ async function buildGameWorld(progress: (p: number) => void) {
   makeBeacon();
   makeRelic();
   makeNPC();
+  makeShards();
   progress(1);
   // bloom compiled off the critical path — game is playable instantly; bloom fades in after
   setupBloom();
@@ -268,6 +269,8 @@ function resetGame() {
   world.gateBar.visible = true; world.gateBar.position.y = 2.8;
   flags.firstKill = false;
   if (relicTaken) { relicTaken = false; makeRelic(); }
+  // restore any collected shards
+  if (shards.some(s => s.taken)) { shards.forEach(s => scene.remove(s.mesh)); shards.length = 0; secretsFound = 0; makeShards(); }
   hud.boss(null); hud.setNote(0);
   wren.root.position.copy(player.pos);
 }
@@ -352,6 +355,40 @@ function updateBeacon(dt: number) {
     const col = questStage === 4 ? 0xff5a6a : questStage === 3 ? 0xc9a4ff : 0xffd88a;
     (beacon.material as THREE.MeshBasicMaterial).color.setHex(col);
   } else beacon.visible = false;
+}
+
+// --- Lore shards: hidden story fragments rewarding exploration ---
+interface Shard { mesh: THREE.Mesh; pos: THREE.Vector3; taken: boolean; pt: [string, string]; }
+const shards: Shard[] = [];
+let secretsFound = 0;
+const SHARD_DATA: { pos: [number, number]; pt: string; en: string }[] = [
+  { pos: [30, 10], pt: 'Diário, pág. 3: "O sino parou às 3h07. Ninguém o tocou. Ele parou sozinho."', en: 'Diary, p.3: "The bell stopped at 3:07. No one rang it. It stopped on its own."' },
+  { pos: [-22, 17], pt: 'Bilhete no claustro: "Se a prata esfriar, não cante. Ela ouve."', en: 'Cloister note: "If the silver goes cold, do not sing. It listens."' },
+  { pos: [10, -42], pt: 'Margem de um livro: "Hollowmere afina os seus. O que desafina, ela guarda."', en: 'Book margin: "Hollowmere tunes its own. What falls out of tune, it keeps."' },
+];
+function makeShards() {
+  for (const d of SHARD_DATA) {
+    const m = new THREE.Mesh(new THREE.TetrahedronGeometry(0.28, 0),
+      new THREE.MeshStandardMaterial({ color: 0xbfa0ff, emissive: 0x8a5fff, emissiveIntensity: 1.3, roughness: 0.2 }));
+    m.position.set(d.pos[0], 0.9, d.pos[1]);
+    const l = new THREE.PointLight(0xa080ff, 0.6, 5, 2); l.position.y = 0; m.add(l);
+    scene.add(m);
+    shards.push({ mesh: m, pos: new THREE.Vector3(d.pos[0], 0, d.pos[1]), taken: false, pt: [d.pt, d.en] });
+  }
+}
+function updateShards(dt: number) {
+  for (const s of shards) {
+    if (s.taken) continue;
+    s.mesh.rotation.y += dt * 2; s.mesh.rotation.x += dt * 1.3;
+    s.mesh.position.y = 0.9 + Math.sin(gameTime * 2 + s.pos.x) * 0.12;
+    if (player.pos.distanceTo(s.pos) < 1.8) {
+      s.taken = true; secretsFound++;
+      audio.pickup(); spells.impactBurst(s.pos.clone().setY(1), 0xbfa0ff, true);
+      hud.subtitle(s.pt[settings.lang === 'pt' ? 0 : 1], 6);
+      hud.toast((settings.lang === 'pt' ? '✦ Fragmento de memória ' : '✦ Memory shard ') + secretsFound + '/' + shards.length, true, 2.5);
+      scene.remove(s.mesh);
+    }
+  }
 }
 
 // --- Friendly NPC: Pip Marrowby, a fellow first-year ---
@@ -709,6 +746,7 @@ function updateGame(dt: number) {
   updateBeacon(dt);
   updateRelic(dt);
   updateNPC(dt);
+  updateShards(dt);
 
   // --- quest checks ---
   checkQuests();
@@ -891,6 +929,8 @@ function animateCryptSeal(dt: number) {
   counts: () => ({ enemies: enemies.length, motes: motes.length, proj: spells.projectiles.length }),
   bossInfo: () => bossRef ? { x: +bossRef.pos.x.toFixed(1), z: +bossRef.pos.z.toFixed(1), hp: Math.round(bossRef.hp), dist: +bossRef.pos.distanceTo(player.pos).toFixed(1) } : null,
   pPos: () => ({ x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1) }),
+  tp: (x: number, z: number) => { player.pos.set(x, 0, z); },
+  secrets: () => secretsFound,
   testChords: () => {
     const pairs = [[0, 1], [0, 2], [1, 2], [0, 3], [1, 3], [2, 3]];
     for (const pr of pairs) {
