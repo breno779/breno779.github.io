@@ -301,10 +301,12 @@ function beginQuest3() {
 function beginQuest3Fight() {
   hud.subtitle(t('beat_crypt'), 4);
   cryptSealActive = false;
-  spawnWave('rimewisp', 5, new THREE.Vector3(-35, 0, 0), 8);
-  spawnEnemy('husk', new THREE.Vector3(-38, 0, 2));
-  spawnEnemy('wraith', new THREE.Vector3(-40, 0, -6));
-  spawnEnemy('wraith', new THREE.Vector3(-40, 0, 8));
+  // spawn around the seal in the open north courtyard (no wall boxes here -> no AI stalls)
+  const c = new THREE.Vector3(-6, 0, -18);
+  spawnWave('rimewisp', 5, c, 6);
+  spawnEnemy('husk', c.clone().add(new THREE.Vector3(3, 0, 2)));
+  spawnEnemy('wraith', c.clone().add(new THREE.Vector3(-5, 0, 1)));
+  spawnEnemy('wraith', c.clone().add(new THREE.Vector3(5, 0, -3)));
   questStage = 3.5 as any;
 }
 function beginQuest4() {
@@ -313,9 +315,9 @@ function beginQuest4() {
   hud.toast(t('beat_miniboss'), false, 3);
   // heal reward
   player.hp = Math.min(player.maxHp, player.hp + 40);
-  // boss at bell tower
+  // Choirmaster descends from the tower into the open courtyard (reachable, no AI stalls)
   bossPhase = 0; bossAddTimer = 5; slamCd = 4; slamTimer = 0;
-  bossRef = spawnEnemy('choirmaster', new THREE.Vector3(30, 0, -2));
+  bossRef = spawnEnemy('choirmaster', new THREE.Vector3(12, 0, -12));
   hud.subtitle(t('beat_boss'), 5);
   audio.bell();
 }
@@ -885,6 +887,10 @@ function animateCryptSeal(dt: number) {
   breakSeal: () => beginQuest3Fight(),
   winText: () => document.getElementById('w-title')?.textContent || '',
   setTime: (v: number) => { if (world) world.timeOfDay = v; },
+  enemyPts: () => enemies.filter(e => e.alive && !e.dead).map(e => worldToScreen(e.pos.clone().setY(1))),
+  counts: () => ({ enemies: enemies.length, motes: motes.length, proj: spells.projectiles.length }),
+  bossInfo: () => bossRef ? { x: +bossRef.pos.x.toFixed(1), z: +bossRef.pos.z.toFixed(1), hp: Math.round(bossRef.hp), dist: +bossRef.pos.distanceTo(player.pos).toFixed(1) } : null,
+  pPos: () => ({ x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1) }),
   testChords: () => {
     const pairs = [[0, 1], [0, 2], [1, 2], [0, 3], [1, 3], [2, 3]];
     for (const pr of pairs) {
