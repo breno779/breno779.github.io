@@ -929,7 +929,7 @@ if ('serviceWorker' in navigator) {
     .progress-fill { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="../v40o/v40.css?b=202612271353">
+<link rel="stylesheet" href="../v40o/v40.css?b=202612292331">
 </head>
 <body>
 <div class="sticky-progress" id="stickyProgress">
@@ -1810,6 +1810,34 @@ function autoAdvanceEps() {
   return moved;
 }
 window.autoAdvanceEps = autoAdvanceEps;
+// ✅ 29/12/2026: marcou um episódio → guarda quantos viu HOJE e, se era o do dia (ou adiantado), o
+// próximo fica pra hoje (se ainda cabe no ritmo do dia) ou amanhã. Antes o "a partir de" (epFrom)
+// ficava parado no dia em que você adiantou, e no dia seguinte o próximo aparecia com a data velha —
+// parecia atrasado sem estar. Se o episódio marcado era ATRASADO, o atraso continua (resolve no Início).
+function epMarkHook(it, idx, val, eps, prevDate) {
+  try {
+    const t = fmtDateISO(new Date());
+    if (val) { const n0 = it.epToday && it.epToday.d === t ? it.epToday.n : 0; it.epToday = { d: t, n: n0 + 1 }; }
+    else if (it.epToday && it.epToday.d === t && it.epToday.n > 0) it.epToday.n--;
+    if (!val || it.done || it.epDates || !prevDate) return false;
+    const nx = it.epDone.findIndex((v, e) => e < eps && !v);
+    if (nx < 0) return false;
+    if (prevDate < t) {
+      // era atrasado: os que faltam mantêm as datas que já tinham (o atraso diminui, nada pula)
+      if (!it.epFrom) return false;
+      it.epDone[idx] = false; const nxOld = episodeDateFor(it, nx, eps); it.epDone[idx] = true;
+      if (nxOld && it.epFrom !== nxOld) { it.epFrom = nxOld; recomputeSchedule(it.id); return true; }
+      return false;
+    }
+    const kind = it.watchKind || scheduleKind(it);
+    const rate = isSlowDay(new Date(t + 'T12:00:00')) ? 1 : (kind === 'anim' ? 3 : 2);
+    const tm = new Date(); tm.setDate(tm.getDate() + 1);
+    const want = it.epToday.n >= rate ? fmtDateISO(tm) : t;
+    if (it.epFrom !== want) { it.epFrom = want; recomputeSchedule(it.id); return true; }
+  } catch (e) { console.error(e); }
+  return false;
+}
+window.epMarkHook = epMarkHook;
 // 🩺 linha do Diagnóstico: a série da vez (pra conferir o adiantamento)
 window.curSeriesDiag = function () {
   try {
@@ -3012,7 +3040,9 @@ function wireEpRateInputs(getShow, getTotal) {
       if (val !== null && !show.done) {
         const total = getTotal(inp);
         if (!Array.isArray(show.epDone)) show.epDone = new Array(total).fill(false);
+        const pd = show.epDone[idx] ? null : episodeDateFor(show, idx, total);
         show.epDone[idx] = true;
+        if (pd) epMarkHook(show, idx, true, total, pd);
         const row = inp.closest('.interleaved-row');
         const cb = row && row.querySelector('input[type="checkbox"]');
         if (cb) cb.checked = true;
@@ -3056,7 +3086,9 @@ function showSingleSeriesModal(it) {
   document.querySelectorAll('.interleaved-list input[type="checkbox"]').forEach(cb => {
     cb.addEventListener('change', () => {
       const idx = parseInt(cb.dataset.ep, 10);
+      const pd = cb.checked ? episodeDateFor(it, idx, eps) : null;
       it.epDone[idx] = cb.checked;
+      if (epMarkHook(it, idx, cb.checked, eps, pd)) render();
       save();
       if (syncSeriesRatings()) { save(); render(); }
       // ⏩ 25/12/2026: adiantou episódios → o resto (e a lista depois) anda pra frente sozinho
@@ -4585,7 +4617,7 @@ document.getElementById('tabLista').classList.add('tab-visible');
 
 // versão do app (acompanha o CACHE_NAME do sw.js): aparece entre parênteses nos botões de
 // recarregar de todas as abas
-const APP_VERSION = 'v40.12.39';
+const APP_VERSION = 'v40.12.40';
 (function () {
   const home = document.getElementById('btnReloadHome');
   if (home) home.textContent = '🔄 Recarregar (' + APP_VERSION + ')';
@@ -5624,40 +5656,40 @@ initCloudSync();
 </script>
 <div class="toast-container" id="toastContainer"></div>
 <div class="marathon-screen" id="marathonScreen"></div>
-<script src="../v40o/v40-catalog.js?b=202612271353"></script>
-<script src="../v40o/v40-core.js?b=202612271353"></script>
-<script src="../v40o/v40-futcast.js?b=202612271353"></script>
-<script src="../v40o/v40-futebol.js?b=202612271353"></script>
-<script src="../v40o/v40-fut2.js?b=202612271353"></script>
-<script src="../v40o/v40-liga.js?b=202612271353"></script>
-<script src="../v40o/v40-stats.js?b=202612271353"></script>
-<script src="../v40o/v40-fun.js?b=202612271353"></script>
-<script src="../v40o/v40-data.js?b=202612271353"></script>
-<script src="../v40o/v40-content.js?b=202612271353"></script>
-<script src="../v40o/v40-sync.js?b=202612271353"></script>
-<script src="../v40o/v40-pedidos.js?b=202612271353"></script>
-<script src="../v40o/v40-eps.js?b=202612271353"></script>
-<script src="../v40o/v40-mundial.js?b=202612271353"></script>
-<script src="../v40o/v40-fimlista.js?b=202612271353"></script>
-<script src="../v40o/v40-temporadas.js?b=202612271353"></script>
-<script src="../v40o/v40-artilharia.js?b=202612271353"></script>
-<script src="../v40o/v40-numeros.js?b=202612271353"></script>
-<script src="../v40o/v40-copas.js?b=202612271353"></script>
-<script src="../v40o/v40-diversao.js?b=202612271353"></script>
-<script src="../v40o/v40-bet.js?b=202612271353"></script>
-<script src="../v40o/v40-cron.js?b=202612271353"></script>
-<script src="../v40o/v40-lista.js?b=202612271353"></script>
-<script src="../v40o/v40-comemo.js?b=202612271353"></script>
-<script src="../v40o/v40-telas.js?b=202612271353"></script>
-<script src="../v40o/v40-guard.js?b=202612271353"></script>
-<script src="../v40o/v40-extra.js?b=202612271353"></script>
-<script src="../v40o/v40-system.js?b=202612271353"></script>
-<script src="../v40o/v40-faxina.js?b=202612271353"></script>
-<script src="../v40o/v40-ponte.js?b=202612271353"></script>
-<script src="../v40o/v40-saude.js?b=202612271353"></script>
-<script src="../v40o/v40-visual.js?b=202612271353"></script>
-<script src="../v40o/v40-comps.js?b=202612271353"></script>
-<script src="../v40o/v40-syncui.js?b=202612271353"></script>
-<script src="../v40o/v40-busca.js?b=202612271353"></script>
+<script src="../v40o/v40-catalog.js?b=202612292331"></script>
+<script src="../v40o/v40-core.js?b=202612292331"></script>
+<script src="../v40o/v40-futcast.js?b=202612292331"></script>
+<script src="../v40o/v40-futebol.js?b=202612292331"></script>
+<script src="../v40o/v40-fut2.js?b=202612292331"></script>
+<script src="../v40o/v40-liga.js?b=202612292331"></script>
+<script src="../v40o/v40-stats.js?b=202612292331"></script>
+<script src="../v40o/v40-fun.js?b=202612292331"></script>
+<script src="../v40o/v40-data.js?b=202612292331"></script>
+<script src="../v40o/v40-content.js?b=202612292331"></script>
+<script src="../v40o/v40-sync.js?b=202612292331"></script>
+<script src="../v40o/v40-pedidos.js?b=202612292331"></script>
+<script src="../v40o/v40-eps.js?b=202612292331"></script>
+<script src="../v40o/v40-mundial.js?b=202612292331"></script>
+<script src="../v40o/v40-fimlista.js?b=202612292331"></script>
+<script src="../v40o/v40-temporadas.js?b=202612292331"></script>
+<script src="../v40o/v40-artilharia.js?b=202612292331"></script>
+<script src="../v40o/v40-numeros.js?b=202612292331"></script>
+<script src="../v40o/v40-copas.js?b=202612292331"></script>
+<script src="../v40o/v40-diversao.js?b=202612292331"></script>
+<script src="../v40o/v40-bet.js?b=202612292331"></script>
+<script src="../v40o/v40-cron.js?b=202612292331"></script>
+<script src="../v40o/v40-lista.js?b=202612292331"></script>
+<script src="../v40o/v40-comemo.js?b=202612292331"></script>
+<script src="../v40o/v40-telas.js?b=202612292331"></script>
+<script src="../v40o/v40-guard.js?b=202612292331"></script>
+<script src="../v40o/v40-extra.js?b=202612292331"></script>
+<script src="../v40o/v40-system.js?b=202612292331"></script>
+<script src="../v40o/v40-faxina.js?b=202612292331"></script>
+<script src="../v40o/v40-ponte.js?b=202612292331"></script>
+<script src="../v40o/v40-saude.js?b=202612292331"></script>
+<script src="../v40o/v40-visual.js?b=202612292331"></script>
+<script src="../v40o/v40-comps.js?b=202612292331"></script>
+<script src="../v40o/v40-syncui.js?b=202612292331"></script>
+<script src="../v40o/v40-busca.js?b=202612292331"></script>
 </body>
 </html>

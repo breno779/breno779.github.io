@@ -511,6 +511,14 @@
       else if (d === t) todayN++;
     }
     if (doneCount < eps) nextDate = dates[doneCount] || null;
+    // 29/12/2026: série com "a partir de" (adiantou/recalculou): as datas dos vistos não contam —
+    // atrasado = episódio NÃO visto com data antes de hoje; hoje = os não vistos de hoje + os vistos hoje
+    if (it.epFrom && !it.done && Array.isArray(it.epDone)) {
+      let late = 0, todayUn = 0, nx = null;
+      for (let e = 0; e < eps; e++) { if (it.epDone[e]) continue; const d = dates[e]; if (!nx) nx = d; if (!d) continue; if (d < t) late++; else if (d === t) todayUn++; }
+      const dt = it.epToday && it.epToday.d === t ? it.epToday.n : 0;
+      return { eps, doneCount, before: late, todayN: todayUn + dt, dates, nextDate: nx, late, doneToday: dt };
+    }
     return {
       eps, doneCount, before, todayN, dates, nextDate,
       late: it.done ? 0 : Math.max(0, before - doneCount),

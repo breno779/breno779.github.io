@@ -652,7 +652,9 @@
         if (ne < 0) return;
         const eps = extractEpsCount(cur.text) || 1;
         if (!Array.isArray(cur.epDone)) cur.epDone = new Array(eps).fill(false);
+        const pd = episodeDateFor(cur, ne, eps);
         cur.epDone[ne] = true;
+        try { if (window.epMarkHook) epMarkHook(cur, ne, true, eps, pd); } catch (e) {}
         save(); if (syncSeriesRatings()) save(); render();
         V40.toast(`✓ Episódio ${ne + 1} marcado`);
         cinemaRate = { id: cur.id, ep: ne };
