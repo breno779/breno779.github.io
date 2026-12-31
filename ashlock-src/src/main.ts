@@ -757,6 +757,14 @@ function updateGame(dt: number) {
   updateRelic(dt);
   updateNPC(dt);
   updateShards(dt);
+  // statue of the First Tuner — whispers lore on approach
+  statueCd -= dt;
+  if (world.statue && statueCd <= 0 && player.pos.distanceTo(new THREE.Vector3(16, 0, -18)) < 3.2) {
+    statueCd = 10;
+    hud.subtitle(settings.lang === 'pt'
+      ? 'A placa diz: "A Primeira Afinadora silenciou a primeira tempestade. Também desapareceu numa."'
+      : 'The plaque reads: "The First Tuner silenced the first storm. And vanished into one."', 5);
+  }
 
   // --- quest checks ---
   checkQuests();
@@ -882,6 +890,7 @@ function checkQuests() {
   }
 }
 
+let statueCd = 0;
 let winAt = 0;
 function win() {
   mode = 'win';

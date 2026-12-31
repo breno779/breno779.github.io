@@ -251,6 +251,41 @@ export class World {
     this.addLanternRing();
     this.addBanners();
     this.addCrates();
+    this.addLandmarks();
+  }
+
+  statue!: THREE.Group;
+  private addLandmarks() {
+    // --- Statue of the First Tuner (landmark + lore flavour) ---
+    const s = new THREE.Group();
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 1.0, 8), this.stoneDark);
+    plinth.position.y = 0.5; plinth.castShadow = true; plinth.receiveShadow = true; s.add(plinth);
+    const figMat = new THREE.MeshStandardMaterial({ color: 0x7e848f, roughness: 0.9 });
+    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.0, 10), figMat); robe.position.y = 2.0; robe.castShadow = true; s.add(robe);
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.5, 4, 8), figMat); torso.position.y = 2.7; s.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), figMat); head.position.y = 3.35; s.add(head);
+    // raised arm holding a glowing fork
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.5, 4, 6), figMat); arm.position.set(0.3, 3.0, 0); arm.rotation.z = -0.9; s.add(arm);
+    const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6), new THREE.MeshStandardMaterial({ color: 0xcfe6ff, roughness: 0.2, metalness: 0.8, emissive: 0x6fb0ff, emissiveIntensity: 0.6 }));
+    fork.position.set(0.62, 3.5, 0); s.add(fork);
+    const glow = new THREE.PointLight(0x7fd0ff, 0.6, 7, 2); glow.position.set(0.62, 3.8, 0); s.add(glow);
+    s.position.set(16, 0, -18); this.scene.add(s); this.statue = s;
+    this.colliders.push({ x: 16, z: -18, r: 1.3 });
+
+    // --- Frozen pond in the eastern snow field ---
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(7, 32),
+      new THREE.MeshStandardMaterial({ color: 0xbfe0ff, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.9 }));
+    pond.rotateX(-Math.PI / 2); pond.position.set(46, 0.05, 20); this.scene.add(pond);
+    const pondEdge = new THREE.Mesh(new THREE.RingGeometry(6.8, 8, 32), new THREE.MeshStandardMaterial({ color: 0xdfeaf6, roughness: 0.9, side: THREE.DoubleSide }));
+    pondEdge.rotateX(-Math.PI / 2); pondEdge.position.set(46, 0.04, 20); this.scene.add(pondEdge);
+
+    // --- Archway framing the route to the bell tower ---
+    const arch = new THREE.Group();
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 6, 8), this.stoneMat); p1.position.set(26, 3, 12); arch.add(p1);
+    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 6, 8), this.stoneMat); p2.position.set(26, 3, 17); arch.add(p2);
+    const top = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.45, 6, 12, Math.PI), this.stoneDark); top.position.set(26, 6, 14.5); top.rotation.y = Math.PI / 2; arch.add(top);
+    arch.children.forEach(c => (c as THREE.Mesh).castShadow = true); this.scene.add(arch);
+    this.colliders.push({ x: 26, z: 12, r: 0.6 }); this.colliders.push({ x: 26, z: 17, r: 0.6 });
   }
 
   private addLanternRing() {
