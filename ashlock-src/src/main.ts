@@ -670,7 +670,7 @@ function updateGame(dt: number) {
   if (mouseDown) castCurrent();
   for (let i = 0; i < 4; i++) if (player.cd[i] > 0) { player.cd[i] -= dt; hud.setCooldown(i, player.cd[i] / NOTES[i].cooldown); }
   // resonance regen
-  player.res = Math.min(player.maxRes, player.res + dt * 14);
+  player.res = Math.min(player.maxRes, player.res + dt * 16);
   if (player.dashCd > 0) player.dashCd -= dt;
   if (player.invuln > 0) player.invuln -= dt;
   if (player.shield > 0) player.shield -= dt;
@@ -773,6 +773,22 @@ function updateGame(dt: number) {
   updateRelic(dt);
   updateNPC(dt);
   updateShards(dt);
+  // Scenery participates: lit braziers scorch enemies that wander too close
+  brazierTick -= dt;
+  if (brazierTick <= 0) {
+    brazierTick = 0.4;
+    for (const bz of world.braziers) {
+      if (!bz.lit) continue;
+      for (const e of enemies) {
+        if (!e.alive || e.dead) continue;
+        if (e.pos.distanceTo(bz.pos) < 2.6) {
+          e.hp -= 5; e.burn = Math.max(e.burn, 1.2);
+          particles.spawn(e.pos.x, 0.6, e.pos.z, new THREE.Color(0xff8a3a), 3, 3, 0.5, 0.2, 0.4);
+          if (e.hp <= 0 && e.alive) { e.alive = false; e.dead = true; e.deathTimer = 0.4; audio.enemyDie(); }
+        }
+      }
+    }
+  }
   // statue of the First Tuner — whispers lore on approach
   statueCd -= dt;
   if (world.statue && statueCd <= 0 && player.pos.distanceTo(new THREE.Vector3(16, 0, -18)) < 3.2) {
@@ -907,6 +923,7 @@ function checkQuests() {
 }
 
 let statueCd = 0;
+let brazierTick = 0;
 let winAt = 0;
 function win() {
   mode = 'win';

@@ -35,7 +35,7 @@ export class Enemy {
     if (kind === 'rimewisp') { this.hp = 24; this.radius = 0.5; this.speed = 3.6; this.touchDmg = 7; }
     else if (kind === 'husk') { this.hp = 90; this.radius = 0.9; this.speed = 1.4; this.touchDmg = 16; }
     else if (kind === 'wraith') { this.hp = 42; this.radius = 0.6; this.speed = 2.0; this.touchDmg = 8; }
-    else { this.hp = 900; this.radius = 1.3; this.speed = 1.8; this.touchDmg = 22; this.isBoss = true; }
+    else { this.hp = 760; this.radius = 1.3; this.speed = 1.8; this.touchDmg = 22; this.isBoss = true; }
     this.maxHp = this.hp;
   }
 
