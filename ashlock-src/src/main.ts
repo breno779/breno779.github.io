@@ -58,6 +58,26 @@ async function setupBloom() {
   } catch (e) { console.warn('bloom unavailable', e); composer = null; }
 }
 
+// Lightweight image-based lighting: a sky-gradient env map gives ice/metal subtle reflections.
+function setupEnvironment() {
+  if (settings.quality === 'low') return;
+  try {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+    const g = c.getContext('2d')!;
+    const grd = g.createLinearGradient(0, 0, 0, 64);
+    grd.addColorStop(0, '#9fc2e8'); grd.addColorStop(0.5, '#cfe0f0'); grd.addColorStop(1, '#5a6472');
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 64);
+    // a faint warm sun blob
+    const sg = g.createRadialGradient(40, 20, 0, 40, 20, 24); sg.addColorStop(0, 'rgba(255,240,210,0.9)'); sg.addColorStop(1, 'rgba(255,240,210,0)');
+    g.fillStyle = sg; g.fillRect(0, 0, 128, 64);
+    const tex = new THREE.CanvasTexture(c); tex.mapping = THREE.EquirectangularReflectionMapping;
+    const pmrem = new THREE.PMREMGenerator(renderer); pmrem.compileEquirectangularShader();
+    const env = pmrem.fromEquirectangular(tex).texture;
+    scene.environment = env;
+    tex.dispose(); pmrem.dispose();
+  } catch (e) { console.warn('env map unavailable', e); }
+}
+
 // ---------------- Game State ----------------
 let world: World;
 let wren: ReturnType<typeof buildWren>;
@@ -242,6 +262,7 @@ async function buildGameWorld(progress: (p: number) => void) {
   progress(0.7);
   particles = new Particles(scene, settings.quality === 'low' ? 800 : 1600);
   spells = new SpellSystem(scene, particles);
+  setupEnvironment();
   makeBeacon();
   makeRelic();
   makeNPC();
