@@ -670,7 +670,11 @@ function updateGame(dt: number) {
   if (mv.lengthSq() > 0) mv.normalize();
 
   let sp = player.speed;
-  if (player.dashTime > 0) { player.dashTime -= dt; sp = 20; if (mv.lengthSq() < 0.01) mv.copy(player.facing); }
+  if (player.dashTime > 0) {
+    player.dashTime -= dt; sp = 20; if (mv.lengthSq() < 0.01) mv.copy(player.facing);
+    // attunement dash trail (tinted to current note)
+    particles.spawn(player.pos.x, 0.9, player.pos.z, new THREE.Color(NOTES[player.note].color), 3, 1.5, 0.2, 0.28, 0.35);
+  }
   player.vel.copy(mv).multiplyScalar(sp);
   let nx = player.pos.x + player.vel.x * dt;
   let nz = player.pos.z + player.vel.z * dt;
