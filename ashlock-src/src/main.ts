@@ -280,7 +280,7 @@ function resetGame() {
   world.gateBar.visible = true; world.gateBar.position.y = 2.8;
   flags.firstKill = false;
   if (relicTaken) { relicTaken = false; makeRelic(); }
-  nightSpawnCd = 8; nightWarned = false; brazierTick = 0;
+  nightSpawnCd = 8; nightWarned = false; brazierTick = 0; tipFaded = false; gameTime = 0;
   // restore any collected shards
   if (shards.some(s => s.taken)) { shards.forEach(s => scene.remove(s.mesh)); shards.length = 0; secretsFound = 0; makeShards(); }
   hud.boss(null); hud.setNote(0);
@@ -822,6 +822,9 @@ function updateGame(dt: number) {
   // interaction prompts
   updateInteractPrompt();
 
+  // fade the controls tip once the player has settled in
+  if (!tipFaded && gameTime > 24) { tipFaded = true; hud.fadeTip(); }
+
   if (player.hp <= 0 && player.alive) die();
 }
 
@@ -940,6 +943,7 @@ let statueCd = 0;
 let brazierTick = 0;
 let nightSpawnCd = 8;
 let nightWarned = false;
+let tipFaded = false;
 let winAt = 0;
 function win() {
   mode = 'win';

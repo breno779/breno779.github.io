@@ -260,7 +260,8 @@ export class HUD {
     document.getElementById('qn')!.textContent = name;
     const o = document.getElementById('qo')!; o.textContent = obj; o.classList.toggle('done', done);
   }
-  setTip(html: string) { document.getElementById('tip')!.innerHTML = html; }
+  setTip(html: string) { const e = document.getElementById('tip')!; e.innerHTML = html; e.style.transition = 'opacity 1.2s'; e.style.opacity = '1'; }
+  fadeTip() { const e = document.getElementById('tip')!; e.style.opacity = '0'; }
 
   toast(text: string, big = false, dur = 2.4) {
     const el = document.getElementById('toast')!;
