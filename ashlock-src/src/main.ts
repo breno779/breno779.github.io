@@ -805,6 +805,8 @@ function updateGame(dt: number) {
     brazierTick = 0.4;
     for (const bz of world.braziers) {
       if (!bz.lit) continue;
+      // living flame: a lazy ember drifts up from each lit brazier
+      if (Math.random() < 0.7) particles.spawn(bz.pos.x + (Math.random() - 0.5) * 0.5, 1.9, bz.pos.z + (Math.random() - 0.5) * 0.5, new THREE.Color(Math.random() < 0.5 ? 0xffb24a : 0xff7a2a), 1, 1.2, 0.9, 0.14, 1.1, -1.2);
       for (const e of enemies) {
         if (!e.alive || e.dead) continue;
         if (e.pos.distanceTo(bz.pos) < 2.6) {
