@@ -216,18 +216,96 @@ export class World {
     this.gateBar = gbar;
     this.wallBoxes.push({ minx: -29, maxx: -27, minz: -3.3, maxz: 3.3 });
 
-    // ---- Library wing (north) — tall hall with glowing windows ----
+    // ---- The Great Hall of Hollowmere (north) — grand cathedral-keep that looms over the courtyard ----
     const lib = new THREE.Group();
-    const hall = new THREE.Mesh(new THREE.BoxGeometry(24, 12, 10), this.stoneMat);
-    hall.position.set(0, 6, -34); hall.castShadow = true; hall.receiveShadow = true; lib.add(hall);
-    const libRoof = new THREE.Mesh(new THREE.ConeGeometry(16, 6, 4), this.stoneDark);
-    libRoof.position.set(0, 15, -34); libRoof.rotation.y = Math.PI / 4; lib.add(libRoof);
-    for (let i = 0; i < 5; i++) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(1.6, 4, 0.3), this.glassMat.clone());
-      win.position.set(-8 + i * 4, 6, -29); lib.add(win); this.windows.push(win);
+    // main hall body — tall and wide so it reads as a castle from the opening view
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(32, 22, 14), this.stoneMat);
+    hall.position.set(0, 11, -36); hall.castShadow = true; hall.receiveShadow = true; lib.add(hall);
+    // gabled roof
+    const libRoof = new THREE.Mesh(new THREE.ConeGeometry(23, 10, 4), this.stoneDark);
+    libRoof.position.set(0, 26, -36); libRoof.rotation.y = Math.PI / 4; libRoof.castShadow = true; lib.add(libRoof);
+    // front facade (closer, so detail faces the player) with a grand arched portal
+    const facade = new THREE.Mesh(new THREE.BoxGeometry(22, 16, 3), this.stoneMat);
+    facade.position.set(0, 8, -28.5); facade.castShadow = true; facade.receiveShadow = true; lib.add(facade);
+    // dark arched entrance
+    const portal = new THREE.Mesh(new THREE.BoxGeometry(4.2, 7, 0.6), new THREE.MeshStandardMaterial({ color: 0x14100c, roughness: 1 }));
+    portal.position.set(0, 3.6, -26.9); lib.add(portal);
+    const portalArch = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.5, 8, 16, Math.PI), this.stoneDark);
+    portalArch.position.set(0, 7, -26.8); portalArch.castShadow = true; lib.add(portalArch);
+    // steps up to the portal
+    for (let s = 0; s < 3; s++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(7 - s * 1.2, 0.3, 1.2 - s * 0.2), this.stoneDark);
+      step.position.set(0, 0.15 + s * 0.3, -25.2 - s * 0.9); step.receiveShadow = true; lib.add(step);
+    }
+    // great rose window (glows at night)
+    const rose = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), this.glassMat.clone());
+    rose.position.set(0, 11.5, -26.9); lib.add(rose); this.windows.push(rose);
+    const roseFrame = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.22, 8, 24), this.stoneDark);
+    roseFrame.position.set(0, 11.5, -26.85); lib.add(roseFrame);
+    // tall lancet windows flanking
+    for (let i = 0; i < 6; i++) {
+      const side = i < 3 ? -1 : 1; const k = i % 3;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5, 0.3), this.glassMat.clone());
+      win.position.set(side * (5 + k * 3), 6.5, -26.9); lib.add(win); this.windows.push(win);
+    }
+    // two soaring spires flanking the hall — the castle's silhouette
+    for (const sx of [-17, 17]) {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 26, 12), this.stoneMat);
+      body.position.set(sx, 13, -36); body.castShadow = true; lib.add(body);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(3.1, 9, 12), this.stoneDark);
+      cap.position.set(sx, 30, -36); cap.castShadow = true; lib.add(cap);
+      // spire finial glow
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 10), new THREE.MeshStandardMaterial({ color: 0x9fe0ff, emissive: 0x4fa0ff, emissiveIntensity: 0.6 }));
+      finial.position.set(sx, 35, -36); lib.add(finial);
+      this.colliders.push({ x: sx, z: -36, r: 2.8 });
     }
     this.scene.add(lib);
-    this.wallBoxes.push({ minx: -12, maxx: 12, minz: -39, maxz: -29 });
+    this.wallBoxes.push({ minx: -16, maxx: 16, minz: -43, maxz: -27.5 });
+
+    // ---- Grand gatehouse (north) — an imposing castle gate the player walks THROUGH to the crypt ----
+    const gh = new THREE.Group();
+    const GZ = -16;
+    // two soaring round towers flanking the gate
+    for (const tx of [-13, 13]) {
+      const tbody = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 16, 14), this.stoneMat);
+      tbody.position.set(tx, 8, GZ); tbody.castShadow = true; tbody.receiveShadow = true; gh.add(tbody);
+      const tcap = new THREE.Mesh(new THREE.ConeGeometry(2.9, 5.5, 14), this.stoneDark);
+      tcap.position.set(tx, 18.7, GZ); tcap.castShadow = true; gh.add(tcap);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 10), new THREE.MeshStandardMaterial({ color: 0x9fe0ff, emissive: 0x4fa0ff, emissiveIntensity: 0.6 }));
+      finial.position.set(tx, 22, GZ); gh.add(finial);
+      const twin = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.2, 0.3), this.glassMat.clone());
+      twin.position.set(tx + (tx < 0 ? 2.2 : -2.2), 10, GZ); twin.rotation.y = Math.PI / 2; gh.add(twin); this.windows.push(twin);
+      this.colliders.push({ x: tx, z: GZ, r: 2.5 });
+    }
+    // squared gate piers either side of the opening
+    for (const px of [-8, 8]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(2.6, 12, 3), this.stoneMat);
+      pier.position.set(px, 6, GZ); pier.castShadow = true; pier.receiveShadow = true; gh.add(pier);
+      this.colliders.push({ x: px, z: GZ, r: 1.6 });
+    }
+    // massive lintel/arch beam over the opening (well above head height — walkable below)
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(14.5, 2.4, 3), this.stoneDark);
+    lintel.position.set(0, 11, GZ); lintel.castShadow = true; gh.add(lintel);
+    const archU = new THREE.Mesh(new THREE.TorusGeometry(5, 0.6, 8, 20, Math.PI), this.stoneMat);
+    archU.position.set(0, 9.7, GZ); gh.add(archU);
+    // crenellations on the lintel
+    for (let i = 0; i < 7; i++) {
+      const cr = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.4, 1.4), this.stoneDark);
+      cr.position.set(-6 + i * 2, 13, GZ); cr.castShadow = true; gh.add(cr);
+    }
+    // a hanging banner in the archway (purely decorative, high up)
+    const ghBanner = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 4), new THREE.MeshStandardMaterial({ color: 0x1f565f, roughness: 0.9, side: THREE.DoubleSide }));
+    ghBanner.position.set(0, 9, GZ + 0.3); gh.add(ghBanner);
+    const ghDot = new THREE.Mesh(new THREE.CircleGeometry(0.4, 14), new THREE.MeshStandardMaterial({ color: 0x9fe0ff, emissive: 0x4fa0ff, emissiveIntensity: 0.5, side: THREE.DoubleSide }));
+    ghDot.position.set(0, 9.6, GZ + 0.33); gh.add(ghDot);
+    this.scene.add(gh);
+    // low side-walls joining the gatehouse towers to the courtyard edge (fill the gaps, keep the centre open)
+    for (const [wx, ww] of [[-20.5, 11], [20.5, 11]] as [number, number][]) {
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(ww, 5, 1.6), this.stoneMat);
+      sw.position.set(wx, 2.5, GZ); sw.castShadow = true; sw.receiveShadow = true; this.scene.add(sw);
+      this.addCrenellations(sw, ww, 5, 1.6, 0, wx, GZ);
+      this.wallBoxes.push({ minx: wx - ww / 2, maxx: wx + ww / 2, minz: GZ - 0.8, maxz: GZ + 0.8 });
+    }
 
     // ---- Bell tower (east) — tall landmark + boss arena ----
     this.bellTower = new THREE.Group();

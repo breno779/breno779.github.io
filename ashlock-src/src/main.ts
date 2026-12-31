@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import './style.css';
 import { HUD, Settings } from './hud';
 import { World } from './world';
-import { buildWren } from './characters';
+import { buildWren, buildNPC, NPCOpts } from './characters';
 import { SpellSystem, Particles, NOTES } from './magic';
 import { Enemy } from './enemies';
 import { audio } from './audio';
@@ -36,7 +36,7 @@ document.getElementById('app')!.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 500);
 // Diablo-style top-down: above and behind, looking down at ~55°
-const CAM_OFF = new THREE.Vector3(0, 18.5, 13);
+const CAM_OFF = new THREE.Vector3(0, 19.5, 14);
 const camTarget = new THREE.Vector3();
 
 // Optional bloom (high quality only)
@@ -116,7 +116,9 @@ const player = {
   alive: true,
 };
 
-let mode: 'menu' | 'playing' | 'paused' | 'dead' | 'win' = 'menu';
+let mode: 'menu' | 'intro' | 'playing' | 'paused' | 'dead' | 'win' = 'menu';
+let introActive = false;
+const introTarget = new THREE.Vector3(0, 0, -13);
 let gameTime = 0;
 let questStage = 0;
 let aimPoint = new THREE.Vector3(0, 0.9, 10);
@@ -222,10 +224,11 @@ function selectNote(n: number) {
 }
 
 // ---------------- HUD wiring ----------------
-hud.onStart = startGame;
+hud.onStart = () => { resetGame(); clearSave(); startGame(false); };
+hud.onContinue = () => { resumeRun(); };
 hud.onPickNote = (i) => { if (mode === 'playing') selectNote(i); };
 hud.onResume = () => { if (mode === 'paused') togglePause(); };
-hud.onRestart = () => { resetGame(); startGame(); };
+hud.onRestart = () => { resumeRun(); };
 hud.onSettingsChange = s => {
   localStorage.setItem('ashlock-settings', JSON.stringify(s));
   audio.setMusicVol(s.music); audio.setSfxVol(s.sfx);
@@ -265,14 +268,14 @@ async function buildGameWorld(progress: (p: number) => void) {
   setupEnvironment();
   makeBeacon();
   makeRelic();
-  makeNPC();
+  makeNPCs();
   makeShards();
   progress(1);
   // bloom compiled off the critical path — game is playable instantly; bloom fades in after
   setupBloom();
 }
 
-async function startGame() {
+async function bootWorld() {
   hud.showLoading();
   audio.init(); audio.setMusicVol(settings.music); audio.setSfxVol(settings.sfx);
   if (!world) {
@@ -281,14 +284,59 @@ async function startGame() {
     await new Promise(r => setTimeout(r, 150));
   }
   hud.hideLoading();
-  hud.showHUD();
-  mode = 'playing';
+}
+const TIP = () => [t('ctrl_move'), t('ctrl_cast'), t('ctrl_switch'), t('ctrl_dash'), t('ctrl_interact')].join('<br>');
+
+async function startGame(skipIntro = false) {
+  await bootWorld();
   audio.startMusic();
-  hud.setTip([t('ctrl_move'), t('ctrl_cast'), t('ctrl_switch'), t('ctrl_dash'), t('ctrl_interact')].join('<br>'));
-  if (questStage === 0) beginQuest1();
+  if (skipIntro) {
+    hud.showHUD(); mode = 'playing';
+    hud.setTip(TIP());
+    if (questStage === 0) beginQuest1();
+    return;
+  }
+  mode = 'intro';
+  playIntro(() => {
+    hud.showHUD(); mode = 'playing';
+    hud.setTip(TIP());
+    beginQuest1();
+    saveGame();
+  });
+}
+
+// --- Opening cinematic: establish the castle & premise, then hand control to the player ---
+function playIntro(onDone: () => void) {
+  const L = settings.lang === 'pt';
+  introActive = true;
+  introTarget.set(0, 0, -13); camTarget.set(0, 0, -13);
+  const cards: [string, string, number][] = [
+    [L ? 'Hollowmere' : 'Hollowmere', L ? 'O Trimestre de Inverno' : 'The Winter Term', 3.4],
+    ['', L ? 'Todo inverno, Hollowmere afina o frio para dormir. Neste, algo recusou a canção de ninar.'
+         : 'Each winter, Hollowmere tunes the cold to sleep. This one, something refused the lullaby.', 4.8],
+    ['', L ? 'Parou de nevar só lá dentro. E o sino bate sozinho às três da manhã.'
+         : 'It stopped snowing only within its walls. And the bell tolls itself at three in the morning.', 4.8],
+    ['', L ? 'Você é Wren Ashlock. Um diapasão de prata na mão. Cada nota, uma magia. Comece a afinar.'
+         : 'You are Wren Ashlock. A silver fork in hand. Each note, a spell. Begin to tune.', 4.8],
+  ];
+  let acc = 0;
+  for (const c of cards) {
+    const delay = acc;
+    setTimeout(() => { if (introActive) hud.storyCard(c[1], c[0], c[2] - 0.2); }, delay * 1000);
+    acc += c[2];
+  }
+  // glide the camera down from the castle to the hero near the end
+  setTimeout(() => { if (introActive) introTarget.copy(player.pos); }, (acc - 1.8) * 1000);
+  setTimeout(() => { introActive = false; hud.hideStoryCard(); onDone(); }, acc * 1000);
+}
+
+// Provost narration — the mentor's voice frames each chapter
+function mentorSay(pt: string, en: string, dur = 5) {
+  hud.subtitle((settings.lang === 'pt' ? 'Reitor Thistlewood — ' : 'Provost Thistlewood — ') + (settings.lang === 'pt' ? pt : en), dur);
 }
 
 function resetGame() {
+  if (!world) return; // nothing to reset before the first boot
   enemies.forEach(e => e.dispose(scene)); enemies.length = 0;
   enemyProjectiles.forEach(p => scene.remove(p.mesh)); enemyProjectiles.length = 0;
   motes.forEach(m => scene.remove(m.mesh)); motes.length = 0;
@@ -313,49 +361,114 @@ function togglePause() {
   else if (mode === 'paused') { mode = 'playing'; hud.hidePause(); audio.startMusic(); }
 }
 
+// ---------------- Save / Load (localStorage checkpoint) ----------------
+const SAVE_KEY = 'ashlock-save';
+let saveChapter = 0; // 1..4 — the re-armable chapter the player has reached
+function hasSave(): boolean { return !!localStorage.getItem(SAVE_KEY); }
+function saveGame() {
+  if (saveChapter < 1 || !world) return;
+  const data = {
+    v: 1, chapter: saveChapter,
+    maxHp: player.maxHp, maxRes: player.maxRes,
+    relicTaken, secrets: secretsFound,
+    shards: shards.map(s => s.taken),
+    time: world.timeOfDay,
+  };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); hud.showContinue(true); } catch { /* storage full/blocked */ }
+}
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } saveChapter = 0; hud.showContinue(false); }
+function loadGame() {
+  const raw = localStorage.getItem(SAVE_KEY);
+  resetGame();
+  let d: any = null; try { d = raw ? JSON.parse(raw) : null; } catch { d = null; }
+  if (!d) { saveChapter = 1; beginQuest1(); return; }
+  player.maxHp = d.maxHp || 100; player.maxRes = d.maxRes || 100;
+  player.hp = player.maxHp; player.res = player.maxRes;
+  if (d.relicTaken) { relicTaken = true; const g = relic && (relic as any)._group; if (g) scene.remove(g); }
+  if (Array.isArray(d.shards)) {
+    secretsFound = d.secrets || 0;
+    d.shards.forEach((taken: boolean, i: number) => { if (taken && shards[i]) { shards[i].taken = true; scene.remove(shards[i].mesh); } });
+  }
+  if (typeof d.time === 'number') world.timeOfDay = d.time;
+  const ch = Math.min(4, Math.max(1, d.chapter || 1));
+  saveChapter = ch;
+  if (ch >= 3) world.braziers.forEach(b => { if (!b.lit) world.lightBrazier(b); });
+  if (ch === 1) beginQuest1();
+  else if (ch === 2) beginQuest2();
+  else if (ch === 3) beginQuest3();
+  else beginQuest4();
+  hud.toast(settings.lang === 'pt' ? 'Progresso restaurado' : 'Progress restored', false, 2.4);
+}
+
+// Shared entry used by Continue and by retry-after-death: resume from the saved checkpoint
+async function resumeRun() {
+  await bootWorld();
+  if (hasSave()) loadGame();
+  else { resetGame(); saveChapter = 1; beginQuest1(); saveGame(); }
+  audio.startMusic();
+  hud.showHUD(); mode = 'playing';
+  hud.setTip(TIP());
+}
+
 // ---------------- Quests ----------------
 function beginQuest1() {
-  questStage = 1;
+  questStage = 1; saveChapter = 1;
   hud.setQuest(t('q1_name'), t('q1_obj', { n: 6 }));
   hud.subtitle(t('tutorial_cast'), 4);
-  spawnWave('rimewisp', 6, new THREE.Vector3(0, 0, -6), 10);
+  mentorSay('Fiapos-de-geada no pátio. Comece por eles — e tente não cair de cara na fonte.',
+            'Frost-lint in the courtyard. Start with those — and try not to fall in the fountain.', 6);
+  spawnWave('rimewisp', 6, new THREE.Vector3(0, 0, -4), 8);
+  saveGame();
 }
 function beginQuest2() {
-  questStage = 2;
+  questStage = 2; saveChapter = 2;
   hud.setQuest(t('q2_name'), t('q2_obj', { n: world.braziers.length }));
   hud.subtitle(t('hint_brazier'), 4);
   hud.toast(t('beat_brazier'));
+  mentorSay('As braseiras do claustro guardam o calor da escola. Reacenda-as, ou nada lá embaixo vai dormir.',
+            'The cloister braziers hold the school\u2019s warmth. Relight them, or nothing below will sleep.', 6);
+  saveGame();
 }
 function beginQuest3() {
-  questStage = 3;
+  questStage = 3; saveChapter = 3;
   hud.setQuest(t('q3_name'), t('q3_obj'));
   hud.toast(t('beat_allbrazier'), false, 3);
+  hud.storyCard(settings.lang === 'pt'
+    ? 'O portão cede. Abaixo do castelo, uma voz afinada de forma errada chama pelo seu nome.'
+    : 'The gate yields. Beneath the castle, a wrongly-tuned voice calls your name.',
+    settings.lang === 'pt' ? 'Capítulo II — A Cripta' : 'Chapter II — The Crypt', 4.6);
   world.openGate();
   ensureCryptSeal();
   cryptSealActive = true;
+  saveGame();
 }
 function beginQuest3Fight() {
   hud.subtitle(t('beat_crypt'), 4);
   cryptSealActive = false;
   // spawn around the seal in the open north courtyard (no wall boxes here -> no AI stalls)
-  const c = new THREE.Vector3(-6, 0, -18);
-  spawnWave('rimewisp', 5, c, 6);
-  spawnEnemy('husk', c.clone().add(new THREE.Vector3(3, 0, 2)));
-  spawnEnemy('wraith', c.clone().add(new THREE.Vector3(-5, 0, 1)));
-  spawnEnemy('wraith', c.clone().add(new THREE.Vector3(5, 0, -3)));
+  const c = new THREE.Vector3(0, 0, -20);
+  spawnWave('rimewisp', 5, c, 4.5);
+  spawnEnemy('husk', c.clone().add(new THREE.Vector3(2, 0, 1)));
+  spawnEnemy('wraith', c.clone().add(new THREE.Vector3(-3, 0, 2)));
+  spawnEnemy('wraith', c.clone().add(new THREE.Vector3(3, 0, -2)));
   questStage = 3.5 as any;
 }
 function beginQuest4() {
-  questStage = 4;
+  questStage = 4; saveChapter = 4;
   hud.setQuest(t('q4_name'), t('q4_obj'));
   hud.toast(t('beat_miniboss'), false, 3);
   // heal reward
   player.hp = Math.min(player.maxHp, player.hp + 40);
+  hud.storyCard(settings.lang === 'pt'
+    ? 'Ele foi reitor, há muitos invernos. Agora rege um coro que ninguém pediu. Silencie-o.'
+    : 'He was Provost, many winters ago. Now he conducts a choir no one asked for. Silence him.',
+    settings.lang === 'pt' ? 'Capítulo III — O Mestre do Coro' : 'Chapter III — The Choirmaster', 4.6);
   // Choirmaster descends from the tower into the open courtyard (reachable, no AI stalls)
   bossPhase = 0; bossAddTimer = 5; slamCd = 4; slamTimer = 0;
   bossRef = spawnEnemy('choirmaster', new THREE.Vector3(12, 0, -12));
   hud.subtitle(t('beat_boss'), 5);
   audio.bell();
+  saveGame();
 }
 
 let cryptSealActive = false;
@@ -420,50 +533,143 @@ function updateShards(dt: number) {
       hud.subtitle(s.pt[settings.lang === 'pt' ? 0 : 1], 6);
       hud.toast((settings.lang === 'pt' ? '✦ Fragmento de memória ' : '✦ Memory shard ') + secretsFound + '/' + shards.length, true, 2.5);
       scene.remove(s.mesh);
+      saveGame();
     }
   }
 }
 
-// --- Friendly NPC: Pip Marrowby, a fellow first-year ---
-let npc: THREE.Group;
-let npcTalkCd = 0;
-let npcLine = 0;
-function makeNPC() {
-  npc = new THREE.Group();
-  const coat = new THREE.MeshStandardMaterial({ color: 0x4a6b3a, roughness: 0.85, emissive: 0x16240f, emissiveIntensity: 0.3 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.5, 4, 8), coat); body.position.y = 1.0; body.castShadow = true; npc.add(body);
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0x3a5530, roughness: 0.9 })); skirt.position.y = 0.55; npc.add(skirt);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), new THREE.MeshStandardMaterial({ color: 0xcf9a6a, roughness: 0.7 })); head.position.y = 1.55; npc.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshStandardMaterial({ color: 0x241812, roughness: 0.8 })); hair.scale.set(1, 0.8, 1); hair.position.y = 1.62; npc.add(hair);
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.4, 10), new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: 0.85 })); hat.position.y = 1.85; npc.add(hat);
-  // friendly marker
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.55, 20), new THREE.MeshBasicMaterial({ color: 0x9fe08a, transparent: true, opacity: 0.4, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; npc.add(ring);
-  const mark = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), new THREE.MeshBasicMaterial({ color: 0x9fe08a })); mark.position.y = 2.3; npc.add(mark); (npc as any)._mark = mark;
-  npc.position.set(7, 0, 4); scene.add(npc);
-}
-const NPC_LINES_PT = [
-  '— Pip Marrowby. Primeiro ano também. Esse diapasão é de família?',
-  '— Dizem que as braseiras do claustro não acendem há anos. Estranho, né?',
-  '— Se achar algo brilhante atrás da biblioteca… não conta pra ninguém.',
-  '— Cuidado com o que canta na torre. Eu não subiria sozinho.',
+// --- Townsfolk of Hollowmere: a populated courtyard of students & staff ---
+interface NPCDef { name: [string, string]; opts: NPCOpts; home: [number, number]; wander: number; mentor?: boolean; mark: number; lines: [string, string][]; }
+interface LiveNPC { def: NPCDef; rig: ReturnType<typeof buildNPC>; pos: THREE.Vector3; home: THREE.Vector3; target: THREE.Vector3; wait: number; talkCd: number; line: number; markMesh: THREE.Mesh; }
+const npcs: LiveNPC[] = [];
+let provost: LiveNPC | null = null;
+
+const NPC_DEFS: NPCDef[] = [
+  { name: ['Reitor Thistlewood', 'Provost Thistlewood'], mentor: true, mark: 0xffd36a, wander: 0, home: [5, 9],
+    opts: { coat: 0x243f6b, trim: 0x16284a, hair: 0xbfc6d0, hat: 'wide', staff: true, scarf: 0xd8a62e, height: 1.08 },
+    lines: [
+      ['— Wren Ashlock. Chegou no inverno em que o castelo decidiu desafinar. Que sorte a sua.',
+       '— Wren Ashlock. You arrive the winter the castle decided to fall out of tune. Lucky you.'],
+      ['— Ouça: o que canta lá embaixo não é aluno, nem professor. Afine-o, ou ele afina você.',
+       '— Listen: what sings below is neither student nor staff. Tune it, or it tunes you.'],
+      ['— O diapasão era do meu antecessor. Ele também "só ia dar uma olhada".',
+       '— The fork belonged to my predecessor. He too was "only going to take a look".'],
+    ] },
+  { name: ['Pip Marrowby', 'Pip Marrowby'], mark: 0x9fe08a, wander: 1.6, home: [8, 5],
+    opts: { coat: 0x4a6b3a, trim: 0x3a5530, hair: 0x241812, hat: 'cap' },
+    lines: [
+      ['— Pip Marrowby. Primeiro ano também. Esse diapasão é de família?',
+       '— Pip Marrowby. First year too. Is that fork a family thing?'],
+      ['— Dizem que as braseiras do claustro não acendem há anos. Estranho, né?',
+       '— They say the cloister braziers have not lit in years. Odd, right?'],
+      ['— Se achar algo brilhante atrás da torre… não conta pra ninguém. Sério.',
+       '— If you find something shiny behind the tower… tell no one. Really.'],
+    ] },
+  { name: ['Odette Vane', 'Odette Vane'], mark: 0xc79bff, wander: 1.2, home: [-8, 9],
+    opts: { coat: 0x6a3a6b, trim: 0x47264a, hair: 0x120a1a, scarf: 0xcf9aff, height: 1.03 },
+    lines: [
+      ['— Terceiro ano. Já vi três "trimestres amaldiçoados". Este é o mais pontual.',
+       '— Third year. I have seen three "cursed terms". This one is the most punctual.'],
+      ['— Um conselho: a nota certa é a que o inimigo não aguenta. Varie.',
+       '— Some advice: the right note is the one the enemy cannot stand. Vary them.'],
+    ] },
+  { name: ['Bram Kettle', 'Bram Kettle'], mark: 0xffb07a, wander: 0.8, home: [-5, 13],
+    opts: { coat: 0x7a5a2a, trim: 0x55401c, hair: 0x3a2a18, hat: 'cap', scarf: 0xd0c0a0 },
+    lines: [
+      ['— Você vai MESMO descer na cripta? Eu… vou segurar o pátio. Alguém tem que segurar o pátio.',
+       '— You are REALLY going down to the crypt? I… will hold the courtyard. Someone must hold the courtyard.'],
+      ['— Ouvi o sino às três da manhã. Ninguém tocou. Eu contei pra todo mundo. Ninguém acreditou.',
+       '— I heard the bell at three in the morning. No one rang it. I told everyone. No one believed me.'],
+    ] },
+  { name: ['Irmã Quill', 'Sister Quill'], mark: 0x9fd0ff, wander: 0, home: [-18, 4],
+    opts: { coat: 0x3a4650, trim: 0x262f36, hair: 0x9aa4ac, hat: 'hood', height: 1.05 },
+    lines: [
+      ['— A biblioteca registra tudo que Hollowmere afina. E tudo que ela… guarda.',
+       '— The library records all Hollowmere tunes. And all it… keeps.'],
+      ['— Se a prata do seu diapasão esfriar de repente, pare de cantar. Ela ouve.',
+       '— If your fork\u2019s silver goes suddenly cold, stop singing. It listens.'],
+    ] },
+  { name: ['Tobias Ren', 'Tobias Ren'], mark: 0xaecbff, wander: 1.0, home: [13, 11],
+    opts: { coat: 0x27476e, trim: 0x18304c, hair: 0x201a14, hat: 'cap', height: 1.04 },
+    lines: [
+      ['— Prefeito do segundo ano. Oficialmente, nada de anormal aconteceu. Extraoficialmente: corra.',
+       '— Second-year prefect. Officially, nothing abnormal has occurred. Unofficially: run.'],
+      ['— Pontos perdidos por "despertar uma cripta antiga": a tabela não cobre isso. Que pena.',
+       '— Points docked for "waking an ancient crypt": the rulebook does not cover it. Shame.'],
+    ] },
+  { name: ['Mabel Frost', 'Mabel Frost'], mark: 0xffe08a, wander: 1.4, home: [17, 6],
+    opts: { coat: 0xc08a2e, trim: 0x8a5f1c, hair: 0x5a3a1a, scarf: 0xffe0a0 },
+    lines: [
+      ['— Primeiro inverno aqui também! Dizem que é só uma "fase". Com monstros. Fase com monstros.',
+       '— My first winter here too! They say it is just a "phase". With monsters. A phase with monsters.'],
+      ['— Se você salvar o trimestre, guarda um lugar pra mim no banquete, tá?',
+       '— If you save the term, save me a seat at the feast, would you?'],
+    ] },
 ];
-const NPC_LINES_EN = [
-  '— Pip Marrowby. First year too. Is that fork a family thing?',
-  '— They say the cloister braziers have not lit in years. Odd, right?',
-  '— If you find something shiny behind the library… tell no one.',
-  '— Mind what sings in the tower. I would not go up there alone.',
-];
-function updateNPC(dt: number) {
-  if (!npc) return;
-  npc.rotation.y = Math.atan2(player.pos.x - npc.position.x, player.pos.z - npc.position.z);
-  const mk = (npc as any)._mark as THREE.Mesh; if (mk) mk.position.y = 2.3 + Math.sin(gameTime * 3) * 0.08;
-  npcTalkCd -= dt;
-  const d = Math.hypot(player.pos.x - npc.position.x, player.pos.z - npc.position.z);
-  if (d < 3 && npcTalkCd <= 0) {
-    npcTalkCd = 6;
-    hud.subtitle((settings.lang === 'pt' ? NPC_LINES_PT : NPC_LINES_EN)[npcLine % 4], 4.5);
-    npcLine++;
+
+function makeNPCs() {
+  for (const def of NPC_DEFS) {
+    const rig = buildNPC(def.opts);
+    const [hx, hz] = def.home;
+    rig.root.position.set(hx, 0, hz);
+    // friendly ground ring
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 20), new THREE.MeshBasicMaterial({ color: def.mark, transparent: true, opacity: 0.4, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; rig.root.add(ring);
+    // floating marker (mentor gets a taller glyph)
+    const markMesh = new THREE.Mesh(new THREE.OctahedronGeometry(def.mentor ? 0.14 : 0.09, 0), new THREE.MeshBasicMaterial({ color: def.mark }));
+    markMesh.position.y = 2.35; rig.root.add(markMesh);
+    const ml = new THREE.PointLight(def.mark, 0.35, 4, 2); ml.position.y = 2.1; rig.root.add(ml);
+    scene.add(rig.root);
+    const live: LiveNPC = { def, rig, pos: new THREE.Vector3(hx, 0, hz), home: new THREE.Vector3(hx, 0, hz), target: new THREE.Vector3(hx, 0, hz), wait: Math.random() * 3, talkCd: 0, line: 0, markMesh };
+    npcs.push(live);
+    if (def.mentor) provost = live;
   }
+}
+
+let nearNPC: LiveNPC | null = null;
+function updateNPCs(dt: number) {
+  nearNPC = null; let nearD = 3.4;
+  for (const n of npcs) {
+    // gentle wander
+    if (n.def.wander > 0) {
+      n.wait -= dt;
+      if (n.pos.distanceTo(n.target) < 0.4 && n.wait <= 0) {
+        const a = Math.random() * Math.PI * 2, r = Math.random() * n.def.wander;
+        n.target.set(n.home.x + Math.cos(a) * r, 0, n.home.z + Math.sin(a) * r);
+        n.wait = 2 + Math.random() * 4;
+      }
+      const to = n.target.clone().sub(n.pos); to.y = 0;
+      const moving = to.lengthSq() > 0.05 && n.wait <= 0;
+      if (moving) {
+        to.normalize();
+        let nx = n.pos.x + to.x * 1.1 * dt, nz = n.pos.z + to.z * 1.1 * dt;
+        [nx, nz] = world.resolve(nx, nz, 0.4);
+        n.pos.set(nx, 0, nz);
+        n.rig.root.rotation.y = Math.atan2(to.x, to.z);
+      }
+      n.rig.update(dt, moving ? 1.1 : 0, gameTime + n.home.x);
+    } else {
+      n.rig.update(dt, 0, gameTime + n.home.x);
+    }
+    n.rig.root.position.set(n.pos.x, 0, n.pos.z);
+    n.markMesh.position.y = 2.35 + Math.sin(gameTime * 3 + n.home.x) * 0.08;
+    n.markMesh.rotation.y += dt * 2;
+    if (n.talkCd > 0) n.talkCd -= dt;
+    const d = Math.hypot(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
+    // face the player when close (and not mid-wander-step)
+    if (d < 4.5) n.rig.root.rotation.y = Math.atan2(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
+    if (d < nearD) { nearD = d; nearNPC = n; }
+  }
+  // nameplate for the nearest NPC in range
+  if (nearNPC) {
+    const sp = worldToScreen(nearNPC.pos.clone().setY(2.9));
+    hud.nameplate(nearNPC.def.name[settings.lang === 'pt' ? 0 : 1], sp.x, sp.y);
+  } else hud.nameplate(null);
+}
+function talkToNPC(n: LiveNPC) {
+  const line = n.def.lines[n.line % n.def.lines.length];
+  hud.subtitle(n.def.name[settings.lang === 'pt' ? 0 : 1] + ' ' + line[settings.lang === 'pt' ? 0 : 1], 5);
+  n.line++; n.talkCd = 1.5; audio.ui();
 }
 
 // --- Secret relic (hidden behind the library — rewards exploration) ---
@@ -493,6 +699,7 @@ function updateRelic(dt: number) {
     spells.impactBurst(new THREE.Vector3(wx, 1.1, wz), 0xffe08a, true);
     hud.toast(settings.lang === 'pt' ? '✦ Relíquia de Ressonância — vida e ressonância máximas aumentadas!' : '✦ Resonance Relic — max health & resonance increased!', true, 3.5);
     scene.remove((relic as any)._group);
+    saveGame();
   }
 }
 
@@ -536,8 +743,10 @@ function tryInteract() {
   }
   // crypt seal (q3)
   if (questStage === 3 && cryptSealActive && cryptSeal && player.pos.distanceTo(new THREE.Vector3(cryptSeal.position.x, 0, cryptSeal.position.z)) < 3) {
-    beginQuest3Fight();
+    beginQuest3Fight(); return;
   }
+  // talk to a nearby townsperson
+  if (nearNPC) talkToNPC(nearNPC);
 }
 
 function castCurrent() {
@@ -611,7 +820,7 @@ function loop() {
 
   // camera follow (always)
   if (world) {
-    camTarget.lerp(player.pos, 0.12);
+    camTarget.lerp(introActive ? introTarget : player.pos, introActive ? 0.05 : 0.12);
     const desired = camTarget.clone().add(CAM_OFF);
     camera.position.lerp(desired, 0.12);
     if (shake > 0.001) {
@@ -621,8 +830,8 @@ function loop() {
       camera.position.y += (Math.random() - 0.5) * s;
       camera.position.z += (Math.random() - 0.5) * s;
     }
-    camera.lookAt(camTarget.x, 1.2, camTarget.z - 2);
-    world.update(mode === 'playing' ? dt : dt * 0.15, player.pos);
+    camera.lookAt(camTarget.x, 2.4, camTarget.z - 3.5);
+    world.update(mode === 'playing' || mode === 'intro' ? dt : dt * 0.15, player.pos);
     animateCryptSeal(dt);
     if (aimReticle && mode !== 'playing') aimReticle.visible = false;
     // Victory flourish: the bell swings & tolls, the sky clears to a calm morning
@@ -635,7 +844,7 @@ function loop() {
     audio.setNight(world.isNight());
     const near = enemies.filter(e => e.alive && e.pos.distanceTo(player.pos) < 24).length;
     audio.setIntensity(bossRef && bossRef.alive ? 1 : Math.min(1, near / 5));
-    audio.tickMusic(mode === 'playing' ? dt : 0);
+    audio.tickMusic(mode === 'playing' || mode === 'intro' ? dt : 0);
     drawMinimap();
     // day/night announce
     const n = world.isNight();
@@ -797,7 +1006,7 @@ function updateGame(dt: number) {
   updateArcs(dt);
   updateBeacon(dt);
   updateRelic(dt);
-  updateNPC(dt);
+  updateNPCs(dt);
   updateShards(dt);
   // Scenery participates: lit braziers scorch enemies that wander too close
   brazierTick -= dt;
@@ -979,7 +1188,17 @@ function win() {
   hud.setQuest(t('q4_name'), t('qdone'), true);
   hud.subtitle(t('beat_victory'), 5);
   audio.bell();
-  setTimeout(() => { if (mode === 'win') hud.showWin(); }, 2500);
+  clearSave(); // the term is won — no checkpoint to resume
+  const L = settings.lang === 'pt';
+  setTimeout(() => { if (mode === 'win') hud.storyCard(
+    L ? 'O coro se cala. A neve volta a cair — lá fora, onde é o seu lugar. Hollowmere respira.'
+      : 'The choir falls silent. Snow returns to falling — outside, where it belongs. Hollowmere breathes.',
+    L ? 'Epílogo' : 'Epilogue', 5); }, 2600);
+  setTimeout(() => { if (mode === 'win') hud.storyCard(
+    L ? 'Guardam seu diapasão num armário com os outros. Até o próximo inverno desafinar.'
+      : 'They file your fork in a cupboard with the others. Until the next winter falls out of tune.',
+    L ? 'Epílogo' : 'Epilogue', 5); }, 8000);
+  setTimeout(() => { if (mode === 'win') hud.showWin(); }, 13500);
 }
 
 function updateInteractPrompt() {
@@ -990,6 +1209,7 @@ function updateInteractPrompt() {
   if (questStage === 3 && cryptSealActive && cryptSeal && player.pos.distanceTo(new THREE.Vector3(cryptSeal.position.x, 0, cryptSeal.position.z)) < 3) {
     prompt = 'E — ' + (settings.lang === 'pt' ? 'Romper o selo da cripta' : 'Break the crypt seal');
   }
+  if (!prompt && nearNPC) prompt = 'E — ' + (settings.lang === 'pt' ? 'Conversar' : 'Talk');
   hud.interact(prompt);
 }
 
@@ -1000,7 +1220,7 @@ function ensureCryptSeal() {
   const mat = new THREE.MeshStandardMaterial({ color: 0xc9a4ff, emissive: 0x8a4fff, emissiveIntensity: 1.2, roughness: 0.3 });
   cryptSeal = new THREE.Mesh(geo, mat);
   cryptSeal.rotation.x = -Math.PI / 2;
-  cryptSeal.position.set(-6, 0.1, -24);
+  cryptSeal.position.set(0, 0.1, -24);
   // runes orbiting the seal
   for (let i = 0; i < 6; i++) {
     const r = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: 0xc9a4ff, emissive: 0xc9a4ff, emissiveIntensity: 1.5 }));
@@ -1047,4 +1267,5 @@ function animateCryptSeal(dt: number) {
 };
 
 hud.showMenu();
+hud.showContinue(hasSave());
 loop();

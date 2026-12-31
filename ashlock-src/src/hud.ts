@@ -26,6 +26,7 @@ export class HUD {
   root: HTMLElement;
   settings: Settings;
   onStart?: () => void;
+  onContinue?: () => void;
   onResume?: () => void;
   onRestart?: () => void;
   onSettingsChange?: (s: Settings) => void;
@@ -66,6 +67,8 @@ export class HUD {
 
     <div id="toast"></div>
     <div id="subtitle"><span></span></div>
+    <div id="nameplate"></div>
+    <div id="storycard"><div class="sc-inner"><div class="sc-who" id="sc-who"></div><div class="sc-text" id="sc-text"></div></div></div>
 
     <div class="overlay" id="menu">
       <div class="panel">
@@ -75,7 +78,8 @@ export class HUD {
           <div class="sub" id="m-sub">The Winter Term</div>
         </div>
         <div class="menu">
-          <button class="btn primary" id="b-play"></button>
+          <button class="btn primary hidden" id="b-continue"></button>
+          <button class="btn" id="b-play"></button>
           <button class="btn" id="b-options"></button>
           <button class="btn" id="b-credits"></button>
         </div>
@@ -158,6 +162,7 @@ export class HUD {
   private wire() {
     const click = (id: string, fn: () => void) => document.getElementById(id)!.addEventListener('click', () => { fn(); });
     click('b-play', () => { this.hideAll(); this.onStart?.(); });
+    click('b-continue', () => { this.hideAll(); this.onContinue?.(); });
     click('b-options', () => this.show('options'));
     click('b-credits', () => this.show('credits'));
     click('o-back', () => { this.hide('options'); if (this.pausedContext) this.show('pause'); else this.show('menu'); });
@@ -202,7 +207,7 @@ export class HUD {
   applyText() {
     const set = (id: string, key: string) => { const e = document.getElementById(id); if (e) e.textContent = t(key); };
     set('m-title', 'title'); set('m-sub', 'subtitle');
-    set('b-play', 'play'); set('b-options', 'options'); set('b-credits', 'credits');
+    set('b-play', 'play'); set('b-continue', 'continue'); set('b-options', 'options'); set('b-credits', 'credits');
     document.getElementById('m-tag')!.innerHTML = `${t('intro1')}<br>${t('intro2')}<br><span style="color:#9fe0ff">${t('intro3')}</span>`;
     set('o-title', 'options'); set('o-back', 'back');
     set('c-title', 'credits'); set('c-back', 'back');
@@ -317,8 +322,30 @@ export class HUD {
     });
   }
 
+  // show/hide the Continue button (when a save exists)
+  showContinue(on: boolean) { document.getElementById('b-continue')!.classList.toggle('hidden', !on); }
+
+  // cinematic story card (centred, fades); who is optional speaker
+  private storyTimer = 0;
+  storyCard(text: string, who = '', dur = 4.2) {
+    const el = document.getElementById('storycard')!;
+    document.getElementById('sc-who')!.textContent = who;
+    document.getElementById('sc-who')!.style.display = who ? 'block' : 'none';
+    document.getElementById('sc-text')!.innerHTML = text;
+    el.classList.add('show'); this.storyTimer = dur;
+  }
+  hideStoryCard() { document.getElementById('storycard')!.classList.remove('show'); this.storyTimer = 0; }
+
+  // floating NPC nameplate
+  nameplate(name: string | null, xPct = 50, yPct = 50) {
+    const el = document.getElementById('nameplate')!;
+    if (!name) { el.classList.remove('show'); return; }
+    el.textContent = name; el.style.left = xPct + '%'; el.style.top = yPct + '%'; el.classList.add('show');
+  }
+
   update(dt: number) {
     if (this.subTimer > 0) { this.subTimer -= dt; if (this.subTimer <= 0) document.getElementById('subtitle')!.classList.remove('show'); }
     if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) document.getElementById('toast')!.classList.remove('show'); }
+    if (this.storyTimer > 0) { this.storyTimer -= dt; if (this.storyTimer <= 0) this.hideStoryCard(); }
   }
 }

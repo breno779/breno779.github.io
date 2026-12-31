@@ -111,6 +111,84 @@ export function buildWren(): Rig {
   return { root, update, parts };
 }
 
+// ---------- TOWNSFOLK / STUDENTS / STAFF ----------
+// Original procedural humanoids that populate Hollowmere. Legible from above, never a T-pose.
+export interface NPCOpts {
+  coat: number; trim?: number; skin?: number; hair?: number;
+  hat?: 'none' | 'cap' | 'wide' | 'hood'; scarf?: number; height?: number; staff?: boolean;
+}
+export function buildNPC(o: NPCOpts): Rig {
+  const root = new THREE.Group();
+  const parts: Record<string, THREE.Object3D> = {};
+  const coat = mat(o.coat, 0.85, 0, o.coat, 0.18);
+  const coatDark = mat(o.trim ?? 0x2a2a2a, 0.9);
+  const skin = mat(o.skin ?? 0xe6b48a, 0.7);
+  const hairM = mat(o.hair ?? 0x2a1c14, 0.85);
+  const h = o.height ?? 1;
+
+  const hips = new THREE.Group(); hips.position.y = 0.92 * h; root.add(hips);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3 * h, 0.52 * h, 4, 10), coat);
+  torso.position.y = 0.4 * h; torso.castShadow = true; hips.add(torso);
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.34 * h, 0.44 * h, 0.55 * h, 12), coatDark);
+  skirt.position.y = -0.08 * h; skirt.castShadow = true; hips.add(skirt);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2 * h, 14, 12), skin);
+  head.position.y = 0.95 * h; head.castShadow = true; hips.add(head); parts.head = head;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.22 * h, 12, 10), hairM);
+  hair.scale.set(1, 0.82, 1); hair.position.y = 0.06 * h; head.add(hair);
+
+  if (o.scarf !== undefined) {
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.19 * h, 0.07 * h, 8, 14), mat(o.scarf, 0.85));
+    scarf.rotation.x = Math.PI / 2; scarf.position.y = 0.72 * h; hips.add(scarf);
+  }
+  const hat = o.hat ?? 'none';
+  if (hat === 'wide') {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.34 * h, 0.34 * h, 0.04 * h, 14), coatDark); brim.position.y = 1.12 * h; hips.add(brim);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22 * h, 0.4 * h, 12), coatDark); cone.position.y = 1.32 * h; hips.add(cone);
+  } else if (hat === 'cap') {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.22 * h, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(o.trim ?? 0x3a3a3a, 0.85)); cap.position.y = 1.08 * h; hips.add(cap);
+  } else if (hat === 'hood') {
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.27 * h, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), coat); hood.position.y = 1.02 * h; hips.add(hood);
+  }
+
+  // arms
+  function makeArm(side: number) {
+    const sh = new THREE.Group(); sh.position.set(side * 0.33 * h, 0.58 * h, 0); hips.add(sh);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.1 * h, 0.32 * h, 4, 8), coat); upper.position.y = -0.2 * h; sh.add(upper);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.09 * h, 8, 8), skin); hand.position.y = -0.46 * h; sh.add(hand);
+    return { sh, hand };
+  }
+  const armL = makeArm(-1), armR = makeArm(1);
+  parts.armL = armL.sh; parts.armR = armR.sh;
+  if (o.staff) {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03 * h, 0.03 * h, 1.7 * h, 6), mat(0x6a4a2a, 0.9));
+    st.position.set(0, -0.3 * h, 0.05); armR.hand.add(st);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1 * h, 10, 10), mat(0x9fe0ff, 0.2, 0.2, 0x4fa0ff, 0.8));
+    knob.position.set(0, 0.55 * h, 0.05); armR.hand.add(knob);
+  }
+  // legs
+  function makeLeg(side: number) {
+    const hip = new THREE.Group(); hip.position.set(side * 0.13 * h, 0, 0); hips.add(hip);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.11 * h, 0.4 * h, 4, 8), coatDark); thigh.position.y = -0.32 * h; hip.add(thigh);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.15 * h, 0.12 * h, 0.26 * h), mat(0x241b16, 0.9)); foot.position.set(0, -0.62 * h, 0.04); hip.add(foot);
+    return hip;
+  }
+  const legL = makeLeg(-1), legR = makeLeg(1);
+
+  root.traverse(m => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).castShadow = true; });
+
+  const update = (dt: number, speed: number, t: number) => {
+    const walk = Math.min(1, speed / 2.2);
+    const swing = Math.sin(t * 8) * 0.5 * walk;
+    legL.rotation.x = swing; legR.rotation.x = -swing;
+    armL.sh.rotation.x = -swing * 0.6; armR.sh.rotation.x = swing * 0.6;
+    // idle breathing + subtle sway
+    hips.position.y = 0.92 * h + Math.abs(Math.sin(t * 8)) * 0.035 * walk + Math.sin(t * 1.5) * 0.012;
+    head.rotation.y = Math.sin(t * 0.7) * 0.25 * (1 - walk);
+    torso.rotation.z = Math.sin(t * 1.3) * 0.02;
+  };
+  return { root, update, parts };
+}
+
 // ---------- ENEMIES ----------
 export type EnemyKind = 'rimewisp' | 'husk' | 'wraith' | 'choirmaster';
 
