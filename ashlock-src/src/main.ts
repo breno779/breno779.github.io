@@ -193,6 +193,10 @@ addEventListener('resize', () => {
 function selectNote(n: number) {
   if (n < 0 || n > 3) return;
   player.note = n; hud.setNote(n); audio.ui();
+  if (wren?.parts?.orb) {
+    const m = (wren.parts.orb as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    m.color.setHex(NOTES[n].color); m.emissive.setHex(NOTES[n].color);
+  }
   if (n === 1 && !flags.taughtCombo) { hud.subtitle(t('tutorial_combo')); }
 }
 
@@ -591,6 +595,12 @@ function loop() {
     camera.lookAt(camTarget.x, 1.2, camTarget.z - 2);
     world.update(mode === 'playing' ? dt : dt * 0.15, player.pos);
     animateCryptSeal(dt);
+    // Victory flourish: the bell swings & tolls, the sky clears to a calm morning
+    if (mode === 'win' && world.bellMesh) {
+      world.bellMesh.rotation.z = Math.sin(gameTime * 4) * 0.25 * Math.max(0, 1 - (gameTime - winAt) * 0.25);
+      world.timeOfDay += (0.42 - world.timeOfDay) * dt * 0.6;   // sky clears to a calm morning
+      if (gameTime - winAt < 2.6 && Math.random() < dt * 1.5) spells.impactBurst(new THREE.Vector3(34, 16.5, -2), 0xffe6a0, true);
+    }
     // music adapt
     audio.setNight(world.isNight());
     const near = enemies.filter(e => e.alive && e.pos.distanceTo(player.pos) < 24).length;
@@ -872,8 +882,10 @@ function checkQuests() {
   }
 }
 
+let winAt = 0;
 function win() {
   mode = 'win';
+  winAt = gameTime;
   hud.boss(null);
   hud.setQuest(t('q4_name'), t('qdone'), true);
   hud.subtitle(t('beat_victory'), 5);
