@@ -280,6 +280,7 @@ function resetGame() {
   world.gateBar.visible = true; world.gateBar.position.y = 2.8;
   flags.firstKill = false;
   if (relicTaken) { relicTaken = false; makeRelic(); }
+  nightSpawnCd = 8; nightWarned = false; brazierTick = 0;
   // restore any collected shards
   if (shards.some(s => s.taken)) { shards.forEach(s => scene.remove(s.mesh)); shards.length = 0; secretsFound = 0; makeShards(); }
   hud.boss(null); hud.setNote(0);
@@ -789,6 +790,19 @@ function updateGame(dt: number) {
       }
     }
   }
+  // Night changes the world: a roaming Night Choir prowls during exploration after dark
+  if (world.isNight() && (questStage === 2 || questStage === 3)) {
+    nightSpawnCd -= dt;
+    const living = enemies.filter(e => e.alive && !e.dead && !e.isBoss).length;
+    if (nightSpawnCd <= 0 && living < 3) {
+      nightSpawnCd = 16;
+      const a = Math.random() * Math.PI * 2;
+      const p = new THREE.Vector3(player.pos.x + Math.cos(a) * 16, 0, player.pos.z + Math.sin(a) * 16);
+      [p.x, p.z] = world.resolve(p.x, p.z, 0.6);
+      spawnEnemy(Math.random() < 0.6 ? 'wraith' : 'rimewisp', p);
+      if (!nightWarned) { nightWarned = true; hud.subtitle(settings.lang === 'pt' ? 'Algo acordou com o escuro. Não está sozinho.' : 'Something woke with the dark. It is not alone.', 4); }
+    }
+  }
   // statue of the First Tuner — whispers lore on approach
   statueCd -= dt;
   if (world.statue && statueCd <= 0 && player.pos.distanceTo(new THREE.Vector3(16, 0, -18)) < 3.2) {
@@ -924,6 +938,8 @@ function checkQuests() {
 
 let statueCd = 0;
 let brazierTick = 0;
+let nightSpawnCd = 8;
+let nightWarned = false;
 let winAt = 0;
 function win() {
   mode = 'win';
@@ -985,6 +1001,9 @@ function animateCryptSeal(dt: number) {
   pPos: () => ({ x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1) }),
   tp: (x: number, z: number) => { player.pos.set(x, 0, z); },
   secrets: () => secretsFound,
+  sceneCount: () => scene.children.length,
+  dbg: () => ({ stage: questStage, night: world.isNight(), tod: +world.timeOfDay.toFixed(3), ncd: +nightSpawnCd.toFixed(1), mode }),
+  hurt: (n: number) => { player.invuln = 0; damagePlayer(n); },
   testChords: () => {
     const pairs = [[0, 1], [0, 2], [1, 2], [0, 3], [1, 3], [2, 3]];
     for (const pr of pairs) {
