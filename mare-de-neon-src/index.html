@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#06080f" />
+    <title>Maré de Neon — Porto Aurora</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <!-- ======================= LOADING ======================= -->
+    <div id="loading">
+      <div class="loading-inner">
+        <h1 class="logo">MARÉ<span>DE</span>NEON</h1>
+        <p class="sub">PORTO AURORA</p>
+        <div class="bar"><div id="load-fill"></div></div>
+        <p id="load-text">Acordando a cidade…</p>
+      </div>
+    </div>
+
+    <!-- ======================= START MENU ======================= -->
+    <div id="start" class="screen hidden">
+      <div class="panel">
+        <h1 class="logo small">MARÉ<span>DE</span>NEON</h1>
+        <p class="tagline">A maré sobe quando as luzes acendem.</p>
+        <div class="menu-buttons">
+          <button id="btn-continue" class="btn primary" disabled>Continuar</button>
+          <button id="btn-new" class="btn">Nova partida</button>
+          <button id="btn-controls" class="btn">Controles</button>
+          <button id="btn-credits" class="btn">Créditos</button>
+        </div>
+        <div class="quality-pick">
+          <span>Qualidade gráfica:</span>
+          <div class="seg" id="quality-seg">
+            <button data-q="LOW">Baixa</button>
+            <button data-q="MEDIUM" class="on">Média</button>
+            <button data-q="HIGH">Alta</button>
+          </div>
+        </div>
+        <p class="hint">Dica: no celular, segure o lado esquerdo para andar e o direito para girar a câmera.</p>
+      </div>
+    </div>
+
+    <!-- ======================= GAME CANVAS ======================= -->
+    <canvas id="game"></canvas>
+
+    <!-- ======================= HUD ======================= -->
+    <div id="hud" class="hidden">
+      <!-- top-left: objective -->
+      <div id="objective" class="hud-card">
+        <div class="obj-label">OBJETIVO</div>
+        <div id="obj-text">—</div>
+      </div>
+
+      <!-- top-right: wanted stars + money -->
+      <div id="topright">
+        <div id="wanted" aria-label="nível de procurado"></div>
+        <div id="money" class="hud-card">AU$ <span id="money-val">0</span></div>
+      </div>
+
+      <!-- bottom-left: minimap -->
+      <div id="minimap-wrap">
+        <canvas id="minimap" width="200" height="200"></canvas>
+        <div id="compass">N</div>
+      </div>
+
+      <!-- bottom-center: health + stamina -->
+      <div id="vitals">
+        <div class="vbar"><i class="vfill" id="health-fill"></i><span>VIDA</span></div>
+        <div class="vbar sm"><i class="vfill stam" id="stam-fill"></i><span>FÔLEGO</span></div>
+      </div>
+
+      <!-- bottom-right: vehicle / speed -->
+      <div id="vehicle-hud" class="hud-card hidden">
+        <div id="veh-name">—</div>
+        <div id="speedo"><span id="speed-val">0</span><small>km/h</small></div>
+        <div id="gearbar"><i id="gearfill"></i></div>
+      </div>
+
+      <!-- clock -->
+      <div id="clock" class="hud-card"><span id="clock-val">07:00</span><small id="weather-ico"></small></div>
+
+      <!-- center toast -->
+      <div id="toast"></div>
+      <!-- interaction prompt -->
+      <div id="prompt" class="hidden"></div>
+    </div>
+
+    <!-- ======================= TOUCH CONTROLS ======================= -->
+    <div id="touch" class="hidden">
+      <div id="joy-left" class="joy"><i class="knob"></i></div>
+      <div id="look-right" class="lookpad"></div>
+      <div id="touch-buttons">
+        <button data-k="run" class="tb">CORRER</button>
+        <button data-k="jump" class="tb">PULAR</button>
+        <button data-k="enter" class="tb">E</button>
+        <button data-k="action" class="tb big">AÇÃO</button>
+      </div>
+    </div>
+
+    <!-- ======================= PAUSE ======================= -->
+    <div id="pause" class="screen hidden">
+      <div class="panel">
+        <h2>Pausado</h2>
+        <div class="menu-buttons">
+          <button id="p-resume" class="btn primary">Retomar</button>
+          <button id="p-map" class="btn">Mapa</button>
+          <button id="p-settings" class="btn">Configurações gráficas</button>
+          <button id="p-controls" class="btn">Controles</button>
+          <button id="p-restart" class="btn">Reiniciar missão</button>
+          <button id="p-save" class="btn">Salvar jogo</button>
+          <button id="p-quit" class="btn danger">Menu principal</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================= SETTINGS ======================= -->
+    <div id="settings" class="screen hidden">
+      <div class="panel wide">
+        <h2>Configurações gráficas</h2>
+        <div class="quality-pick center">
+          <div class="seg big" id="quality-seg2">
+            <button data-q="LOW">Baixa</button>
+            <button data-q="MEDIUM">Média</button>
+            <button data-q="HIGH">Alta</button>
+          </div>
+        </div>
+        <div id="toggles" class="toggles"></div>
+        <button id="s-back" class="btn primary">Voltar</button>
+      </div>
+    </div>
+
+    <!-- ======================= CONTROLS ======================= -->
+    <div id="controls" class="screen hidden">
+      <div class="panel wide">
+        <h2>Controles</h2>
+        <div id="keymap" class="keymap"></div>
+        <p class="hint">Clique num comando e aperte uma tecla para remapear.</p>
+        <button id="c-back" class="btn primary">Voltar</button>
+      </div>
+    </div>
+
+    <!-- ======================= MAP ======================= -->
+    <div id="bigmap" class="screen hidden">
+      <div class="panel wide">
+        <h2>Porto Aurora</h2>
+        <canvas id="map-canvas" width="640" height="640"></canvas>
+        <p class="hint" id="map-hint">Toque num ponto para marcar destino.</p>
+        <button id="map-back" class="btn primary">Fechar</button>
+      </div>
+    </div>
+
+    <!-- ======================= CREDITS ======================= -->
+    <div id="credits" class="screen hidden">
+      <div class="panel wide">
+        <h2>Créditos</h2>
+        <div id="credits-body" class="credits-body"></div>
+        <button id="cr-back" class="btn primary">Voltar</button>
+      </div>
+    </div>
+
+    <!-- ======================= MISSION RESULT ======================= -->
+    <div id="result" class="screen hidden">
+      <div class="panel">
+        <h2 id="result-title">Missão concluída</h2>
+        <p id="result-sub"></p>
+        <div class="menu-buttons">
+          <button id="r-retry" class="btn primary">Tentar de novo</button>
+          <button id="r-continue" class="btn">Continuar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- photo mode frame -->
+    <div id="photo-frame" class="hidden"><div class="pf-bar">MODO FOTO — N para sair · AÇÃO para capturar</div></div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
