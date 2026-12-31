@@ -103,6 +103,7 @@ let aimPoint = new THREE.Vector3(0, 0.9, 10);
 let bossRef: Enemy | null = null;
 let prevNight = false;
 let shake = 0;
+let aimReticle: THREE.Group;
 function addShake(a: number) { shake = Math.min(1.2, shake + a); }
 let bossAddTimer = 0;
 let bossPhase = 0;
@@ -226,6 +227,12 @@ async function buildGameWorld(progress: (p: number) => void) {
   // soft point light following player so Wren is legible in the dark
   const halo = new THREE.PointLight(0xcfeaff, 1.3, 13, 2);
   halo.position.set(0, 3.0, 0); wren.root.add(halo);
+  // Aim reticle on the ground (follows the cursor) — clarifies where casts go
+  const retMat = new THREE.MeshBasicMaterial({ color: 0xffd88a, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+  aimReticle = new THREE.Group();
+  const r1 = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 20), retMat); r1.rotation.x = -Math.PI / 2;
+  const r2 = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.14, 12), retMat); r2.rotation.x = -Math.PI / 2;
+  aimReticle.add(r1); aimReticle.add(r2); aimReticle.position.y = 0.07; scene.add(aimReticle);
   // Diablo-style glowing selection ring under the player (marks Wren, aids legibility)
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.5, depthWrite: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 28), ringMat);
@@ -595,6 +602,7 @@ function loop() {
     camera.lookAt(camTarget.x, 1.2, camTarget.z - 2);
     world.update(mode === 'playing' ? dt : dt * 0.15, player.pos);
     animateCryptSeal(dt);
+    if (aimReticle && mode !== 'playing') aimReticle.visible = false;
     // Victory flourish: the bell swings & tolls, the sky clears to a calm morning
     if (mode === 'win' && world.bellMesh) {
       world.bellMesh.rotation.z = Math.sin(gameTime * 4) * 0.25 * Math.max(0, 1 - (gameTime - winAt) * 0.25);
@@ -620,6 +628,14 @@ function updateGame(dt: number) {
   if (!touchAim) aimFromPointer(); else aimFromPointer();
   const toAim = aimPoint.clone().sub(player.pos); toAim.y = 0;
   if (toAim.lengthSq() > 0.01) player.facing.copy(toAim).normalize();
+  // aim reticle follows cursor, tinted by current note
+  if (aimReticle) {
+    aimReticle.visible = true;
+    aimReticle.position.set(aimPoint.x, 0.07, aimPoint.z);
+    aimReticle.rotation.y += dt * 1.5;
+    const c = NOTES[player.note].color;
+    aimReticle.children.forEach(m => ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(c));
+  }
 
   // --- movement ---
   const mv = new THREE.Vector3();
