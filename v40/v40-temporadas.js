@@ -776,6 +776,69 @@
       ${E.length ? E.map((e, n) => `<div class="v40-row"><span style="width:2.4em">${n + 1}º</span><span style="flex:1">${e.icon || ''} <b>${esc(e.name)}</b><br><small class="v40-muted">${e.list.map(esc).join(' · ')}</small></span><b style="font-size:1.1rem">${'🏆'.repeat(Math.min(e.list.length, 5))}${e.list.length > 5 ? '+' + (e.list.length - 5) : ''} ${e.list.length}</b></div>`).join('') : '<p class="v40-muted">Ainda ninguém ganhou nada.</p>'}</div>`;
   }
 
+  // ---------- 📉 Rebaixamentos (01/01/2027, pedido) ----------
+  // Quantas vezes cada time caiu da Liga (e subiu da Balsa), e o mesmo somado por grupo: Vingadores
+  // (filmes dos Vingadores + os dos 6 originais: Hulk, Thor, Homem de Ferro, Capitão América, Viúva Negra
+  // e a série do Gavião Arqueiro), Homem-Aranha (filmes, séries e Aranhaverso) e as franquias com 2 ou mais
+  // times (Thor, Guardiões da Galáxia, Demolidor…). Quem tem um filme/série só não entra em grupo.
+  function relegHistory() {
+    const H = {}, by = F.liveBy();
+    const info = (p, ed) => { const t = by[p] || (ed && F.teamOf(ed, p)) || {}; return { pid: p, name: t.name || p, icon: t.icon || '', kind: t.kind }; };
+    const h = (p, ed) => (H[p] = H[p] || Object.assign(info(p, ed), { fell: [], up: [] }));
+    for (let k = 1; k <= NT; k++) {
+      let rel = []; try { rel = relegated(k); } catch (e) {}
+      if (!rel.length) continue;
+      let prev = []; try { prev = k >= 2 ? sittingOut(k - 1) : []; } catch (e) {}
+      const ps = new Set(prev), sb = V40.get(`temp${k}-sb`, null);
+      rel.filter(p => !ps.has(p)).forEach(p => h(p, sb).fell.push(NAMES[k - 1]));
+      let up = []; try { up = promoted(k); } catch (e) {}
+      up.forEach(p => h(p, sb).up.push(CL(k)));
+    }
+    return H;
+  }
+  const GBASE = nm => String(nm || '').replace(/\s*\([^)]*\)/g, '').split(':')[0].replace(/\s+Vol\.?\s*\d+.*$/i, '').replace(/\s+T\d+.*$/, '').replace(/\s+\d+$/, '').trim();
+  function relegGroups(teams) {
+    const G = [];
+    const avg6 = /Hulk|Thor|Homem de Ferro|Capitão América|Viúva Negra/;
+    const isAv = t => { const n = t.name; if (/One-Shot/i.test(n)) return false; if (t.kind !== 'serie' && /Vingadores/.test(n) && !/Thunderbolts|Novos Vingadores/.test(n)) return true; if (t.kind !== 'serie' && avg6.test(n)) return true; return t.kind === 'serie' && /Gavião Arqueiro/.test(n); };
+    const isSp = t => /Homem-Aranha|Aranhaverso|Spider-?Man|Spider-Noir/i.test(t.name) && !/One-Shot/i.test(t.name);
+    G.push({ name: '🛡️ Vingadores (os 6 originais)', members: teams.filter(isAv) });
+    G.push({ name: '🕷️ Homem-Aranha', members: teams.filter(isSp) });
+    const auto = {};
+    teams.forEach(t => { if (/One-Shot|What If/i.test(t.name)) return; const b = GBASE(t.name); if (!b) return; (auto[b] = auto[b] || []).push(t); });
+    Object.keys(auto).sort((a, b) => a.localeCompare(b, 'pt-BR')).forEach(b => { if (auto[b].length >= 2 && !/^(Vingadores|Homem-Aranha)$/.test(b)) G.push({ name: b, members: auto[b] }); });
+    return G.filter(g => g.members.length >= 2);
+  }
+  document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#v40RebBtn')) V40.openRebaixamentos(); });
+  V40.openRebaixamentos = function (tab) {
+    const H = relegHistory();
+    const live = (V40.ligaTeams ? V40.ligaTeams() : []).map(t => ({ pid: t.pid, name: t.name, icon: t.icon, kind: t.kind }));
+    const all = {}; live.forEach(t => { all[t.pid] = Object.assign({ fell: [], up: [] }, t, H[t.pid] || {}); });
+    Object.values(H).forEach(x => { if (!all[x.pid]) all[x.pid] = x; });
+    const teams = Object.values(all);
+    const closed = []; for (let k = 1; k <= NT; k++) { try { if (relegated(k).length) closed.push(NAMES[k - 1]); } catch (e) {} }
+    const chip = (arr, c) => arr.map(x => `<span style="display:inline-block;padding:1px 6px;margin:1px;border-radius:6px;font-size:.7rem;background:${c}">${x}</span>`).join('');
+    const tabBtn = (id, l) => `<button data-rt="${id}" class="${(tab || 'g') === id ? 'on' : ''}">${l}</button>`;
+    let body = '';
+    if ((tab || 'g') === 'g') {
+      const G = relegGroups(teams).map(g => ({ g, fell: g.members.reduce((s, t) => s + t.fell.length, 0), up: g.members.reduce((s, t) => s + t.up.length, 0), nz: g.members.filter(t => t.fell.length).length }))
+        .sort((a, b) => b.fell - a.fell || a.g.name.localeCompare(b.g.name, 'pt-BR'));
+      body = G.map(({ g, fell, up, nz }) => `<details class="v40-help" style="margin:4px 0;"><summary style="display:flex;gap:8px;align-items:center;"><span style="flex:1"><b>${esc(g.name)}</b> <small class="v40-muted">· ${g.members.length} times</small></span><span title="rebaixamentos" style="color:#e05a5a;font-weight:700;">📉 ${fell}</span><span title="acessos" style="color:#4cc38a;font-weight:700;">📈 ${up}</span></summary>
+        <p class="v40-muted" style="margin:4px 0;">${nz ? `${nz} de ${g.members.length} times já caíram pelo menos uma vez.` : 'Nenhum time do grupo caiu até agora. 💪'}</p>
+        ${g.members.slice().sort((a, b) => b.fell.length - a.fell.length || a.name.localeCompare(b.name, 'pt-BR')).map(t => `<div class="v40-row" style="display:flex;gap:6px;align-items:center;padding:3px 0;"><span style="flex:1">${esc((t.icon || '') + ' ' + t.name)}</span>${chip(t.fell, 'rgba(224,90,90,.25)')}${chip(t.up, 'rgba(76,195,138,.25)')}<b style="width:2.2em;text-align:right;color:${t.fell.length ? '#e05a5a' : 'inherit'}">${t.fell.length}</b></div>`).join('')}
+      </details>`).join('') || '<p class="v40-muted">Nenhum grupo ainda.</p>';
+    } else {
+      const L = teams.slice().sort((a, b) => b.fell.length - a.fell.length || b.up.length - a.up.length || a.name.localeCompare(b.name, 'pt-BR'));
+      const q = `<input type="search" id="v40RebQ" placeholder="🔍 Procurar time…" style="width:100%;box-sizing:border-box;margin:4px 0 8px;">`;
+      body = q + `<div id="v40RebList">${L.map(t => `<div class="v40-row" data-n="${esc(String(t.name).toLowerCase())}" style="display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc((t.icon || '') + ' ' + t.name)}</span>${chip(t.fell, 'rgba(224,90,90,.25)')}${chip(t.up, 'rgba(76,195,138,.25)')}<span style="width:3.6em;text-align:right;color:${t.fell.length ? '#e05a5a' : 'inherit'}">📉 ${t.fell.length}</span><span style="width:3.2em;text-align:right;color:#4cc38a">📈 ${t.up.length}</span></div>`).join('')}</div>`;
+    }
+    V40.modal(`<h3>📉 Rebaixamentos</h3><p class="v40-muted" style="margin:0 0 6px;">📉 quantas vezes caiu da Liga · 📈 quantas vezes subiu da ⛓️ Balsa. Temporadas fechadas: ${closed.join(', ') || 'nenhuma ainda'}.</p>
+      <div class="v40-subtabs" style="margin-bottom:8px;">${tabBtn('g', '👥 Grupos')}${tabBtn('t', '🎬 Cada time')}</div>${body}`, true);
+    document.querySelectorAll('[data-rt]').forEach(b => b.addEventListener('click', () => V40.openRebaixamentos(b.dataset.rt)));
+    const qi = document.getElementById('v40RebQ');
+    if (qi) qi.addEventListener('input', () => { const w = qi.value.toLowerCase().trim(); document.querySelectorAll('#v40RebList [data-n]').forEach(r => { r.style.display = !w || r.dataset.n.includes(w) ? '' : 'none'; }); });
+  };
+
   // ---------- tela 📅 Temporadas ----------
   V40.tempSel = V40.tempSel || { k: 1, part: 'liga' };
   function leagueHtml(k) {
@@ -841,7 +904,8 @@
     const sel = V40.tempSel;
     const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">25 temporadas: a T1 e a T2 pelo % da lista, e da T3 em diante uma a cada quinzena (fecham todo dia 01 e 15, até 01/12/2027). Cada uma tem Liga, Copa do Infinito, Copa Nexus, 🔁 Recopa, ⚡ Copa Quântica e a ⛓️ Liga da Balsa (Série B). Da T4 em diante tudo roda <b>junto</b>, como no futebol de verdade: as copas usam a tabela da temporada anterior, quem caiu joga a Balsa a temporada inteira (se subir, volta na seguinte) e todos os campeões saem no fechamento. Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
       <div class="v40-subtabs v40-tk-tabs">${NAMES.map((n, i) => `<button data-tk="${i + 1}" class="${sel.k === i + 1 ? 'on' : ''}">${seasonIcon(i + 1)} ${n}<small class="v40-tk-end">${i < 2 ? (i === 0 ? '12,5%' : '25%') : 'até ' + V40.fmtBR(SEASON_DATES[i - 2], true).replace(/\/20(\d\d)$/, '/$1')}</small></button>`).join('')}</div>
-      <div class="v40-subtabs" style="margin-top:6px;">${PARTS.filter(([p]) => p !== 'sbp' && (sel.k !== 3 || p === 'liga')).map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+      <div class="v40-subtabs" style="margin-top:6px;">${PARTS.filter(([p]) => p !== 'sbp' && (sel.k !== 3 || p === 'liga')).map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div style="margin-top:8px;"><button id="v40RebBtn">📉 Rebaixamentos</button></div></div>`;
     let body = '';
     if (sel.part === 'sbp') sel.part = 'sb';
     // 🔄 27/12: a T3 só tem a Liga (as copas e a Balsa montadas com a tabela dela são as da T4);
