@@ -904,19 +904,20 @@
     const sel = V40.tempSel;
     const head = `<div class="stat-card"><h4>📅 Temporadas</h4><p class="v40-muted" style="margin:0 0 8px;">25 temporadas: a T1 e a T2 pelo % da lista, e da T3 em diante uma a cada quinzena (fecham todo dia 01 e 15, até 01/12/2027). Cada uma tem Liga, Copa do Infinito, Copa Nexus, 🔁 Recopa, ⚡ Copa Quântica e a ⛓️ Liga da Balsa (Série B). Da T4 em diante tudo roda <b>junto</b>, como no futebol de verdade: as copas usam a tabela da temporada anterior, quem caiu joga a Balsa a temporada inteira (se subir, volta na seguinte) e todos os campeões saem no fechamento. Os campeões vão pro 🌀 Super Mundial; o resto entra pelo 📈 ranking geral (a tabela da Liga do Infinito).</p>
       <div class="v40-subtabs v40-tk-tabs">${NAMES.map((n, i) => `<button data-tk="${i + 1}" class="${sel.k === i + 1 ? 'on' : ''}">${seasonIcon(i + 1)} ${n}<small class="v40-tk-end">${i < 2 ? (i === 0 ? '12,5%' : '25%') : 'até ' + V40.fmtBR(SEASON_DATES[i - 2], true).replace(/\/20(\d\d)$/, '/$1')}</small></button>`).join('')}</div>
-      <div class="v40-subtabs" style="margin-top:6px;">${PARTS.filter(([p]) => p !== 'sbp' && (sel.k !== 3 || p === 'liga')).map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="v40-subtabs" style="margin-top:6px;">${PARTS.filter(([p]) => p !== 'sbp').map(([p, l]) => `<button data-tp="${p}" class="${sel.part === p ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div style="margin-top:8px;"><button id="v40RebBtn">📉 Rebaixamentos</button></div></div>`;
     let body = '';
     if (sel.part === 'sbp') sel.part = 'sb';
     // 🔄 27/12: a T3 só tem a Liga (as copas e a Balsa montadas com a tabela dela são as da T4);
     // da T4 em diante, as copas/Balsa da aba Tk são as montadas com a tabela da T(k-1)
-    if (sel.k === 3) sel.part = 'liga';
     const dk = sel.part !== 'liga' && sel.k >= 4 ? sel.k - 1 : sel.k;
     const note = sel.k === 3 ? `<div class="stat-card"><p class="v40-muted" style="margin:0;">🔄 A partir da T4, as copas e a ⛓️ Balsa rodam <b>junto</b> com a Liga, e todos os campeões saem no mesmo dia, no fechamento. Copa do Infinito, Nexus, Recopa, Quântica e Balsa montadas com a tabela da T3 são as da <b>T4</b>, de 01/01 a 15/01. Quem cair na T3 joga a Balsa da T4 inteira e, se subir, volta só na T5.</p></div>` : '';
     if (sel.part === 'liga') body = note + leagueHtml(sel.k);
     // 🟠 a Repescagem fica dentro da aba da Liga da Balsa, logo embaixo (21/12/2026)
     else if (sel.part === 'sb' && SERIEB(dk)) body = `<div id="v40SbMain" style="column-span:all;-webkit-column-span:all;">${F.compHtml(cupDef(dk, 'sb'))}</div><div id="v40SbRep" style="column-span:all;">${F.compHtml(cupDef(dk, 'sbp'))}</div>`;
     else body = F.compHtml(cupDef(dk, sel.part));
+    // 01/01/2027 (pedido): na aba T3 aparecem as copas e a Balsa montadas com a tabela da T3 — são as mesmas da aba T4
+    if (sel.k === 3 && sel.part !== 'liga') body = `<div class="stat-card" style="column-span:all;"><p class="v40-muted" style="margin:0;">🔄 Montada com a tabela da T3 e jogada junto com a Liga T4 (de 01/01 a 15/01). É a mesma da aba T4, aqui só pra consultar depois.</p></div>` + body;
     const rk = ranking();
     const rkHtml = '';
     void rk;
