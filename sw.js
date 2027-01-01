@@ -10,7 +10,7 @@
 //
 // Bump o CACHE_NAME sempre que fizer uma mudança que valha a pena forçar todo mundo a
 // buscar de novo (ele mesmo já limpa o cache antigo quando o nome muda).
-const CACHE_NAME = 'ucm-watchlist-v40.12.41';
+const CACHE_NAME = 'ucm-watchlist-v40.12.42';
 const PAGES = ['index.html', 'principal.html', 'doomsday.html', 'doomsday-essenciais.html'];
 // 27/12/2026: os módulos do v40 (visual Disney+, capas clicáveis, fundo novo, Liga…) também ficam
 // guardados JÁ na instalação de cada versão. Antes só eram guardados quando a página os pedia, e logo
