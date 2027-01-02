@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Treino de Futebol 3D — BETA</title>
+<meta name="theme-color" content="#0b6b2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%;
+    overflow: hidden; background: #0b2e1a;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    touch-action: none; overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  @supports (height: 100dvh) { html, body { height: 100dvh; } }
+  #game { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* ===== Selo BETA (sempre visível) ===== */
+  .beta-ribbon {
+    position: fixed; top: 0; left: 0; z-index: 80;
+    padding: calc(env(safe-area-inset-top, 0) + 6px) 14px 6px;
+    background: repeating-linear-gradient(45deg,#ffcc00,#ffcc00 10px,#111 10px,#111 20px);
+    color: #111; font-weight: 900; letter-spacing: .15em; font-size: .72rem;
+    border-bottom-right-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.4);
+    pointer-events: none;
+  }
+  .beta-ribbon span {
+    background: #ffcc00; padding: 2px 8px; border-radius: 6px;
+    text-shadow: none;
+  }
+
+  /* ===== HUD ===== */
+  #hud {
+    position: fixed; z-index: 40; top: calc(env(safe-area-inset-top, 0) + 4px);
+    right: 12px; display: flex; gap: 8px; pointer-events: none;
+  }
+  .chip {
+    background: rgba(0,0,0,.5); color: #fff; border: 2px solid rgba(255,255,255,.25);
+    border-radius: 12px; padding: 6px 11px; font-weight: 800; font-size: .82rem;
+    backdrop-filter: blur(4px); line-height: 1; text-align: center;
+  }
+  .chip small { display: block; font-size: .56rem; font-weight: 700; opacity: .7; letter-spacing: .08em; margin-bottom: 3px; }
+
+  /* ===== Mensagem central / instruções ===== */
+  #banner {
+    position: fixed; z-index: 45; left: 50%; top: 22%;
+    transform: translateX(-50%); text-align: center;
+    color: #fff; font-weight: 900; pointer-events: none;
+    text-shadow: 0 3px 10px rgba(0,0,0,.6); width: 90%;
+  }
+  #banner .big { font-size: 2.6rem; line-height: 1.05; }
+  #banner .sub { font-size: 1rem; font-weight: 700; opacity: .92; margin-top: 6px; }
+  .pop { animation: pop .4s ease; }
+  @keyframes pop { 0%{transform:translateX(-50%) scale(.6);opacity:0} 100%{transform:translateX(-50%) scale(1);opacity:1} }
+
+  /* ===== Joystick ===== */
+  #stick {
+    position: fixed; z-index: 35; bottom: calc(env(safe-area-inset-bottom,0) + 26px); left: 26px;
+    width: 130px; height: 130px; border-radius: 50%;
+    background: rgba(255,255,255,.10); border: 2px solid rgba(255,255,255,.25);
+    display: none; touch-action: none;
+  }
+  #knob {
+    position: absolute; left: 50%; top: 50%; width: 58px; height: 58px;
+    margin: -29px 0 0 -29px; border-radius: 50%;
+    background: rgba(255,255,255,.85); box-shadow: 0 4px 10px rgba(0,0,0,.4);
+  }
+  #stick .hint { position:absolute; left:0; right:0; top:-26px; text-align:center; color:#fff; font-weight:800; font-size:.72rem; opacity:.85; text-shadow:0 2px 6px rgba(0,0,0,.6); }
+
+  /* ===== Botão grande de ação (chutar / mirar) ===== */
+  #action {
+    position: fixed; z-index: 35; bottom: calc(env(safe-area-inset-bottom,0) + 40px); right: 26px;
+    width: 116px; height: 116px; border-radius: 50%; display: none;
+    background: radial-gradient(circle at 35% 30%, #ff6b4a, #d62828);
+    color: #fff; font-weight: 900; font-size: 1rem; border: 3px solid rgba(255,255,255,.5);
+    box-shadow: 0 6px 18px rgba(0,0,0,.45); cursor: pointer;
+    align-items: center; justify-content: center; line-height: 1.1; text-align: center;
+  }
+  #action:active { transform: scale(.94); }
+
+  /* ===== Barras de mira/força (fase de chute) ===== */
+  #shootUI { position: fixed; z-index: 38; left: 50%; bottom: calc(env(safe-area-inset-bottom,0) + 170px); transform: translateX(-50%); width: min(86vw, 360px); display: none; }
+  .meter { position: relative; height: 22px; border-radius: 11px; background: rgba(0,0,0,.45); border: 2px solid rgba(255,255,255,.3); overflow: hidden; margin-bottom: 8px; }
+  .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: linear-gradient(90deg,#4ade80,#facc15,#ef4444); }
+  .meter .mark { position: absolute; top: -3px; bottom: -3px; width: 5px; background: #fff; box-shadow: 0 0 6px #fff; transform: translateX(-50%); }
+  .meter .lbl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: .72rem; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+
+  /* ===== Overlays (menu / fim) ===== */
+  .overlay {
+    position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column;
+    align-items: center; justify-content: safe center; text-align: center; padding: 56px 24px 24px;
+    overflow-y: auto; touch-action: pan-y;
+    background: radial-gradient(circle at 50% 30%, rgba(13,120,60,.92), rgba(6,40,24,.97));
+    color: #fff;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h1 { font-size: 2.1rem; margin: 0 0 4px; line-height: 1.05; }
+  .overlay h1 .ball { display:inline-block; animation: spin 3s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .overlay .warn {
+    background: #ffcc00; color: #111; font-weight: 900; padding: 6px 14px; border-radius: 999px;
+    margin: 10px 0 18px; font-size: .82rem; letter-spacing: .06em;
+  }
+  .overlay p { max-width: 430px; line-height: 1.5; opacity: .95; font-size: .95rem; margin: 6px 0; }
+  .overlay ul { text-align: left; max-width: 380px; line-height: 1.7; margin: 14px 0; padding-left: 4px; list-style: none; font-size: .92rem; }
+  .overlay ul li { margin-bottom: 4px; }
+  .btn {
+    margin-top: 22px; background: linear-gradient(180deg,#ffd24a,#f0a818); color: #3a2400;
+    border: none; padding: 16px 40px; border-radius: 16px; font-weight: 900; font-size: 1.15rem;
+    box-shadow: 0 6px 0 #a06800, 0 10px 20px rgba(0,0,0,.4); cursor: pointer;
+  }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #a06800, 0 6px 12px rgba(0,0,0,.4); }
+  .stats { display: flex; gap: 14px; margin: 18px 0 6px; flex-wrap: wrap; justify-content: center; }
+  .stat { background: rgba(0,0,0,.3); border: 2px solid rgba(255,255,255,.2); border-radius: 14px; padding: 12px 18px; min-width: 92px; }
+  .stat b { display: block; font-size: 1.9rem; line-height: 1; }
+  .stat small { opacity: .75; font-size: .72rem; font-weight: 700; letter-spacing: .05em; }
+  .overlay p.footnote { margin-top: 24px; font-size: .75rem; opacity: .75; max-width: 380px; }
+
+  /* Celular deitado */
+  @media (max-height: 480px) {
+    #banner { top: 12%; }
+    #banner .big { font-size: 1.5rem; }
+    #banner .sub { font-size: .8rem; margin-top: 2px; }
+    #shootUI { bottom: calc(env(safe-area-inset-bottom,0) + 8px); width: 300px; }
+  }
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<!-- Selo BETA permanente -->
+<div class="beta-ribbon"><span>⚠️ BETA</span></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="chip"><small>CHUTE</small><span id="hudShot">0/6</span></div>
+  <div class="chip"><small>GOLS</small><span id="hudGoals">0</span></div>
+  <div class="chip"><small>ERROS</small><span id="hudCones">0</span></div>
+</div>
+
+<!-- Banner central -->
+<div id="banner"></div>
+
+<!-- Controles -->
+<div id="stick"><div class="hint">arraste pra driblar</div><div id="knob"></div></div>
+<button id="action"></button>
+
+<!-- UI de chute -->
+<div id="shootUI">
+  <div class="meter" id="meterAim"><div class="fill" style="background:rgba(255,255,255,.12)"></div><div class="mark" id="markAim"></div><div class="lbl">MIRA — toque pra travar</div></div>
+  <div class="meter" id="meterPow"><div class="fill" id="fillPow"></div><div class="lbl">FORÇA — toque pra chutar</div></div>
+</div>
+
+<!-- Menu inicial -->
+<div class="overlay" id="menu">
+  <h1><span class="ball">⚽</span> Treino de Futebol 3D</h1>
+  <div class="warn">VERSÃO BETA — EM TESTES</div>
+  <p>Drible os <b>cones</b> em slalom, chegue na área e <b>finalize</b> no gol. São <b>6 chutes</b>. Marque o máximo de gols!</p>
+  <ul>
+    <li>🕹️ <b>Joystick</b> (canto esquerdo): siga as <b>setas amarelas</b>, passando um lado de cada vez.</li>
+    <li>🎯 Ao chegar na área: <b>toque</b> pra travar a <b>mira</b> (mira nos cantos!).</li>
+    <li>💥 Depois toque pra travar a <b>força</b> e chutar. Força alta = menos precisão.</li>
+    <li>🧤 Drible <b>sem erro</b> deixa o goleiro mais lento. Encostar no cone ou passar do lado errado conta como erro.</li>
+  </ul>
+  <button class="btn" id="startBtn">COMEÇAR TREINO</button>
+  <p class="footnote">Esta é uma versão <b>beta</b>: pode ter ajustes de física, gráficos simples e bugs. Feito pra teste e feedback. 🛠️</p>
+</div>
+
+<!-- Fim -->
+<div class="overlay hidden" id="end">
+  <h1 id="endTitle">Treino concluído!</h1>
+  <div class="warn">VERSÃO BETA</div>
+  <div class="stats">
+    <div class="stat"><b id="endGoals">0/6</b><small>GOLS</small></div>
+    <div class="stat"><b id="endErrors">0</b><small>ERROS</small></div>
+    <div class="stat"><b id="endClean">0</b><small>DRIBLES LIMPOS</small></div>
+  </div>
+  <p id="endMsg"></p>
+  <button class="btn" id="againBtn">TREINAR DE NOVO</button>
+  <p class="footnote">Mande seu feedback da beta: o que achou do controle, da dificuldade do goleiro e do drible? 🙌</p>
+</div>
+
+<script src="three.min.js"></script>
+<script>
+"use strict";
+/* ======================================================================
+   TREINO DE FUTEBOL 3D — VERSÃO BETA
+   Jogo: driblar cones em slalom e finalizar no gol. 6 chutes.
+   Feito com Three.js. Controles de toque (celular) + teclado (PC).
+   ====================================================================== */
+
+// ---------- Constantes do campo ----------
+const BALL_START_Z = 34; // onde a bola começa
+const GOAL_Z = -40;      // linha do gol
+const SHOOT_Z = -8;      // ao cruzar isso, entra em modo de chute
+const POST_X = 7;        // traves em x = ±7
+const BAR_Y = 3.2;       // altura do travessão
+const BALL_R = 0.55;
+const TOTAL_SHOTS = 6;
+
+// ---------- Estado do jogo ----------
+let scene, camera, renderer, clock;
+let ball, ballVel = {x:0,z:0}, ballSpin = 0;
+let keeper, keeperBaseT = 0;
+let player, runT = 0;        // jogador e fase da corrida
+let cones = [];              // {mesh, arrow, side, knocked, passed, error}
+let reticle;                 // anel de mira no gol
+let state = 'menu';          // menu | dribble | aimX | power | shooting | result | summary
+let shotNum = 0, goals = 0, errors = 0, cleanDribbles = 0, roundClean = false;
+
+// mira/força
+let aimX = 0, aimDir = 1, lockedAimX = 0;
+let power = 0, powDir = 1;
+
+// voo da bola
+let flight = null; // {t,dur,x0,z0,y0,landX,endY,peak,keeperGuess,keeperFrom,over}
+
+// joystick
+let joy = {active:false, id:null, x:0, y:0, cx:0, cy:0};
+const keys = {};
+
+// DOM
+const $ = id => document.getElementById(id);
+const banner = $('banner'), stickEl = $('stick'), knobEl = $('knob'), actionBtn = $('action');
+const shootUI = $('shootUI'), fillPow = $('fillPow'), markAim = $('markAim');
+
+// ======================================================================
+//  SETUP DA CENA
+// ======================================================================
+function init() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87c6ef);
+  scene.fog = new THREE.Fog(0x87c6ef, 60, 120);
+
+  camera = new THREE.PerspectiveCamera(58, window.innerWidth/window.innerHeight, 0.1, 300);
+  camera.position.set(0, 9, BALL_START_Z + 13);
+  camera.lookAt(0, 0, BALL_START_Z - 10);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  $('game').appendChild(renderer.domElement);
+
+  // Luzes
+  const amb = new THREE.AmbientLight(0xffffff, 0.55);
+  scene.add(amb);
+  const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+  sun.position.set(18, 40, 30);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -40; sun.shadow.camera.right = 40;
+  sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 120;
+  scene.add(sun);
+
+  buildField();
+  buildGoal();
+  buildKeeper();
+  buildBall();
+  buildPlayer();
+  buildReticle();
+
+  clock = new THREE.Clock();
+  window.addEventListener('resize', onResize);
+  setupInput();
+  animate();
+}
+
+function buildField() {
+  // Gramado listrado
+  const stripes = 16;
+  const grpW = 44, grpL = 110, z0 = 40;
+  const group = new THREE.Group();
+  for (let i = 0; i < stripes; i++) {
+    const c = (i % 2 === 0) ? 0x2e9e4f : 0x2a8f47;
+    const geo = new THREE.PlaneGeometry(grpW, grpL / stripes);
+    const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(0, 0, z0 - i * (grpL / stripes) - (grpL / stripes) / 2);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  scene.add(group);
+
+  // Linhas do campo (retângulo + grande área)
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  function line(x, z, w, l) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), lineMat);
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, z); scene.add(m);
+  }
+  // laterais
+  line(-21, 0, 0.3, 100); line(21, 0, 0.3, 100);
+  // linha de fundo (atrás do gol)
+  line(0, GOAL_Z - 1, 42, 0.3);
+  // grande área
+  line(-11, GOAL_Z + 8, 0.3, 18); line(11, GOAL_Z + 8, 0.3, 18);
+  line(0, GOAL_Z + 17, 22, 0.3);
+  // marca do meio/linha de chute (só referência visual)
+  line(0, SHOOT_Z, 42, 0.25);
+}
+
+function buildGoal() {
+  const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6 });
+  const postGeo = new THREE.CylinderGeometry(0.22, 0.22, BAR_Y, 12);
+  const pL = new THREE.Mesh(postGeo, postMat); pL.position.set(-POST_X, BAR_Y/2, GOAL_Z); pL.castShadow = true;
+  const pR = new THREE.Mesh(postGeo, postMat); pR.position.set( POST_X, BAR_Y/2, GOAL_Z); pR.castShadow = true;
+  const barGeo = new THREE.CylinderGeometry(0.22, 0.22, POST_X*2, 12);
+  const bar = new THREE.Mesh(barGeo, postMat); bar.rotation.z = Math.PI/2; bar.position.set(0, BAR_Y, GOAL_Z);
+  scene.add(pL, pR, bar);
+
+  // Rede (plano com wireframe)
+  const netMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: .35 });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(POST_X*2, BAR_Y, 14, 6), netMat);
+  back.position.set(0, BAR_Y/2, GOAL_Z - 2.2); scene.add(back);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(POST_X*2, 2.4, 14, 3), netMat);
+  top.rotation.x = -Math.PI/2; top.position.set(0, BAR_Y, GOAL_Z - 1.1); scene.add(top);
+}
+
+function buildKeeper() {
+  keeper = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.2, 0.8),
+    new THREE.MeshStandardMaterial({ color: 0xffdd33, roughness: .8 }));
+  body.position.y = 1.4; body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16),
+    new THREE.MeshStandardMaterial({ color: 0xf0c090 }));
+  head.position.y = 2.75;
+  // luvas
+  const glMat = new THREE.MeshStandardMaterial({ color: 0x1144cc });
+  const gl = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.4, 0.4), glMat);
+  gl.position.y = 2.1;
+  keeper.add(body, head, gl);
+  keeper.position.set(0, 0, GOAL_Z + 1.4);
+  scene.add(keeper);
+}
+
+function buildBall() {
+  const geo = new THREE.SphereGeometry(BALL_R, 24, 24);
+  const mat = new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: .5 });
+  ball = new THREE.Mesh(geo, mat);
+  ball.castShadow = true;
+  scene.add(ball);
+  resetBallPos();
+
+  // sombra fake extra (disco) pra leitura de profundidade
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(BALL_R*0.9, 24),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 }));
+  sh.rotation.x = -Math.PI/2; sh.position.y = 0.03;
+  ball.userData.shadowDisc = sh; scene.add(sh);
+}
+
+// Textura da bola: pinta de preto os pontos perto dos 12 vértices de um icosaedro
+function ballTexture() {
+  const W = 256, H = 128, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H);
+  const f = (1 + Math.sqrt(5)) / 2, v = [];
+  for (const a of [-1, 1]) for (const b of [-f, f]) v.push([0,a,b],[a,b,0],[b,0,a]);
+  const len = Math.hypot(1, f);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const th = (y + .5) / H * Math.PI, ph = x / W * Math.PI * 2;
+    const d = [-Math.cos(ph)*Math.sin(th), Math.cos(th), Math.sin(ph)*Math.sin(th)];
+    const near = Math.max(...v.map(q => (q[0]*d[0] + q[1]*d[1] + q[2]*d[2]) / len));
+    const c = near > 0.93 ? 25 : 245, i = (y*W + x) * 4;
+    img.data[i] = img.data[i+1] = img.data[i+2] = c; img.data[i+3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return new THREE.CanvasTexture(cv);
+}
+
+// Jogador simples de blocos; pernas e braços giram a partir do quadril/ombro
+function buildPlayer() {
+  player = new THREE.Group();
+  const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .8 });
+  const skin = mat(0xb97a50), shirt = mat(0xd62828), shorts = mat(0xffffff), dark = mat(0x222222);
+  const box = (w,h,d,m,x,y,z,parent) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m);
+    b.position.set(x,y,z); b.castShadow = true; parent.add(b); return b;
+  };
+  box(0.95, 1.0, 0.5, shirt, 0, 1.75, 0, player);
+  box(0.9, 0.4, 0.5, shorts, 0, 1.1, 0, player);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), skin);
+  head.position.y = 2.6; head.castShadow = true; player.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 10, 0, Math.PI*2, 0, Math.PI/2), dark);
+  hair.position.y = 2.64; player.add(hair);
+  const limb = (x, y, w, h, m, foot) => {
+    const g = new THREE.Group(); g.position.set(x, y, 0);
+    box(w, h, w, m, 0, -h/2, 0, g);
+    if (foot) box(w, 0.16, 0.5, dark, 0, -h, -0.1, g);
+    player.add(g); return g;
+  };
+  player.userData = {
+    legL: limb(-0.24, 1.0, 0.28, 0.9, skin, true), legR: limb(0.24, 1.0, 0.28, 0.9, skin, true),
+    armL: limb(-0.6, 2.2, 0.22, 0.9, skin), armR: limb(0.6, 2.2, 0.22, 0.9, skin)
+  };
+  scene.add(player);
+}
+
+function updatePlayer(dt) {
+  const u = player.userData;
+  if (state === 'shooting' || state === 'result') {       // pose de chute
+    u.legR.rotation.x += (1.2 - u.legR.rotation.x) * Math.min(1, dt * 14);
+    u.legL.rotation.x = 0;
+    return;                                               // fica onde chutou
+  }
+  const speed = state === 'dribble' ? Math.hypot(ballVel.x, ballVel.z) : 0;
+  runT += dt * speed * 0.9;
+  const sw = Math.sin(runT) * Math.min(1, speed / 8) * 0.9;
+  u.legL.rotation.x = sw; u.legR.rotation.x = -sw;
+  u.armL.rotation.x = -sw; u.armR.rotation.x = sw;
+  player.position.set(ball.position.x - 0.35, 0, ball.position.z + 1.2);
+  const lean = speed > 1 ? THREE.MathUtils.clamp(-ballVel.x / 19, -1, 1) * 0.6 : 0;
+  player.rotation.y += (lean - player.rotation.y) * Math.min(1, dt * 10);
+}
+
+function buildReticle() {
+  reticle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.9, 0.16, 10, 24),
+    new THREE.MeshBasicMaterial({ color: 0xff3333, depthTest: false, transparent: true })
+  );
+  reticle.position.set(0, 1.3, GOAL_Z + 0.3);
+  reticle.renderOrder = 10;   // sempre na frente do goleiro
+  reticle.visible = false;
+  scene.add(reticle);
+}
+
+function resetBallPos() {
+  ball.position.set(0, BALL_R, BALL_START_Z);
+  ballVel.x = 0; ballVel.z = 0;
+}
+
+// ======================================================================
+//  CONES (slalom) — geram de novo a cada rodada, com pequena variação
+// ======================================================================
+function spawnCones() {
+  cones.forEach(c => scene.remove(c.mesh, c.arrow));
+  cones = [];
+  const n = 5, firstZ = 25, gap = 6.8;
+  const first = Math.random() < 0.5 ? 1 : -1;
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 === 0 ? first : -first;   // lado por onde a bola deve passar
+    const x = (Math.random() - 0.5) * 1.2, z = firstZ - i * gap;
+    const g = new THREE.Group();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.8, 16),
+      new THREE.MeshStandardMaterial({ color: 0xff6a00, roughness: .7 }));
+    cone.position.y = 0.9; cone.castShadow = true;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.12, 16),
+      new THREE.MeshStandardMaterial({ color: 0xcc5500 }));
+    base.position.y = 0.06;
+    g.add(cone, base); g.position.set(x, 0, z);
+
+    // seta no chão mostrando o lado certo
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 1.3); sh.lineTo(1, 0); sh.lineTo(.4, 0); sh.lineTo(.4, -1.2);
+    sh.lineTo(-.4, -1.2); sh.lineTo(-.4, 0); sh.lineTo(-1, 0);
+    const arrow = new THREE.Mesh(new THREE.ShapeGeometry(sh),
+      new THREE.MeshBasicMaterial({ color: 0xffe14a }));
+    arrow.rotation.x = -Math.PI/2; arrow.position.set(x + side * 3, 0.04, z);
+    scene.add(g, arrow);
+    cones.push({ mesh: g, arrow, x, z, side, knocked: false, passed: false, error: false });
+  }
+}
+
+// No máximo um erro por cone
+function coneError(c, msg) {
+  if (c.error) return;
+  c.error = true; errors++;
+  c.arrow.material.color.set(0xff3b30);
+  updateHUD();
+  showBanner(msg, '', 800);
+}
+
+// ======================================================================
+//  INPUT (joystick + botão + teclado)
+// ======================================================================
+function setupInput() {
+  // Joystick por pointer events
+  stickEl.addEventListener('pointerdown', e => {
+    joy.active = true; joy.id = e.pointerId;
+    const r = stickEl.getBoundingClientRect();
+    joy.cx = r.left + r.width/2; joy.cy = r.top + r.height/2;
+    moveJoy(e.clientX, e.clientY);
+    stickEl.setPointerCapture(e.pointerId);
+  });
+  stickEl.addEventListener('pointermove', e => { if (joy.active && e.pointerId===joy.id) moveJoy(e.clientX, e.clientY); });
+  const endJoy = e => { if (e.pointerId===joy.id) resetJoy(); };
+  stickEl.addEventListener('pointerup', endJoy);
+  stickEl.addEventListener('pointercancel', endJoy);
+  window.addEventListener('blur', () => { resetJoy(); for (const k in keys) keys[k] = false; });
+
+  // Botão de ação (mirar/chutar)
+  actionBtn.addEventListener('pointerdown', e => { e.preventDefault(); onActionTap(); });
+
+  // Teclado (PC)
+  window.addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    if (state !== 'aimX' && state !== 'power') return;   // deixa Enter/Espaço acionar os botões do menu
+    if (e.repeat) return;
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onActionTap(); }
+  });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  // Botões de tela
+  $('startBtn').addEventListener('click', startGame);
+  $('againBtn').addEventListener('click', startGame);
+}
+
+function resetJoy() {
+  joy.active = false; joy.id = null; joy.x = 0; joy.y = 0;
+  knobEl.style.transform = 'translate(0,0)';
+}
+
+function moveJoy(px, py) {
+  let dx = px - joy.cx, dy = py - joy.cy;
+  const max = 52, d = Math.hypot(dx, dy);
+  if (d > max) { dx = dx/d*max; dy = dy/d*max; }
+  knobEl.style.transform = `translate(${dx}px,${dy}px)`;
+  joy.x = dx / max;            // direita positivo
+  joy.y = dy / max;            // baixo positivo
+}
+
+function onActionTap() {
+  if (state === 'aimX') {
+    lockedAimX = aimX;
+    state = 'power';
+    power = 0; powDir = 1;
+    actionBtn.textContent = 'CHUTAR!';
+  } else if (state === 'power') {
+    launchShot();
+  }
+}
+
+// ======================================================================
+//  FLUXO DO JOGO
+// ======================================================================
+function startGame() {
+  $('menu').classList.add('hidden');
+  $('end').classList.add('hidden');
+  shotNum = 0; goals = 0; errors = 0; cleanDribbles = 0;
+  nextShot();
+}
+
+function nextShot() {
+  shotNum++;
+  if (shotNum > TOTAL_SHOTS) { endGame(); return; }
+  updateHUD();
+  resetBallPos();
+  spawnCones();
+  reticle.visible = false;
+  shootUI.style.display = 'none';
+  actionBtn.style.display = 'none';
+  stickEl.style.display = 'block';
+  state = 'dribble';
+  showBanner(`Chute ${shotNum} de ${TOTAL_SHOTS}`, 'Siga as setas amarelas!', 1600);
+}
+
+function enterShootPhase() {
+  // Drible acabou: registra se foi limpo
+  roundClean = cones.every(c => !c.error);
+  if (roundClean) cleanDribbles++;
+  ballVel.x = 0; ballVel.z = 0;
+  resetJoy();   // o joystick some com o dedo em cima: sem isso ficaria "preso"
+  stickEl.style.display = 'none';
+  state = 'aimX';
+  aimX = 0; aimDir = 1;
+  reticle.visible = true;
+  shootUI.style.display = 'block';
+  fillPow.style.width = '0%';
+  actionBtn.style.display = 'flex';
+  actionBtn.textContent = 'TRAVAR MIRA';
+  showBanner(roundClean ? 'Drible limpo! ✨' : 'Finaliza!', roundClean ? 'goleiro mais lento: mira no canto!' : 'mira no canto e toque pra travar', 1400);
+}
+
+function launchShot() {
+  state = 'shooting';
+  shootUI.style.display = 'none';
+  actionBtn.style.display = 'none';
+  reticle.visible = false;
+
+  const p = power;
+  // imprecisão: força alta = menos precisão
+  const spread = (Math.random()-0.5) * 2 * (0.4 + Math.max(0, p - 0.8) * 9);
+  let landX = lockedAimX + spread;
+  const over = p > 0.9 && Math.random() < 0.38;   // bola por cima
+  const dur = 0.95 - p * 0.4;                      // mais força = mais rápido
+  const peak = over ? 5.5 : (1.3 + p * 2.0);
+
+  // palpite do goleiro: recompensa mirar nos cantos
+  let keeperGuess = THREE.MathUtils.clamp(lockedAimX * 0.5 + (Math.random()-0.5)*3.6, -6.4, 6.4);
+
+  // Defesa: alcance menor se o drible foi limpo; chute fraco é mais fácil de pegar
+  const reach = (roundClean ? 1.5 : 2.3) + (p < 0.3 ? 1.3 : 0);
+  const saved = !over && Math.abs(landX) <= POST_X - 0.35 && Math.abs(keeperGuess - landX) < reach;
+  if (saved) keeperGuess = landX;   // o goleiro chega na bola de verdade
+
+  flight = {
+    t: 0, dur, x0: ball.position.x, z0: ball.position.z, y0: BALL_R,
+    landX, endY: over ? 4.6 : saved ? 1.9 : 0.9, peak, keeperGuess, keeperFrom: keeper.position.x, over, saved
+  };
+}
+
+function resolveShot() {
+  let result;
+  const p = flight;
+  const ax = Math.abs(p.landX);
+  if (!p.over && ax > POST_X - 0.35 && ax < POST_X + 0.35) {
+    result = { txt: 'NA TRAVE! 😱', sub: 'foi por pouco', goal: false };
+  } else if (ax > POST_X) {
+    result = { txt: 'PRA FORA!', sub: 'passou do lado', goal: false };
+  } else if (p.over) {
+    result = { txt: 'POR CIMA!', sub: 'força demais 😅', goal: false };
+  } else if (p.saved) {
+    result = { txt: 'DEFENDEU! 🧤', sub: 'o goleiro pegou', goal: false };
+  } else {
+    result = { txt: 'GOOOL! ⚽', sub: 'na rede!', goal: true };
+    goals++;
+  }
+  updateHUD();
+  state = 'result';
+  showBanner(result.txt, result.sub, 1700);
+  setTimeout(() => { nextShot(); }, 1800);
+}
+
+function endGame() {
+  state = 'summary';
+  stickEl.style.display = 'none';
+  actionBtn.style.display = 'none';
+  $('endGoals').textContent = goals + '/' + TOTAL_SHOTS;
+  $('endErrors').textContent = errors;
+  $('endClean').textContent = cleanDribbles;
+  let msg;
+  if (goals === TOTAL_SHOTS) msg = 'Aproveitamento perfeito! Craque demais. 🏆';
+  else if (goals >= 4) msg = 'Mandou muito bem no treino! 🔥';
+  else if (goals >= 2) msg = 'Tá no caminho — treina mais uns chutes! 💪';
+  else msg = 'Bora treinar mais: mira nos cantos e segura a força. 🎯';
+  $('endMsg').textContent = msg;
+  $('end').classList.remove('hidden');
+}
+
+// ======================================================================
+//  HUD / BANNER
+// ======================================================================
+function updateHUD() {
+  $('hudShot').textContent = Math.min(shotNum, TOTAL_SHOTS) + '/' + TOTAL_SHOTS;
+  $('hudGoals').textContent = goals;
+  $('hudCones').textContent = errors;
+}
+let bannerTimer = null;
+function showBanner(big, sub, ms) {
+  banner.innerHTML = `<div class="big">${big}</div>${sub ? `<div class="sub">${sub}</div>` : ''}`;
+  banner.classList.remove('pop'); void banner.offsetWidth; banner.classList.add('pop');
+  clearTimeout(bannerTimer);
+  if (ms) bannerTimer = setTimeout(() => { banner.innerHTML = ''; }, ms);
+}
+
+// ======================================================================
+//  LOOP PRINCIPAL
+// ======================================================================
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const time = clock.elapsedTime;
+
+  // Goleiro vai e volta (quando não está mergulhando)
+  if (state !== 'shooting' && state !== 'result') {
+    keeperBaseT += dt;
+    keeper.position.x = Math.sin(keeperBaseT * 1.6) * 4.2;
+    keeper.position.y = 0; keeper.rotation.z = 0;
+  }
+
+  if (state === 'dribble') updateDribble(dt);
+  else if (state === 'aimX') updateAim(dt);
+  else if (state === 'power') updatePower(dt);
+  else if (state === 'shooting') updateFlight(dt);
+
+  updatePlayer(dt);
+
+  // disco de sombra segue a bola
+  if (ball.userData.shadowDisc) {
+    ball.userData.shadowDisc.position.x = ball.position.x;
+    ball.userData.shadowDisc.position.z = ball.position.z;
+    const sc = THREE.MathUtils.clamp(1.4 - (ball.position.y - BALL_R) * 0.12, 0.5, 1.4);
+    ball.userData.shadowDisc.scale.set(sc, sc, sc);
+  }
+
+  renderer.render(scene, camera);
+}
+
+function updateDribble(dt) {
+  // entrada: joystick OU teclado
+  let ix = joy.x, iy = joy.y;
+  if (keys['arrowleft'] || keys['a']) ix = -1;
+  if (keys['arrowright'] || keys['d']) ix = 1;
+  if (keys['arrowup'] || keys['w']) iy = -1;
+  if (keys['arrowdown'] || keys['s']) iy = 1;
+
+  const SPEED = 19;
+  // cima (iy negativo) = avançar = -z
+  ballVel.x = ix * SPEED;
+  ballVel.z = iy * SPEED;
+  const prevZ = ball.position.z;
+  ball.position.x += ballVel.x * dt;
+  ball.position.z += ballVel.z * dt;
+
+  // limites
+  ball.position.x = THREE.MathUtils.clamp(ball.position.x, -19, 19);
+  if (ball.position.z > BALL_START_Z + 1) ball.position.z = BALL_START_Z + 1;
+
+  // rolar a bola
+  const dist = Math.hypot(ballVel.x, ballVel.z) * dt;
+  if (dist > 0.0001) {
+    const axis = new THREE.Vector3(ballVel.z, 0, -ballVel.x).normalize();
+    ball.rotateOnWorldAxis(axis, dist / BALL_R);
+  }
+
+  // colisão com cones
+  for (const c of cones) {
+    if (c.knocked) continue;
+    const dx = ball.position.x - c.x, dz = ball.position.z - c.z;
+    if (Math.hypot(dx, dz) < BALL_R + 0.75) {
+      c.knocked = true;
+      // derruba o cone (tomba)
+      c.mesh.rotation.z = (dx >= 0 ? 1 : -1) * Math.PI/2.2;
+      c.mesh.position.y = 0.4;
+      c.mesh.children[0].material.color.set(0xaa3300);
+      coneError(c, 'Encostou no cone 🔶');
+    }
+  }
+
+  // passou pela linha do cone: confere o lado (só na primeira vez)
+  for (const c of cones) {
+    if (c.passed || !(prevZ > c.z && ball.position.z <= c.z)) continue;
+    c.passed = true;
+    const off = (ball.position.x - c.x) * c.side;
+    if (off <= 0) coneError(c, 'Lado errado! ↔️');
+    else if (off > 7) coneError(c, 'Longe demais do cone!');
+    else if (!c.error) c.arrow.material.color.set(0x7dffb0);
+  }
+
+  // câmera chase
+  const camTarget = new THREE.Vector3(ball.position.x*0.5, 9, ball.position.z + 13);
+  camera.position.lerp(camTarget, 1 - Math.pow(0.001, dt));
+  camera.lookAt(ball.position.x*0.3, 1, ball.position.z - 12);
+
+  // chegou na área → chute
+  if (ball.position.z <= SHOOT_Z) {
+    ball.position.z = SHOOT_Z;
+    enterShootPhase();
+  }
+}
+
+function updateAim(dt) {
+  // mira varre os cantos do gol
+  aimX += aimDir * dt * 9;
+  if (aimX > 6.4) { aimX = 6.4; aimDir = -1; }
+  if (aimX < -6.4) { aimX = -6.4; aimDir = 1; }
+  reticle.position.x = aimX;
+  reticle.position.y = 1.3;
+  markAim.style.left = ((aimX + 7) / 14 * 100) + '%';
+  aimCamera(dt);
+}
+
+function updatePower(dt) {
+  power += powDir * dt * 1.15;
+  if (power > 1) { power = 1; powDir = -1; }
+  if (power < 0) { power = 0; powDir = 1; }
+  fillPow.style.width = (power * 100) + '%';
+  // mira fica travada mostrando onde vai
+  reticle.position.x = lockedAimX;
+  markAim.style.left = ((lockedAimX + 7) / 14 * 100) + '%';
+  aimCamera(dt);
+}
+
+function aimCamera(dt) {
+  // câmera atrás da bola mirando o gol
+  const camTarget = new THREE.Vector3(ball.position.x, 7, ball.position.z + 11);
+  camera.position.lerp(camTarget, 1 - Math.pow(0.002, dt));
+  camera.lookAt(0, 1.4, GOAL_Z + 2);
+}
+
+function updateFlight(dt) {
+  const f = flight;
+  f.t += dt / f.dur;
+  const t = Math.min(f.t, 1);
+
+  // posição interpolada bola
+  ball.position.x = f.x0 + (f.landX - f.x0) * t;
+  ball.position.z = f.z0 + ((f.saved ? GOAL_Z + 2.2 : GOAL_Z - 1.2) - f.z0) * t;
+  ball.position.y = f.y0 + (f.endY - f.y0) * t + Math.sin(Math.PI * t) * f.peak;
+
+  // rolar rápido
+  ball.rotation.x -= dt * 14;
+
+  // goleiro mergulha rumo ao palpite
+  const et = t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t+2,2)/2; // easeInOut
+  keeper.position.x = f.keeperFrom + (f.keeperGuess - f.keeperFrom) * et;
+  keeper.position.y = Math.sin(Math.PI * t) * 0.9;
+  keeper.rotation.z = (f.keeperGuess < f.keeperFrom ? 1 : -1) * Math.sin(Math.PI*t) * 0.6;
+
+  // câmera segue a bola até o gol
+  camera.position.lerp(new THREE.Vector3(f.x0, 6.5, f.z0 + 11), 1 - Math.pow(0.02, dt));
+  camera.lookAt(ball.position.x*0.4, 1.4, GOAL_Z + 2);
+
+  if (t >= 1) resolveShot();
+}
+
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+// Inicia tudo
+init();
+</script>
+</body>
+</html>
