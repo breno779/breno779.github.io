@@ -96,7 +96,7 @@ svg text{font-family:'Baloo 2',sans-serif;font-weight:600}
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.storage?.persist?.().catch(()=>{})</script>
 <script>
 {
-const VERSAO='1.3';
+const VERSAO='1.4';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=(v,d=0)=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const R=(v,d)=>{d=d??(Math.abs(v)<100&&Math.abs(v%1)>.004?2:0);return (v<-.004?'−':'')+'R$ '+nf(Math.abs(v),d)};
@@ -168,7 +168,7 @@ function seq(){let n=0,i=idx();if(!prog(i).inv)i--;for(;i>=0&&prog(i).inv;i--)n+
 const LS='plano2731',fila={},pend={};
 const idb=f=>new Promise(r=>{try{const q=indexedDB.open('meu-plano',1);q.onupgradeneeded=()=>q.result.createObjectStore('d');q.onerror=()=>r(null);q.onsuccess=()=>{try{const t=q.result.transaction('d','readwrite'),x=f(t.objectStore('d'));t.oncomplete=()=>{r(x?.result??null);q.result.close()};t.onerror=()=>r(null)}catch(e){r(null)}}}catch(e){r(null)}});
 const cache=()=>{const j=JSON.stringify(S);try{localStorage.setItem(LS,j)}catch(e){}idb(o=>o.put(j,LS))};
-function grava(col,id,obj){PL=null;if(obj===null)delete S[col][id];else S[col][id]=obj;cache();desenha();if(!db)return;
+function grava(col,id,obj){PL=null;if(obj===null)delete S[col][id];else S[col][id]=obj;cache();desenha();if(!db){agenda();return}
  const p=col+'/'+id,q={col,id,o:obj&&copia(obj)};pend[p]=q;const go=()=>q.o?db.doc(p).set(q.o):db.doc(p).delete(),fim=()=>{if(pend[p]===q)delete pend[p]};
  fila[p]=(fila[p]||Promise.resolve()).then(go).catch(()=>new Promise(r=>setTimeout(r,1500)).then(go)).then(fim,()=>{fim();toast('Não consegui salvar. Confira a internet e marque de novo.')})}
 const pode=()=>{if(!pronto)toast('Ainda carregando seus dados. Tente em alguns segundos.');return pronto};
@@ -237,6 +237,7 @@ mais(){const q=conq(),c=C(),cf=(id,l)=>`<label for="c-${id}">${l}</label><input 
  <details id="g4"><summary>Palavras do app</summary><div class="in"><dl><dt>CDI</dt><dd>A taxa usada como régua. Quanto maior a % do CDI, mais rende.</dd><dt>Dividendo ou provento</dt><dd>O dinheiro que o fundo paga para você.</dd><dt>Data-com</dt><dd>O último dia para ter a cota e receber o próximo pagamento.</dd><dt>Ordem limitada</dt><dd>Você escolhe o preço máximo que aceita pagar.</dd><dt>D+0, D+1, D+2</dt><dd>Quantos dias úteis o dinheiro leva para cair.</dd><dt>Vencimento</dt><dd>O dia em que o dinheiro volta para a conta com o lucro.</dd><dt>FGC</dt><dd>Devolve até R$ 250 mil por banco, se ele quebrar.</dd></dl></div></details>
  <details id="g5"><summary>Todas as datas</summary><div class="in">${datas(DT)}</div></details>
  <h2>Ajustes</h2>
+ <details id="g9"><summary>Sincronizar celular e iPad</summary><div class="in">${telaSinc()}</div></details>
  <details id="g6"><summary>Mesada e valores do plano</summary><div class="in"><form id="fconf">${cf('mesada','Mesada (R$)')}${cf('eme1','Emergência por mês em 2027')}${cf('eme2','Emergência por mês a partir de 2028')}${cf('sel1','Tesouro Selic por mês em 2027')}${cf('sel2','Tesouro Selic por mês a partir de 2028')}${cf('ipca','Tesouro IPCA+ por mês')}${cf('qM','Cotas de MXRF11 por mês')}${cf('qS','Cotas de SPXB11 por mês')}${cf('qB','Cotas de BOVX11 por mês')}${cf('metaCarro','Meta do carro (R$)')}${cf('metaEme','Meta da emergência (R$)')}<div class="btns" style="margin-top:16px"><button class="btn">Salvar</button></div></form><p class="mut" style="margin-top:10px">Vale para os depósitos ainda não marcados. Janeiro de 2027 tem valores próprios: toque no valor do item para mudar.</p></div></details>
  <details id="g7"><summary>Preços e taxas</summary><div class="in"><form id="ftax">${cf('pM','Preço do MXRF11 (R$)')}${cf('pS','Preço do SPXB11 (R$), estimado')}${cf('pB','Preço do BOVX11 (R$)')}${cf('div','Quanto o MXRF11 paga por cota (R$)')}${cf('cdi','CDI ao ano (%)')}${cf('infl','Inflação esperada ao ano (%)')}${cf('real','Taxa do IPCA+ acima da inflação (%)')}${cf('fun','Quanto os fundos rendem ao ano, na previsão (%)')}<div class="btns" style="margin-top:16px"><button class="btn">Salvar</button></div></form><p class="mut" style="margin-top:10px">Começam com os números do fim de 2026. Eles não mudam sozinhos.</p></div></details>
  <details id="g8"><summary>Cópia de segurança</summary><div class="in"><p id="onde"></p><div class="btns" style="margin-top:12px"><button class="btn s" data-a="baixa">Baixar cópia</button><button class="btn s" data-a="csv">Baixar para planilha</button><button class="btn s" data-a="copia">Copiar cópia</button></div><label for="arq">Restaurar uma cópia</label><input type="file" id="arq" accept=".json,.txt,application/json"><div class="btns" style="margin-top:18px"><button class="btn d" data-a="apagatudo">Apagar tudo</button></div></div></details>
@@ -251,7 +252,7 @@ function desenha(){const c=Array.from({length:N},(_,i)=>i).filter(i=>prog(i).inv
  ab.forEach(id=>{const d=document.getElementById(id);if(d)d.open=true});scrollTo(0,y);
  document.querySelectorAll('nav button').forEach(b=>b.dataset.v===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));$('#fab').hidden=tab==='simular'||tab==='mais';
  if(tab==='numeros')graf();if(tab==='simular'){$('#s-tipo').value=sim.tipo;calcSim()}
- if(tab==='mais')$('#onde').textContent=db?'Suas marcações ficam salvas na sua conta e aparecem em qualquer aparelho.':'Suas marcações ficam salvas só neste aparelho. Baixe uma cópia de vez em quando para não perder.'}
+ if(tab==='mais')$('#onde').textContent=db?'Suas marcações ficam salvas na sua conta e aparecem em qualquer aparelho.':''+(Y?'Suas marcações estão neste aparelho e na sincronização.':'Suas marcações ficam salvas só neste aparelho.')+' Baixe uma cópia de vez em quando para não perder.'}
 function graf(){const s=$('#graf');if(!s)return;const w=s.clientWidth||320,h=230,l=38,b=24,t=12,P=planejado(),F=fluxos(),i0=idx(),mx=Math.max(P[N-1].tot,real().tot)*1.04,X=i=>l+(w-l-10)*(i+1)/N,Y=v=>h-b-(h-b-t)*v/mx;
  const pl=[[l,Y(0)],...P.map((p,i)=>[X(i),Y(p.tot)])],hj=hoje(),re=[[l,Y(0)]];for(let i=0;i<i0;i++)re.push([X(i),Y(Object.keys(AT).reduce((z,a)=>z+valor(a,fim(i),F),0))]);re.push([X(i0-1+Math.min(1,new Date().getDate()/30)),Y(real().tot)]);
  const pt=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');let g='';for(const v of[0,25e3,5e4,75e3,1e5])if(v<=mx)g+=`<line x1="${l}" x2="${w-8}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.13)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="#aab6d3">${v/1e3}</text>`;
@@ -295,7 +296,7 @@ async baixa(){salvaArq('plano-investimentos.json',JSON.stringify(S))},
 async csv(){const l=[['Data','Tipo','Investimento','Valor','Cotas','Anotação']];for(const k of Object.keys(S.meses).sort())for(const id in S.meses[k].itens||{}){const x=S.meses[k].itens[id];l.push([x.d,'Depósito do plano',AT[id]?.n,x.v,x.c||'',''])}for(const x of Object.values(S.lanc))l.push([x.d,{div:'Dividendo',mais:'Depósito extra',menos:'Retirada'}[x.tipo],AT[x.a]?.n,x.v,x.c||'',x.n||'']);for(const x of Object.values(S.gastos))l.push([x.d,'Gasto','',x.v,'',x.n||'']);
  const q=v=>{v=typeof v==='number'?String(v).replace('.',','):String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};salvaArq('plano-investimentos.csv','\ufeff'+l.map(r=>r.map(q).join(';')).join('\r\n'))},
 copia(){navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Cópia na área de transferência.'),()=>toast('Não deu para copiar aqui.'))},
-apagatudo(){if(!pode())return;confirma('Apagar tudo?','Todas as marcações, registros, gastos e ajustes somem deste aparelho. Baixe uma cópia antes, porque isso não tem volta.','Apagar tudo',()=>{for(const c in S)for(const k of Object.keys(S[c]))grava(c,k,null);toast('Tudo apagado.')})}};
+apagatudo(){if(!pode())return;confirma('Apagar tudo?','Todas as marcações, registros, gastos e ajustes somem deste aparelho e dos que estiverem sincronizados. Baixe uma cópia antes, porque isso não tem volta.','Apagar tudo',()=>{for(const c in S)for(const k of Object.keys(S[c]))grava(c,k,null);toast('Tudo apagado.')})}};
 async function salvaArq(filename,data){try{const d=await window.claude?.use('downloads');if(!d)throw 0;await d.save({filename,data})}catch(e){toast('O download não funcionou aqui. Use “Copiar cópia”.')}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset)});
 document.addEventListener('input',e=>{const m=e.target.id?.match(/^s-(\w+)$/);if(!m)return;const k=m[1];sim[k]=k==='tipo'?e.target.value:e.target.type==='range'?+e.target.value:num(e.target.value)||0;calcSim()});
@@ -303,13 +304,56 @@ document.addEventListener('submit',e=>{if(!/^f(conf|tax)$/.test(e.target.id))ret
 document.addEventListener('change',async e=>{if(e.target.id!=='arq'||!e.target.files[0]||!pode())return;try{const o=JSON.parse(await e.target.files[0].text());if(!o.meses||typeof o.meses!=='object'||!o.conf)throw 0;const lim=/^[\w\-]{1,60}$/;confirma('Restaurar esta cópia?','Ela entra no lugar do que tem o mesmo mês ou registro hoje.','Restaurar',()=>{for(const c of['meses','lanc','gastos','conf'])for(const k in o[c]||{})if(lim.test(k)&&o[c][k]&&typeof o[c][k]==='object')grava(c,k,o[c][k]);toast('Cópia restaurada.')})}catch(x){toast('Esse arquivo não é uma cópia deste app.')}e.target.value=''});
 let rw;addEventListener('resize',()=>{clearTimeout(rw);rw=setTimeout(graf,150)});
 
+/* sincronizar: tudo é criptografado aqui, com o código; a nuvem só guarda o texto embaralhado */
+const FB={p:'lista-ucm',k:'AIzaSyBD8SChYPL_qKrwIsa-9DWfICME1r9V66g'},LY='plano2731-sync',AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let Y=null,sEst='',sRod=false,sDeNovo=false,sT;try{Y=JSON.parse(localStorage.getItem(LY)||'null')}catch(e){}
+const guardaY=()=>{try{Y?localStorage.setItem(LY,JSON.stringify(Y)):localStorage.removeItem(LY)}catch(e){}};
+const limpaCod=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,''),mostraCod=c=>c.match(/.{4}/g).join('-');
+const novoCod=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>AB[b&31]).join('');
+const te=new TextEncoder(),hash=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(s)));
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)},de64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const docId=async c=>'plano-'+[...await hash('meu-plano/id/'+c)].slice(0,20).map(b=>b.toString(16).padStart(2,'0')).join('');
+const chave=async c=>crypto.subtle.importKey('raw',await hash('meu-plano/chave/'+c),'AES-GCM',false,['encrypt','decrypt']);
+async function cifra(c,o){const iv=crypto.getRandomValues(new Uint8Array(12)),x=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await chave(c),te.encode(JSON.stringify(o))));return b64(iv)+'.'+b64(x)}
+async function decifra(c,s){const[a,b]=s.split('.');return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:de64(a)},await chave(c),de64(b))))}
+async function http(m,u,b){if(window.Ponte?.http)return new Promise(r=>{const id='r'+Math.random().toString(36).slice(2);window.__r=window.__r||{};const t=setTimeout(()=>{delete window.__r[id];r({s:0})},25e3);window.__r[id]=(s,x)=>{clearTimeout(t);delete window.__r[id];let j=null;try{j=JSON.parse(x)}catch(e){}r({s,j})};Ponte.http(id,m,u,b||'')});
+ const a=new AbortController(),t=setTimeout(()=>a.abort(),25e3);try{const r=await fetch(u,{method:m,body:b,signal:a.signal,cache:'no-store',headers:b?{'Content-Type':'application/json'}:{}});return{s:r.status,j:await r.json().catch(()=>null)}}catch(e){return{s:0}}finally{clearTimeout(t)}}
+const url=(id,q='')=>`https://firestore.googleapis.com/v1/projects/${FB.p}/databases/(default)/documents/syncs/${id}?key=${FB.k}${q}`;
+function plana(){const f={};for(const k in S.meses){for(const i in S.meses[k].itens||{})f['m/'+k+'/i/'+i]=S.meses[k].itens[i];for(const i in S.meses[k].tar||{})f['m/'+k+'/t/'+i]=1}for(const k in S.lanc)f['l/'+k]=S.lanc[k];for(const k in S.gastos)f['g/'+k]=S.gastos[k];for(const k in S.conf)for(const i in S.conf[k])f['c/'+k+'/'+i]=S.conf[k][i];return f}
+function monta(M){const s={meses:{},lanc:{},gastos:{},conf:{}};for(const p in M){if(M[p].x)continue;const v=JSON.parse(M[p].j),[a,b,c,d]=p.split('/');if(a==='m'){const m=s.meses[b]=s.meses[b]||{itens:{},tar:{}};if(c==='i')m.itens[d]=v;else m.tar[d]=true}else if(a==='l')s.lanc[b]=v;else if(a==='g')s.gastos[b]=v;else if(a==='c')(s.conf[b]=s.conf[b]||{})[c]=v}return s}
+function anota(){const f=plana(),n=Date.now(),M=Y.M,pri=!Y.ok;for(const p in f){const j=JSON.stringify(f[p]),o=M[p];if(!o||o.x||o.j!==j)M[p]={t:pri&&!o?(f[p]?.t||1):Math.max(n,(o?.t||0)+1),j}}for(const p in M)if(!M[p].x&&!(p in f))M[p]={t:Math.max(n,M[p].t+1),x:1};Y.ok=1;guardaY()}
+const ig=(a,b)=>a&&b&&a.t===b.t&&a.x===b.x&&a.j===b.j,pes=e=>e.x?'~':e.j;
+function diz(t){sEst=t;const e=$('#sest');if(e)e.textContent=t}
+async function sincroniza(){if(!Y)return false;if(sRod){sDeNovo=true;return false}sRod=true;let ok=false;diz('Sincronizando…');
+ try{const c=Y.code,id=await docId(c);for(let v=0;v<4&&!ok;v++){const r=await http('GET',url(id));if(r.s!==200&&r.s!==404)throw r.s;
+   let N={};if(r.s===200){try{N=await decifra(c,r.j.fields.d.stringValue)}catch(e){throw 'cod'}}
+   if(!Y||Y.code!==c)return false;anota();let mud=false;for(const p in N){const l=Y.M[p],n=N[p];if(!l||n.t>l.t||(n.t===l.t&&pes(n)>pes(l))){Y.M[p]=n;mud=true}}
+   if(mud){S=monta(Y.M);PL=null;guardaY();cache();if(!dlg.open)desenha()}
+   if(Object.keys(Y.M).every(p=>ig(Y.M[p],N[p]))&&r.s===200){ok=true;break}
+   const q=r.s===200?'&currentDocument.updateTime='+encodeURIComponent(r.j.updateTime):'&currentDocument.exists=false',w=await http('PATCH',url(id,q),JSON.stringify({fields:{d:{stringValue:await cifra(c,Y.M)},u:{stringValue:new Date().toISOString()}}}));
+   if(w.s===200)ok=true;else if(w.s!==400&&w.s!==409&&w.s!==412)throw w.s}
+  if(!ok)throw 1;Y.ult=Date.now();guardaY();diz('Sincronizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}
+ catch(e){diz(e===0?'Sem internet. Tento de novo sozinho.':e===403||e===401?'A nuvem recusou o acesso.':e==='cod'?'Não consegui abrir os dados com esse código.':'Não deu para sincronizar agora. Tento de novo sozinho.')}
+ finally{sRod=false;if(sDeNovo){sDeNovo=false;agenda(300)}}return ok}
+const agenda=(ms=1200)=>{if(Y){clearTimeout(sT);sT=setTimeout(sincroniza,ms)}};
+setInterval(()=>{if(Y&&!document.hidden)agenda(0)},30e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)agenda(200)});addEventListener('online',()=>agenda(200));
+const telaSinc=()=>Y?`<p>Este é o seu código. Digite ele no outro aparelho, nesta mesma tela.</p><div class="res num" style="font-size:22px;font-weight:800;text-align:center;letter-spacing:.04em" id="scod">${mostraCod(Y.code)}</div><p class="mut" id="sest" role="status" style="margin-top:10px">${esc(sEst||'Ligado')}</p><div class="btns" style="margin-top:12px"><button class="btn" data-a="sagora">Sincronizar agora</button><button class="btn s" data-a="scopia">Copiar código</button></div><p class="mut" style="margin:14px 0">Não mostre o código para ninguém: quem tem ele vê e muda suas marcações. Seus dados vão criptografados para a nuvem.</p><div class="btns"><button class="btn s" data-a="sdesliga">Desligar neste aparelho</button><button class="btn d" data-a="sapaga">Apagar da nuvem</button></div>`
+ :`<p>Marque no celular e veja no iPad, ou o contrário. No primeiro aparelho, crie um código. No outro, digite o mesmo.</p><div class="btns" style="margin-top:12px"><button class="btn" data-a="scria">Criar código</button></div><label for="s1cod">Já tenho um código</label><input id="s1cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"><div class="btns" style="margin-top:10px"><button class="btn s" data-a="sentra">Entrar com o código</button></div>`;
+Object.assign(A,{
+async scria(){if(!pode())return;Y={code:novoCod(),M:{}};guardaY();document.activeElement?.blur();desenha();toast(await sincroniza()?'Pronto. Agora digite o código no outro aparelho.':'Código criado, mas ainda não consegui enviar.')},
+async sentra(){if(!pode())return;const c=limpaCod($('#s1cod').value);if(c.length!==16){toast('O código tem 16 letras e números.');return}toast('Procurando…');const r=await http('GET',url(await docId(c)));if(r.s===404){toast('Não achei esse código. Confira as letras.');return}if(r.s!==200){toast('Não consegui conectar. Confira a internet.');return}Y={code:c,M:{}};guardaY();document.activeElement?.blur();const k=await sincroniza();desenha();toast(k?'Aparelhos conectados!':'Conectado, mas ainda não consegui baixar tudo.')},
+async sagora(){toast(await sincroniza()?'Tudo sincronizado.':sEst)},
+scopia(){const t=mostraCod(Y.code);if(window.Ponte)Ponte.copiar(t);else navigator.clipboard.writeText(t).catch(()=>{});toast('Código copiado.')},
+sdesliga(){confirma('Desligar aqui?','Suas marcações continuam neste aparelho, mas param de ir para o outro. Anote o código se quiser ligar de novo.','Desligar',()=>{Y=null;sEst='';guardaY()})},
+sapaga(){confirma('Apagar da nuvem?','A sincronização para em todos os aparelhos. O que já está salvo em cada um continua lá.','Apagar',async()=>{const r=await http('DELETE',url(await docId(Y.code)));if(r.s!==200){toast('Não consegui apagar agora.');return}Y=null;sEst='';guardaY();desenha();toast('Apagado da nuvem.')})}});
+
 /* início */
 const av=m=>{$('#aviso').hidden=!m;$('#aviso').textContent=m||''};
 function local(){try{const o=JSON.parse(localStorage.getItem(LS)||'null');if(o?.meses)S={meses:{},lanc:{},gastos:{},conf:{},...o}}catch(e){}}
 async function inicia(h){if(h?.tab&&T[h.tab]){tab=h.tab;aberto=h.aberto||aberto;Object.assign(sim,h.sim||{})}
  try{if(!localStorage.getItem(LS)){const j=await idb(o=>o.get(LS));if(j)localStorage.setItem(LS,j)}}catch(e){}local();desenha();let lento=setTimeout(()=>av('Demorando para conectar. Mostrando o último salvo neste aparelho.'),10000);
  let d=null;try{d=await window.claude?.use('db')}catch(e){}
- if(!d){clearTimeout(lento);pronto=true;av('');desenha();return}
+ if(!d){clearTimeout(lento);pronto=true;av('');desenha();agenda(0);return}
  db=d;const ok=new Set(),cols=['meses','lanc','gastos','conf'];
  for(const c of cols)db.collection(c).onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=JSON.parse(JSON.stringify(x.data())));
    if(s.metadata.fromCache&&!ok.has(c)&&!s.docs.length)return;for(const q of Object.values(pend))if(q.col===c){if(q.o)o[q.id]=copia(q.o);else delete o[q.id]}S[c]=o;PL=null;

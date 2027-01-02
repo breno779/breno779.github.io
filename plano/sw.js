@@ -1,5 +1,5 @@
 // Service worker só da pasta /plano/. Não mexe nos caches da watchlist.
-const CACHE = 'meu-plano-v1.3';
+const CACHE = 'meu-plano-v1.4';
 const ARQ = ['./', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQ))); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys()
