@@ -1,0 +1,21 @@
+{
+  "name": "futebol-v2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "test": "node --test \"testes/*.test.mjs\"",
+    "modelo": "python3 ferramentas/monta_jogador.py && node ferramentas/exporta_glb.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "vite": "^8.4.6"
+  }
+}

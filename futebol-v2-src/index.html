@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Futebol 3D — Beta v2</title>
+<meta name="theme-color" content="#0e2a1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="./src/estilo.css">
+</head>
+<body>
+<canvas id="jogo"></canvas>
+
+<div id="hud" hidden>
+  <div id="selo">BETA v2 · ETAPA 1</div>
+  <div id="placar"><canvas id="bandeira" width="96" height="64"></canvas><b id="sigla">BRA</b><span><b id="gols">0</b> gols</span></div>
+  <div id="fps"></div>
+  <button id="btPausa" aria-label="Pausar">II</button>
+  <div id="aviso" aria-live="polite"></div>
+  <div id="atleta"><b id="nome"></b><div class="barra" id="folego"><i></i></div><div class="barra" id="forca"><i></i></div></div>
+  <div id="dicas"></div>
+  <div id="toque">
+    <div id="zona"></div><div id="manche"><i></i></div>
+    <button data-acao="repor" class="bt peq">Bola</button>
+    <button data-acao="pique" class="bt">Correr</button>
+    <button data-acao="passe" class="bt">Passe</button>
+    <button data-acao="chute" class="bt gr">Chute</button>
+  </div>
+</div>
+
+<div class="tela" id="menu">
+  <div class="cx">
+    <p class="beta">BETA v2 — ETAPA 1</p>
+    <h1>Futebol 3D</h1>
+    <p id="sub">Treino livre: conduza, toque com os companheiros e chute a gol.</p>
+    <div class="times" role="group" aria-label="Seleção"></div>
+    <div class="linha"><span>Gráficos</span><div class="nivel" role="group" aria-label="Gráficos"></div></div>
+    <button id="jogar" class="pri" disabled>Carregando…</button>
+    <button id="reiniciar" class="sec" hidden>Recomeçar o treino</button>
+    <table id="controles"></table>
+  </div>
+</div>
+<div id="gire">Vire o celular de lado para jogar melhor</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

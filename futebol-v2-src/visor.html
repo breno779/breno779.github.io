@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0}</style><canvas id=c></canvas><script type=module>
+// Página de desenvolvimento: mostra o modelo em várias poses.
+import * as THREE from 'three';
+import { carregaModelo, criaCorpo } from './src/partida/modelo.js';
+import { Animador } from './src/partida/animador.js';
+import { TIMES } from './src/config/times.js';
+const W=innerWidth,H=innerHeight,r=new THREE.WebGLRenderer({canvas:c,antialias:true});r.setSize(W,H);r.toneMapping=THREE.ACESFilmicToneMapping;
+const s=new THREE.Scene();s.background=new THREE.Color(0x7f9f86);s.add(new THREE.HemisphereLight(0xffffff,0x557755,2));const d=new THREE.DirectionalLight(0xffffff,3);d.position.set(2,4,5);s.add(d);
+s.add(new THREE.GridHelper(20,40,0x446644,0x668866));
+const q=new URLSearchParams(location.search),modo=q.get('m')||'corpo',lod=q.get('lod')||'alto';
+await carregaModelo();const g={modelo:lod,texturaJogador:1024,sombraNoJogador:false};
+const cam=new THREE.PerspectiveCamera(28,W/H,.1,100);let n=0;
+const poe=(t,a,x,ry,fn)=>{const m=criaCorpo(TIMES[t],TIMES[t].elenco[a],g);const an=new Animador(m);m.position.x=x;m.rotation.y=ry;s.add(m);fn(an)};
+if(modo==='corpo'){[['brasil',4,0],['brasil',4,Math.PI],['argentina',4,0],['argentina',4,Math.PI],['brasil',0,.6],['brasil',3,-.9]].forEach(([t,a,ry],i)=>poe(t,a,(i-2.5)*1.05,ry,an=>an.atualiza(.016,{})));cam.position.set(0,1.1,6.9);cam.lookAt(0,.92,0)}
+if(modo==='rosto'){poe('brasil',4,-.3,.35,an=>an.atualiza(.016,{}));poe('argentina',4,.3,-.3,an=>an.atualiza(.016,{}));cam.position.set(0,1.62,2.2);cam.lookAt(0,1.55,0)}
+if(modo==='corrida'){const v=+q.get('v');for(let i=0;i<8;i++)poe(i%2?'argentina':'brasil',4,(i-3.5)*1.15,Math.PI/2,an=>{for(let k=0;k<60;k++)an.atualiza(.016,{vel:v});an.fase=i/8;an.atualiza(1e-5,{vel:v})});cam.position.set(0,1.1,9);cam.lookAt(0,.9,0)}
+if(modo==='chute')for(let i=0;i<8;i++){poe('brasil',4,(i-3.5)*1.2,Math.PI/2,an=>{for(let k=0;k<60;k++)an.atualiza(.016,{vel:3});an.chutar('chute',.17,.52);an.atualiza(.52*(i+.4)/8,{vel:2})});cam.position.set(0,1.1,9);cam.lookAt(0,.9,0)}
+r.render(s,cam);window.pronto=1;
+</script>
