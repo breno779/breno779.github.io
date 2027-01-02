@@ -409,7 +409,9 @@
     const ko = S.games.filter(x => x.phase !== 'grupos' && x.phase !== 'turno' && x.phase !== 'returno');
     if (ko.length && ed.fmt !== 'one') {
       const phases = [...new Set(ko.map(x => x.phase))];
-      h += `<div class="stat-card"><h4>⚔️ Mata-mata</h4>${bracketHtml(ed, ko)}</div>`;
+      // 🗺️ 02/01/2027 (pedido): aba "Chaveamento" — o mata-mata inteiro encolhido pra caber na tela, sem arrastar pro lado
+      const fit = (V40._bkFit || {})[def.key];
+      h += `<div class="stat-card${fit ? ' bk-fitmode' : ''}" style="${fit ? 'column-span:all;' : ''}"><h4>⚔️ Mata-mata</h4><div class="v40-subtabs" style="margin:0 0 8px;"><button data-bkmode="0" class="${fit ? '' : 'on'}">⚔️ Jogos</button><button data-bkmode="1" class="${fit ? 'on' : ''}">🗺️ Chaveamento</button></div>${bracketHtml(ed, ko)}</div>`;
     }
     const played = (ed.log || []).slice().reverse().slice(0, 12).map(k => S.games.find(x => x.key === k)).filter(x => x && x.done && x.a && x.b);
     if (played.length) h += `<div class="stat-card v40-recap-list"><h4>🗒️ Últimos resultados</h4>${played.map(m => { const A = teamOf(ed, m.a), B = teamOf(ed, m.b), sc = (ed.score || {})[m.key]; return `<div class="v40-row"><span style="flex:1">${nm(ed, m.a)} <b>×</b> ${nm(ed, m.b)}${clsTag(m.a, m.b)}<br><small class="v40-muted">${sc ? `<b>${V40.futTxt(sc)}</b> · ` : ''}${m.w ? 'venceu ' + esc(teamOf(ed, m.w).name) : 'empate'} · ${esc(m.label)}</small></span>${V40.futReplayBtn(def.pre + '|' + ed.n + '|' + m.key, A, B, sc, ed.res[m.key])}</div>`; }).join('')}</div>`;
@@ -419,7 +421,25 @@
     h += `<div class="stat-card"><button id="v40FimUndo" ${(ed.log || []).length ? '' : 'disabled'}>↺ Desfazer último</button> <button id="v40FimReset">🗑 Recomeçar</button>${(ed.fmt === 'gk' || ed.fmt === 'g32' || ed.fmt === 'rr2') ? V40.penPanelHtml('v40FimPen', ed.seeds.map(p => teamOf(ed, p)), ed.pen) : ''}</div>`;
     return h;
   }
+  // encolhe o chaveamento pra largura da tela (modo 🗺️ Chaveamento)
+  function bkFit(root) {
+    (root || document).querySelectorAll('.bk-fitmode .bk-scroll').forEach(sc => {
+      const bk = sc.querySelector('.bk'); if (!bk) return;
+      bk.style.transform = ''; const W = bk.offsetWidth, H = bk.offsetHeight, cw = sc.clientWidth || sc.parentElement.clientWidth;
+      if (!W || !cw) return;
+      const k = Math.min(1, cw / W);
+      bk.style.transformOrigin = 'top left'; bk.style.transform = `scale(${k})`;
+      sc.style.overflow = 'hidden'; sc.style.height = Math.ceil(H * k) + 'px';
+    });
+  }
+  V40.bkFit = bkFit;
+  window.addEventListener('resize', () => { try { bkFit(); } catch (e) {} });
   function wireComp(def, el) {
+    el.querySelectorAll('[data-bkmode]').forEach(b => b.addEventListener('click', () => {
+      V40._bkFit = V40._bkFit || {}; V40._bkFit[def.key] = b.dataset.bkmode === '1';
+      if (V40.renderLiga) V40.renderLiga(); else if (typeof render === 'function') render();
+    }));
+    setTimeout(() => { try { bkFit(el); } catch (e) {} }, 30);
     el.querySelectorAll('.bk-scroll').forEach(b => { b.scrollLeft = (b.scrollWidth - b.clientWidth) / 2; });
     const st = el.querySelector('#v40FimStart');
     if (st) st.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pv = def.preview(); if (!pv.ok) return; if (pv.confirm && !confirm(pv.confirm)) return; def.start(pv); V40.renderLiga(); });
