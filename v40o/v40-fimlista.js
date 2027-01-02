@@ -425,11 +425,15 @@
   function bkFit(root) {
     (root || document).querySelectorAll('.bk-fitmode .bk-scroll').forEach(sc => {
       const bk = sc.querySelector('.bk'); if (!bk) return;
-      bk.style.transform = ''; const W = bk.offsetWidth, H = bk.offsetHeight, cw = sc.clientWidth || sc.parentElement.clientWidth;
+      bk.style.transform = ''; bk.style.zoom = ''; sc.style.height = '';
+      const W = bk.offsetWidth, H = bk.offsetHeight, cw = sc.clientWidth || sc.parentElement.clientWidth;
       if (!W || !cw) return;
-      const k = Math.min(1, cw / W);
-      bk.style.transformOrigin = 'top left'; bk.style.transform = `scale(${k})`;
-      sc.style.overflow = 'hidden'; sc.style.height = Math.ceil(H * k) + 'px';
+      const k = Math.min(1, (cw - 2) / W);
+      // "zoom" encolhe de verdade (o iPad também entende); sem ele, cai pro scale
+      if ('zoom' in bk.style) { bk.style.zoom = k; sc.style.overflow = 'hidden'; }
+      else { bk.style.transformOrigin = 'top left'; bk.style.transform = `scale(${k})`; sc.style.overflow = 'hidden'; sc.style.height = Math.ceil(H * k) + 'px'; }
+      // o modo normal centraliza rolando pro lado — aqui volta pro começo, senão o desenho encolhido fica fora da vista
+      sc.scrollLeft = 0; requestAnimationFrame(() => { sc.scrollLeft = 0; });
     });
   }
   V40.bkFit = bkFit;
@@ -440,7 +444,7 @@
       if (V40.renderLiga) V40.renderLiga(); else if (typeof render === 'function') render();
     }));
     setTimeout(() => { try { bkFit(el); } catch (e) {} }, 30);
-    el.querySelectorAll('.bk-scroll').forEach(b => { b.scrollLeft = (b.scrollWidth - b.clientWidth) / 2; });
+    el.querySelectorAll('.bk-scroll').forEach(b => { if (!b.closest('.bk-fitmode')) b.scrollLeft = (b.scrollWidth - b.clientWidth) / 2; });
     const st = el.querySelector('#v40FimStart');
     if (st) st.addEventListener('click', () => { if (V40.guard && !V40.guard()) return; const pv = def.preview(); if (!pv.ok) return; if (pv.confirm && !confirm(pv.confirm)) return; def.start(pv); V40.renderLiga(); });
     el.querySelectorAll('[data-fimpick]').forEach(b => b.addEventListener('click', async () => {
